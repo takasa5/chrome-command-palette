@@ -58,17 +58,31 @@ export function tabMoveIndex(windowTabs, target, where) {
   return area[to].index;
 }
 
-const moveTab = (where) => async (ctx) => {
-  const index = tabMoveIndex(ctx.windowTabs, ctx.target, where);
-  if (index !== null) await chrome.tabs.move(ctx.target.id, { index });
+// action を実行してから、パレットを閉じて対象のタブ（ctx.target）へ戻るコマンドの run。
+// action が失敗したときは閉じず、パレットにエラーを出す。
+export const thenLeave = (action) => async (ctx) => {
+  await action(ctx);
   await ctx.leave();
 };
 
-async function zoomBy(ctx, factor) {
-  const zoom = await chrome.tabs.getZoom(ctx.target.id);
-  await chrome.tabs.setZoom(ctx.target.id, zoom * factor);
-  await ctx.leave();
-}
+const moveTab = (where) =>
+  thenLeave(async (ctx) => {
+    const index = tabMoveIndex(ctx.windowTabs, ctx.target, where);
+    if (index !== null) await chrome.tabs.move(ctx.target.id, { index });
+  });
+
+const zoomBy = (factor) =>
+  thenLeave(async (ctx) => {
+    const zoom = await chrome.tabs.getZoom(ctx.target.id);
+    await chrome.tabs.setZoom(ctx.target.id, zoom * factor);
+  });
+
+// パレットのウィンドウを state（"fullscreen" や "maximized"）と通常の大きさとで切り替える。
+const toggleWindowState = (state) =>
+  thenLeave(async (ctx) => {
+    const win = await chrome.windows.get(ctx.self.windowId);
+    await chrome.windows.update(win.id, { state: win.state === state ? "normal" : state });
+  });
 
 export const COMMANDS = [
   {
@@ -77,7 +91,7 @@ export const COMMANDS = [
     ja: "新しいウィンドウ",
     keywords: ["window", "新規ウィンドウ"],
     featured: true,
-    run: async (ctx) => {
+    run: thenLeave(async (ctx) => {
       const pins = (await getNewWindowPins()) ? ctx.windowTabs.filter((t) => t.pinned) : [];
       const { id: windowId } = await chrome.windows.create();
       // 並び順を保つため、1 つずつ開く。file: などオリジンを持たないページはそのまま開く。
@@ -85,8 +99,7 @@ export const COMMANDS = [
         const { origin } = new URL(pin.url);
         await chrome.tabs.create({ windowId, url: origin === "null" ? pin.url : origin, pinned: true, active: false });
       }
-      await ctx.leave();
-    },
+    }),
   },
   {
     id: "incognito",
@@ -94,10 +107,7 @@ export const COMMANDS = [
     ja: "シークレットウィンドウ",
     keywords: ["incognito", "private", "secret", "シークレット"],
     featured: true,
-    run: async (ctx) => {
-      await chrome.windows.create({ incognito: true });
-      await ctx.leave();
-    },
+    run: thenLeave(() => chrome.windows.create({ incognito: true })),
   },
   {
     id: "new-tab",
@@ -138,10 +148,7 @@ export const COMMANDS = [
     ja: "他のタブを閉じる",
     keywords: ["others"],
     needsTarget: true,
-    run: async (ctx) => {
-      await chrome.tabs.remove(ctx.windowTabs.filter((t) => t.id !== ctx.target.id && !t.pinned).map((t) => t.id));
-      await ctx.leave();
-    },
+    run: thenLeave((ctx) => chrome.tabs.remove(ctx.windowTabs.filter((t) => t.id !== ctx.target.id && !t.pinned).map((t) => t.id))),
   },
   {
     id: "close-right-tabs",
@@ -149,10 +156,7 @@ export const COMMANDS = [
     ja: "右側のタブを閉じる",
     keywords: ["right", "below", "下"],
     needsTarget: true,
-    run: async (ctx) => {
-      await chrome.tabs.remove(sideTabIds(ctx.windowTabs, ctx.target, "right"));
-      await ctx.leave();
-    },
+    run: thenLeave((ctx) => chrome.tabs.remove(sideTabIds(ctx.windowTabs, ctx.target, "right"))),
   },
   {
     id: "close-left-tabs",
@@ -160,10 +164,7 @@ export const COMMANDS = [
     ja: "左側のタブを閉じる",
     keywords: ["left", "above", "上"],
     needsTarget: true,
-    run: async (ctx) => {
-      await chrome.tabs.remove(sideTabIds(ctx.windowTabs, ctx.target, "left"));
-      await ctx.leave();
-    },
+    run: thenLeave((ctx) => chrome.tabs.remove(sideTabIds(ctx.windowTabs, ctx.target, "left"))),
   },
   {
     id: "archive-stale-tabs",
@@ -171,27 +172,25 @@ export const COMMANDS = [
     ja: "しばらく見ていないタブを閉じる",
     keywords: ["cleanup", "close", "old", "アーカイブ", "掃除", "整理", "古いタブ", "放置"],
     enabledBy: "staleTabsEnabled",
-    run: async (ctx) => {
+    run: thenLeave(async (ctx) => {
       const [tabs, settings, leftAt] = await Promise.all([chrome.tabs.query({}), getStaleSettings(), chrome.storage.session.get(null)]);
       const { staleHours: hours, staleIncludePinned: includePinned, staleIncludeGrouped: includeGrouped } = settings;
       const stale = findStaleTabs(tabs, { now: Date.now(), hours, leftAt, keepTabId: ctx.target?.id, includePinned, includeGrouped });
       if (stale.length === 0) throw new Error(t("noStaleTabs", hours));
       await chrome.tabs.remove(stale.map((tab) => tab.id));
-      await ctx.leave();
-    },
+    }),
   },
   {
     id: "close-duplicate-tabs",
     title: "Close Duplicate Tabs",
     ja: "重複したタブを閉じる",
     keywords: ["dedupe", "cleanup", "same", "重複", "掃除", "整理", "同じタブ"],
-    run: async (ctx) => {
+    run: thenLeave(async (ctx) => {
       const tabs = (await chrome.tabs.query({})).filter((tab) => !ctx.isPalette(tab));
       const duplicates = findDuplicateTabs(tabs, { keepTabIds: [ctx.self.id, ctx.target?.id] });
       if (duplicates.length === 0) throw new Error(t("noDuplicateTabs"));
       await chrome.tabs.remove(duplicates.map((tab) => tab.id));
-      await ctx.leave();
-    },
+    }),
   },
   {
     id: "palette-settings",
@@ -212,13 +211,12 @@ export const COMMANDS = [
     title: "Close Other Windows",
     ja: "他のウィンドウを閉じる",
     keywords: ["others", "window", "閉じる"],
-    run: async (ctx) => {
+    run: thenLeave(async (ctx) => {
       // ポップアップや DevTools のウィンドウは残し、通常のウィンドウだけを閉じる。
       const ids = otherWindowIds(await chrome.windows.getAll({ windowTypes: ["normal"] }), ctx.self.windowId);
       if (ids.length === 0) throw new Error(t("noOtherWindows"));
       for (const id of ids) await chrome.windows.remove(id);
-      await ctx.leave();
-    },
+    }),
   },
   {
     id: "reload",
@@ -226,10 +224,7 @@ export const COMMANDS = [
     ja: "再読み込み",
     keywords: ["refresh", "更新", "リロード"],
     needsTarget: true,
-    run: async (ctx) => {
-      await chrome.tabs.reload(ctx.target.id);
-      await ctx.leave();
-    },
+    run: thenLeave((ctx) => chrome.tabs.reload(ctx.target.id)),
   },
   {
     id: "hard-reload",
@@ -237,10 +232,7 @@ export const COMMANDS = [
     ja: "キャッシュを無視して再読み込み",
     keywords: ["refresh", "cache", "スーパーリロード"],
     needsTarget: true,
-    run: async (ctx) => {
-      await chrome.tabs.reload(ctx.target.id, { bypassCache: true });
-      await ctx.leave();
-    },
+    run: thenLeave((ctx) => chrome.tabs.reload(ctx.target.id, { bypassCache: true })),
   },
   {
     id: "back",
@@ -248,10 +240,7 @@ export const COMMANDS = [
     ja: "前のページへ戻る",
     keywords: ["戻る"],
     needsTarget: true,
-    run: async (ctx) => {
-      await chrome.tabs.goBack(ctx.target.id);
-      await ctx.leave();
-    },
+    run: thenLeave((ctx) => chrome.tabs.goBack(ctx.target.id)),
   },
   {
     id: "forward",
@@ -259,10 +248,7 @@ export const COMMANDS = [
     ja: "次のページへ進む",
     keywords: ["進む"],
     needsTarget: true,
-    run: async (ctx) => {
-      await chrome.tabs.goForward(ctx.target.id);
-      await ctx.leave();
-    },
+    run: thenLeave((ctx) => chrome.tabs.goForward(ctx.target.id)),
   },
   {
     id: "duplicate",
@@ -281,10 +267,7 @@ export const COMMANDS = [
     ja: "タブの固定を切り替え",
     keywords: ["固定", "ピン留め"],
     needsTarget: true,
-    run: async (ctx) => {
-      await chrome.tabs.update(ctx.target.id, { pinned: !ctx.target.pinned });
-      await ctx.leave();
-    },
+    run: thenLeave((ctx) => chrome.tabs.update(ctx.target.id, { pinned: !ctx.target.pinned })),
   },
   {
     id: "mute",
@@ -292,10 +275,7 @@ export const COMMANDS = [
     ja: "タブのミュートを切り替え",
     keywords: ["sound", "音", "消音"],
     needsTarget: true,
-    run: async (ctx) => {
-      await chrome.tabs.update(ctx.target.id, { muted: !ctx.target.mutedInfo?.muted });
-      await ctx.leave();
-    },
+    run: thenLeave((ctx) => chrome.tabs.update(ctx.target.id, { muted: !ctx.target.mutedInfo?.muted })),
   },
   {
     id: "group-tab",
@@ -326,13 +306,12 @@ export const COMMANDS = [
     title: "Sort Tabs by Domain",
     ja: "タブをドメイン順に並べ替える",
     keywords: ["sort", "order", "site", "organize", "並べ替え", "並び替え", "ソート", "サイト", "整理"],
-    run: async (ctx) => {
+    run: thenLeave(async (ctx) => {
       // ctx.windowTabs にパレットのタブは入らないので、パレットは並べ替えない。閉じるときに消える。
       const plan = planDomainSort(ctx.windowTabs);
       if (!plan) throw new Error(t("noTabsToSort"));
       await chrome.tabs.move(plan.tabIds, { index: plan.index });
-      await ctx.leave();
-    },
+    }),
   },
   {
     id: "close-tab-group",
@@ -399,10 +378,7 @@ export const COMMANDS = [
     ja: "URL をコピー",
     keywords: ["link", "コピー"],
     needsTarget: true,
-    run: async (ctx) => {
-      await navigator.clipboard.writeText(ctx.target.url);
-      await ctx.leave();
-    },
+    run: thenLeave((ctx) => navigator.clipboard.writeText(ctx.target.url)),
   },
   {
     id: "bookmark",
@@ -410,13 +386,12 @@ export const COMMANDS = [
     ja: "このページをブックマーク",
     keywords: ["add bookmark", "保存", "追加"],
     needsTarget: true,
-    run: async (ctx) => {
+    run: thenLeave(async (ctx) => {
       const existing = await chrome.bookmarks.search({ url: ctx.target.url });
       if (existing.length === 0) {
         await chrome.bookmarks.create({ title: ctx.target.title, url: ctx.target.url });
       }
-      await ctx.leave();
-    },
+    }),
   },
   {
     id: "add-to-reading-list",
@@ -424,10 +399,7 @@ export const COMMANDS = [
     ja: "リーディングリストに追加",
     keywords: ["read later", "あとで読む", "保存", "追加"],
     needsTarget: true,
-    run: async (ctx) => {
-      await addToReadingList(ctx.target);
-      await ctx.leave();
-    },
+    run: thenLeave((ctx) => addToReadingList(ctx.target)),
   },
   {
     id: "mark-as-read",
@@ -435,10 +407,7 @@ export const COMMANDS = [
     ja: "リーディングリストで既読にする",
     keywords: ["reading list", "read later", "あとで読む"],
     needsTarget: true,
-    run: async (ctx) => {
-      await markAsRead(ctx.target);
-      await ctx.leave();
-    },
+    run: thenLeave((ctx) => markAsRead(ctx.target)),
   },
   {
     id: "reading-list",
@@ -453,7 +422,7 @@ export const COMMANDS = [
     ja: "拡大",
     keywords: ["ズーム"],
     needsTarget: true,
-    run: (ctx) => zoomBy(ctx, 1.1),
+    run: zoomBy(1.1),
   },
   {
     id: "zoom-out",
@@ -461,7 +430,7 @@ export const COMMANDS = [
     ja: "縮小",
     keywords: ["ズーム"],
     needsTarget: true,
-    run: (ctx) => zoomBy(ctx, 1 / 1.1),
+    run: zoomBy(1 / 1.1),
   },
   {
     id: "zoom-reset",
@@ -469,10 +438,7 @@ export const COMMANDS = [
     ja: "ズームをリセット",
     keywords: ["100%"],
     needsTarget: true,
-    run: async (ctx) => {
-      await chrome.tabs.setZoom(ctx.target.id, 0);
-      await ctx.leave();
-    },
+    run: thenLeave((ctx) => chrome.tabs.setZoom(ctx.target.id, 0)),
   },
   {
     id: "fullscreen",
@@ -480,11 +446,7 @@ export const COMMANDS = [
     ja: "フルスクリーンを切り替え",
     keywords: ["全画面"],
     needsTarget: true,
-    run: async (ctx) => {
-      const win = await chrome.windows.get(ctx.self.windowId);
-      await chrome.windows.update(win.id, { state: win.state === "fullscreen" ? "normal" : "fullscreen" });
-      await ctx.leave();
-    },
+    run: toggleWindowState("fullscreen"),
   },
   {
     id: "maximize",
@@ -492,11 +454,7 @@ export const COMMANDS = [
     ja: "ウィンドウの最大化を切り替え",
     keywords: ["最大化", "zoom"],
     needsTarget: true,
-    run: async (ctx) => {
-      const win = await chrome.windows.get(ctx.self.windowId);
-      await chrome.windows.update(win.id, { state: win.state === "maximized" ? "normal" : "maximized" });
-      await ctx.leave();
-    },
+    run: toggleWindowState("maximized"),
   },
   {
     id: "minimize",
@@ -505,10 +463,7 @@ export const COMMANDS = [
     keywords: ["最小化", "hide"],
     needsTarget: true,
     // パレットのタブを閉じるとこのスクリプトも止まるので、先に最小化する。
-    run: async (ctx) => {
-      await chrome.windows.update(ctx.self.windowId, { state: "minimized" });
-      await ctx.leave();
-    },
+    run: thenLeave((ctx) => chrome.windows.update(ctx.self.windowId, { state: "minimized" })),
   },
   {
     id: "move-to-next-display",
@@ -516,7 +471,7 @@ export const COMMANDS = [
     ja: "ウィンドウを次のディスプレイへ移動",
     keywords: ["monitor", "screen", "モニター", "画面", "ディスプレイ"],
     needsTarget: true,
-    run: async (ctx) => {
+    run: thenLeave(async (ctx) => {
       const win = await chrome.windows.get(ctx.self.windowId);
       const displays = await chrome.system.display.getInfo();
       const move = nextDisplayMove(displays, win);
@@ -528,8 +483,7 @@ export const COMMANDS = [
       const from = displayOf(usableDisplays(displays), bounds);
       await chrome.windows.update(win.id, boundsOnDisplay(bounds, from, move.to));
       if (restore) await chrome.windows.update(win.id, { state });
-      await ctx.leave();
-    },
+    }),
   },
   chromePage("history", "History", "履歴", ["りれき"], "chrome://history", true),
   chromePage("bookmarks", "Bookmarks", "ブックマークマネージャ", [], "chrome://bookmarks", true),
