@@ -192,6 +192,9 @@
   "readingListNotFound": {
     "message": "This page isn't in your reading list"
   },
+  "noOtherDisplay": {
+    "message": "There's no other display to move to"
+  },
   "noClosedTabs": {
     "message": "No recently closed tabs"
   },
@@ -375,6 +378,9 @@
   },
   "command_maximize": {
     "message": "Maximize or restore the window"
+  },
+  "command_move_to_next_display": {
+    "message": "Move the window to the next display"
   },
   "command_minimize": {
     "message": "Minimize the window"
