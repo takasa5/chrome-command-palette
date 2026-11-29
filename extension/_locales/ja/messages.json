@@ -192,6 +192,9 @@
   "readingListNotFound": {
     "message": "このページはリーディングリストにありません"
   },
+  "noOtherDisplay": {
+    "message": "移動できる別のディスプレイがありません"
+  },
   "noClosedTabs": {
     "message": "閉じたタブはありません"
   },
@@ -375,6 +378,9 @@
   },
   "command_maximize": {
     "message": "ウィンドウの最大化を切り替え"
+  },
+  "command_move_to_next_display": {
+    "message": "ウィンドウを次のディスプレイへ移動"
   },
   "command_minimize": {
     "message": "ウィンドウを最小化"

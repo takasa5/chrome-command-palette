@@ -2,6 +2,7 @@
 // needsTarget のコマンドは、パレットを開く直前に見ていたタブ（ctx.target）を操作する。
 
 import { t } from "./i18n.js";
+import { boundsOnDisplay, displayOf, nextDisplayMove, usableDisplays } from "./displays.js";
 import { findDuplicateTabs } from "./duplicate-tabs.js";
 import { addToReadingList, markAsRead, readingListScope } from "./reading-list.js";
 import { planDomainSort } from "./sort-tabs.js";
@@ -506,6 +507,27 @@ export const COMMANDS = [
     // パレットのタブを閉じるとこのスクリプトも止まるので、先に最小化する。
     run: async (ctx) => {
       await chrome.windows.update(ctx.self.windowId, { state: "minimized" });
+      await ctx.leave();
+    },
+  },
+  {
+    id: "move-to-next-display",
+    title: "Move Window to Next Display",
+    ja: "ウィンドウを次のディスプレイへ移動",
+    keywords: ["monitor", "screen", "モニター", "画面", "ディスプレイ"],
+    needsTarget: true,
+    run: async (ctx) => {
+      const win = await chrome.windows.get(ctx.self.windowId);
+      const displays = await chrome.system.display.getInfo();
+      const move = nextDisplayMove(displays, win);
+      if (!move) throw new Error(t("noOtherDisplay"));
+      // 最大化やフルスクリーンのままでは動かせないので、元の大きさに戻してから動かし、状態を戻す。
+      const { state } = win;
+      const restore = state === "maximized" || state === "fullscreen";
+      const bounds = restore ? await chrome.windows.update(win.id, { state: "normal" }) : win;
+      const from = displayOf(usableDisplays(displays), bounds);
+      await chrome.windows.update(win.id, boundsOnDisplay(bounds, from, move.to));
+      if (restore) await chrome.windows.update(win.id, { state });
       await ctx.leave();
     },
   },
