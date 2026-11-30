@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { translator } from "./support/i18n.js";
 import { COMMANDS } from "../extension/commands.js";
-import { flattenBookmarks, isSameOrigin, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, scoreFields, toUrl, withGroupTitles } from "../extension/search.js";
+import { flattenBookmarks, isSameOrigin, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, scoreFields, toUrl, withGroupTitles, withSearchText } from "../extension/search.js";
 
 const t = translator("ja");
 
@@ -257,6 +257,81 @@ test("最近閉じたタブは、同じように一致する開いているタ�
   });
   const kinds = results.filter((r) => r.kind === "tab" || r.kind === "closedTab").map((r) => r.kind);
   assert.deepEqual(kinds, ["tab", "closedTab"]);
+});
+
+// 正規化した欄を先に持たせても、打鍵ごとに正規化していたときと順位や点数が変わらないことを確かめる。
+const SEARCH_QUERIES = ["g", "git", "github react", "ドキュメ", "ドキュメント", "ＧＩＴ", "しごと", "docs manual", "repo 仕事", "zzz", "  github  "];
+const searchTabs = [
+  { id: 1, title: "GitHub React", url: "https://github.com/facebook/react", groupTitle: "仕事" },
+  { id: 2, title: "ドキュメント一覧", url: "https://docs.example/ja/" },
+  { id: 3, title: "Ｍａｎｕａｌ", url: "https://www.manual.example/" },
+];
+const searchBookmarks = [
+  {
+    id: "0",
+    title: "",
+    children: [
+      {
+        id: "1",
+        title: "ブックマーク バー",
+        children: [
+          { id: "g", title: "GitHub", url: "https://github.com/" },
+          {
+            id: "2",
+            title: "シゴト",
+            children: [
+              { id: "r", title: "Repo", url: "https://github.com/a/repo" },
+              { id: "3", title: "Docs", children: [{ id: "m", title: "Manual ドキュメント", url: "https://manual.example/react" }] },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+];
+
+function withoutSearchText(items) {
+  return items.map(({ searchText, ...item }) => item);
+}
+
+function ranked(query, sources) {
+  return rankResults(query, { t, commands: COMMANDS, ...sources }).map((item) => [item.key, item.subtitle, item.score]);
+}
+
+test("検索に使う欄を先に正規化しておいても、順位と点数は変わらない", () => {
+  const tabs = withSearchText(searchTabs);
+  const bookmarks = flattenBookmarks(searchBookmarks);
+  assert.ok(tabs.every((tab) => tab.searchText));
+  assert.ok(bookmarks.every((bookmark) => bookmark.searchText));
+  for (const query of SEARCH_QUERIES) {
+    assert.deepEqual(
+      ranked(query, { tabs, bookmarks }),
+      ranked(query, { tabs: searchTabs, bookmarks: withoutSearchText(bookmarks) }),
+      query,
+    );
+  }
+});
+
+test("タブとブックマークの点数は、元の欄を scoreFields で数えた点数と同じ", () => {
+  const tabs = withSearchText(searchTabs);
+  const bookmarks = flattenBookmarks(searchBookmarks);
+  const page = (item) => [{ text: item.title }, { text: item.url.replace(/^https:\/\/(www\.)?/, ""), weight: 0.7 }];
+  for (const query of SEARCH_QUERIES) {
+    const results = rankResults(query, { t, tabs, bookmarks });
+    for (const tab of searchTabs) {
+      const expected = scoreFields(query, [...page(tab), ...(tab.groupTitle ? [{ text: tab.groupTitle, weight: 0.8 }] : [])]);
+      assert.equal(results.find((item) => item.key === `tab:${tab.id}`)?.score ?? 0, expected, `${query} tab:${tab.id}`);
+    }
+    for (const bookmark of bookmarks) {
+      const expected = bookmark.url
+        ? scoreFields(query, [...page(bookmark), ...bookmark.folders.map((text) => ({ text, weight: 0.8 }))])
+        : scoreFields(query, [{ text: bookmark.folders.at(-1), weight: 0.8 }]);
+      // 同じ URL のタブがあるブックマークは、タブにまとめられて出ない。
+      if (tabs.some((tab) => tab.url === bookmark.url)) continue;
+      const key = `${bookmark.url ? "bookmark" : "folder"}:${bookmark.id}`;
+      assert.equal(results.find((item) => item.key === key)?.score ?? 0, expected, `${query} ${key}`);
+    }
+  }
 });
 
 test("withGroupTitles は名前のあるグループに入ったタブにだけグループ名を付ける", () => {

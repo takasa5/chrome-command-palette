@@ -45,24 +45,38 @@ function scoreToken(token, text, fuzzy) {
   return fuzzy && token.length >= 2 && isSubsequence(token, text) ? 30 : 0;
 }
 
-// fields は { text, weight } の配列。トークンがどれか 1 つでも当たらなければ 0 を返す。
-export function scoreFields(query, fields, { fuzzy = false } = {}) {
-  const q = normalize(query);
+// 入力を正規化して語に分ける。候補ごとに同じ入力を正規化し直さないよう、rankResults で 1 回だけ作る。
+function prepareQuery(query) {
+  const text = normalize(query);
+  return { text, tokens: text.split(/\s+/) };
+}
+
+// fields は正規化済みの { text, weight } の配列。
+function scoreNormalized(query, fields, fuzzy = false) {
+  const q = query.text;
   if (!q) return 0;
-  const normalized = fields.map((f) => ({ text: normalize(f.text), weight: f.weight ?? 1 }));
   let whole = 0;
-  for (const f of normalized) {
+  for (const f of fields) {
     if (f.text === q) whole = Math.max(whole, 100 * f.weight);
     else if (f.text.startsWith(q)) whole = Math.max(whole, 90 * f.weight);
   }
-  const tokens = q.split(/\s+/);
   let sum = 0;
-  for (const token of tokens) {
-    const best = Math.max(...normalized.map((f) => scoreToken(token, f.text, fuzzy) * f.weight));
+  for (const token of query.tokens) {
+    let best = 0;
+    for (const f of fields) best = Math.max(best, scoreToken(token, f.text, fuzzy) * f.weight);
     if (best === 0) return whole;
     sum += best;
   }
-  return Math.max(whole, sum / tokens.length);
+  return Math.max(whole, sum / query.tokens.length);
+}
+
+function normalizeFields(fields) {
+  return fields.map((f) => ({ text: normalize(f.text), weight: f.weight ?? 1 }));
+}
+
+// fields は { text, weight } の配列。トークンがどれか 1 つでも当たらなければ 0 を返す。
+export function scoreFields(query, fields, { fuzzy = false } = {}) {
+  return scoreNormalized(prepareQuery(query), normalizeFields(fields), fuzzy);
 }
 
 export function stripUrl(url) {
@@ -84,17 +98,35 @@ function pageFields(item) {
   ];
 }
 
+// タブやブックマークの、検索に使う欄を正規化した値。page はタイトルと URL、extra はフォルダ名やグループ名。
+// 打鍵ごとに同じ文字列を正規化し直さないよう、flattenBookmarks と withSearchText で候補に持たせておく。
+function makeSearchText(item, extra) {
+  return { page: normalizeFields(pageFields(item)), extra };
+}
+
+function searchText(item) {
+  return item.searchText ?? makeSearchText(item, normalizeFields([...folderFields(item), ...groupFields(item)]));
+}
+
+// タブに searchText を持たせる。
+export function withSearchText(tabs) {
+  return tabs.map((tab) => ({ ...tab, searchText: makeSearchText(tab, normalizeFields(groupFields(tab))) }));
+}
+
 function folderFields(bookmark) {
   return (bookmark.folders ?? []).map((text) => ({ text, weight: 0.8 }));
 }
 
 // ブックマークツリーを平らにし、リンクとフォルダに親フォルダ名を持たせる。
 // ルートと「ブックマーク バー」などの標準フォルダは、全リンクに当たってしまうので含めない。
-export function flattenBookmarks(nodes, depth = 0, folders = []) {
+// 親フォルダ名は、正規化したもの（normalizedFolders）も一緒に渡し、フォルダごとに 1 回だけ正規化する。
+export function flattenBookmarks(nodes, depth = 0, folders = [], normalizedFolders = normalizeFields(folderFields({ folders }))) {
   return nodes.flatMap((node) => {
-    if (node.url) return [{ ...node, folders }];
-    if (depth < 2) return flattenBookmarks(node.children ?? [], depth + 1, folders);
-    return [{ ...node, folders }, ...flattenBookmarks(node.children ?? [], depth + 1, [...folders, node.title])];
+    const own = () => ({ ...node, folders, searchText: makeSearchText(node, normalizedFolders) });
+    if (node.url) return [own()];
+    if (depth < 2) return flattenBookmarks(node.children ?? [], depth + 1, folders, normalizedFolders);
+    const childFolders = [...normalizedFolders, { text: normalize(node.title), weight: 0.8 }];
+    return [own(), ...flattenBookmarks(node.children ?? [], depth + 1, [...folders, node.title], childFolders)];
   });
 }
 
@@ -112,20 +144,33 @@ function groupFields(tab) {
   return tab.groupTitle ? [{ text: tab.groupTitle, weight: 0.8 }] : [];
 }
 
+// ページ（タイトルと URL）での点数と、フォルダ名やグループ名も含めた点数を返す。
+// フォルダ名などがなければ同じ点数なので、1 回だけ数える。
+function pageAndExtraScores(query, item) {
+  const { page, extra } = searchText(item);
+  const pageScore = scoreNormalized(query, page);
+  const score = extra.length > 0 ? scoreNormalized(query, [...page, ...extra]) : pageScore;
+  return { pageScore, score };
+}
+
 // タブグループの名前でも引けるようにする。グループ名で当たった候補は、理由が分かるようにグループ名を併記する。
 function tabItem(query, tab) {
-  const pageScore = scoreFields(query, pageFields(tab));
-  const score = scoreFields(query, [...pageFields(tab), ...groupFields(tab)]);
+  const { pageScore, score } = pageAndExtraScores(query, tab);
   const subtitle = score > pageScore ? `${tab.groupTitle} · ${stripUrl(tab.url)}` : stripUrl(tab.url);
   return { kind: "tab", key: `tab:${tab.id}`, title: tab.title || tab.url, subtitle, url: tab.url, tab, score };
 }
 
 function bookmarkItem(query, bookmark) {
-  const pageScore = scoreFields(query, pageFields(bookmark));
-  const score = scoreFields(query, [...pageFields(bookmark), ...folderFields(bookmark)]);
+  const { pageScore, score } = pageAndExtraScores(query, bookmark);
   // フォルダ名で当たった候補は、理由が分かるようにフォルダを併記する。
   const subtitle = score > pageScore ? `${bookmark.folders.join(" / ")} · ${stripUrl(bookmark.url)}` : stripUrl(bookmark.url);
   return { kind: "bookmark", key: `bookmark:${bookmark.id}`, title: bookmark.title || bookmark.url, subtitle, url: bookmark.url, score };
+}
+
+// フォルダの行の点数。親フォルダの名前だけで数える。
+function parentFolderScore(query, folder) {
+  const parent = searchText(folder).extra.at(-1);
+  return parent ? scoreNormalized(query, [parent]) : 0;
 }
 
 export function linkCountLabel(count, t) {
@@ -154,15 +199,16 @@ function withUsage(items, usage, now) {
 // フォルダの中に入っているときの結果。入力が空なら直下の項目をフォルダ、リンクの順に返す。
 export function rankFolderContents(query, folder, { t, usage = {}, now = Date.now() }) {
   const nodes = flattenBookmarks(folder.children ?? [], 2);
-  if (!normalize(query)) {
+  const q = prepareQuery(query);
+  if (!q.text) {
     const direct = nodes.filter((node) => node.folders.length === 0);
     return [
       ...direct.filter((node) => !node.url).map((node) => folderItem(node, 0, t)),
-      ...direct.filter((node) => node.url).map((node) => bookmarkItem(query, node)),
+      ...direct.filter((node) => node.url).map((node) => bookmarkItem(q, node)),
     ];
   }
   const items = nodes
-    .map((node) => (node.url ? bookmarkItem(query, node) : folderItem(node, scoreFields(query, [{ text: node.title }, ...folderFields(node)]), t)))
+    .map((node) => (node.url ? bookmarkItem(q, node) : folderItem(node, scoreNormalized(q, [searchText(node).page[0], ...searchText(node).extra]), t)))
     .filter((item) => item.score > 0);
   return withUsage(items, usage, now).sort(byScore);
 }
@@ -242,33 +288,32 @@ export function removeResult(results, key, selectedKey) {
 // 入力に対して表示する結果を、スコアの高い順に返す。
 // usage はパレットで選んだ記録（usage.js）。よく選ぶ候補ほど、同じくらい一致するほかの候補より上に出す。
 export function rankResults(query, { t, commands = [], favorites = [], tabs = [], bookmarks = [], closedTabs = [], history = [], usage = {}, now = Date.now() }) {
+  const q = prepareQuery(query);
   const entries = [];
   for (const command of commands) {
-    const score = scoreFields(query, commandFields(command), { fuzzy: true });
+    const score = scoreNormalized(q, normalizeFields(commandFields(command)), true);
     if (score > 0) entries.push(commandItem(command, t, score));
   }
   for (const favorite of favorites) {
     // 別名も重みを下げず、同じ当たり方のタブやブックマークより上に出す。
-    const score = scoreFields(query, [{ text: favorite.title }, ...favorite.keywords.map((text) => ({ text }))]);
+    const score = scoreNormalized(q, normalizeFields([{ text: favorite.title }, ...favorite.keywords.map((text) => ({ text }))]));
     if (score > 0) entries.push({ kind: "favorite", key: `favorite:${favorite.url}`, title: favorite.title, subtitle: stripUrl(favorite.url), url: favorite.url, favorite, score });
   }
   for (const tab of tabs) {
-    const item = tabItem(query, tab);
+    const item = tabItem(q, tab);
     if (item.score > 0) entries.push(item);
   }
   for (const bookmark of bookmarks) {
     // フォルダの行は、親フォルダの名前で当たったときだけ出す（Top と打つと First, Second が並ぶ）。
-    const item = bookmark.url
-      ? bookmarkItem(query, bookmark)
-      : folderItem(bookmark, scoreFields(query, [{ text: bookmark.folders.at(-1), weight: 0.8 }]), t);
+    const item = bookmark.url ? bookmarkItem(q, bookmark) : folderItem(bookmark, parentFolderScore(q, bookmark), t);
     if (item.score > 0) entries.push(item);
   }
   for (const tab of closedTabs) {
-    const score = scoreFields(query, pageFields(tab)) * CLOSED_TAB_FACTOR;
+    const score = scoreNormalized(q, normalizeFields(pageFields(tab))) * CLOSED_TAB_FACTOR;
     if (score > 0) entries.push({ kind: "closedTab", key: `closedTab:${tab.sessionId}`, title: tab.title || tab.url, subtitle: stripUrl(tab.url), url: tab.url, sessionId: tab.sessionId, score });
   }
   for (const page of history) {
-    const score = Math.max(scoreFields(query, pageFields(page)), SCORE_API_FLOOR) * 0.9;
+    const score = Math.max(scoreNormalized(q, normalizeFields(pageFields(page))), SCORE_API_FLOOR) * 0.9;
     entries.push({ kind: "history", key: `history:${page.id}`, title: page.title || page.url, subtitle: stripUrl(page.url), url: page.url, visitCount: page.visitCount ?? 0, score });
   }
 
