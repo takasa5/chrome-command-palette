@@ -47,6 +47,30 @@ describe("例ベース", () => {
       assert.equal(await page.inputValue("#query"), "gamma");
     });
 
+    // パレットは平らにしたブックマークを持ち続けるので、変わったら読み直さないと古いまま出る。
+    test("パレットを開いたあとに足す、名前を変える、移す、消したブックマークが候補に反映される", async () => {
+      const folderId = await browser.sw.evaluate(async () => (await chrome.bookmarks.create({ parentId: "1", title: "Stripes" })).id);
+      page = await browser.openPalette();
+      await page.keyboard.type("zebra");
+      const bookmarkRow = (title) => page.locator("#results li", { hasText: title }).filter({ has: page.locator(".kind", { hasText: /^ブックマーク$/ }) });
+
+      const id = await browser.sw.evaluate(async () => (await chrome.bookmarks.create({ parentId: "1", title: "Zebra Docs", url: "https://zebra.example.test/" })).id);
+      await bookmarkRow("Zebra Docs").waitFor();
+
+      await browser.sw.evaluate((id) => chrome.bookmarks.update(id, { title: "Zebra Guide" }), id);
+      await bookmarkRow("Zebra Guide").waitFor();
+      await bookmarkRow("Zebra Docs").waitFor({ state: "detached" });
+
+      // フォルダ名で引けるのは、移した先のフォルダ名を読み直したとき。
+      await browser.sw.evaluate(([id, folderId]) => chrome.bookmarks.move(id, { parentId: folderId }), [id, folderId]);
+      await page.fill("#query", "stripes");
+      await bookmarkRow("Zebra Guide").waitFor();
+
+      await browser.sw.evaluate((id) => chrome.bookmarks.remove(id), id);
+      await bookmarkRow("Zebra Guide").waitFor({ state: "detached" });
+      assert.equal(await page.inputValue("#query"), "stripes");
+    });
+
     test("履歴を選ぶとパレットのタブでそのページを開く", async () => {
       const url = pageUrl("Release Notes", "https://docs.example.test");
       await browser.sw.evaluate((url) => chrome.history.addUrl({ url }), url);

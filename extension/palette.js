@@ -1,7 +1,7 @@
 import { availableCommands as filterCommands, COMMANDS } from "./commands.js";
 import { t } from "./i18n.js";
 import { findFavoriteTab, getFavorites } from "./favorites.js";
-import { commandItem, flattenBookmarks, isSameOrigin, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, stripUrl, withGroupTitles } from "./search.js";
+import { commandItem, flattenBookmarks, isSameOrigin, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, stripUrl, withGroupTitles, withSearchText } from "./search.js";
 import { applyBufferedKeys } from "./overlay.js";
 import { isPaletteTab, paletteUrlOf } from "./palette-url.js";
 import { getEngines, siteSearchScope } from "./site-search.js";
@@ -89,6 +89,8 @@ const scopeIcons = new WeakMap();
 // パレットで履歴から消した URL。消す前に始まった検索の結果に、消したページが戻ってこないようにする。
 // 消したあとにまた訪れたページは履歴に戻るので、onVisited で外す。
 const deletedUrls = new Set();
+// 平らにしたブックマーク。打鍵ごとに読み直して正規化し直さないよう、ブックマークが変わるまで使い回す。
+let bookmarksPromise = null;
 
 // パレットのタブを閉じて focusTabId のタブへ戻る。
 // ウィンドウ最後のタブなら、閉じるとウィンドウごと消えるので開いたままにする。
@@ -121,7 +123,8 @@ async function refreshTabs() {
   ctx.self = await currentTab();
   // タブグループの名前でも検索できるよう、タブに名前を持たせる。
   const [tabs, groups] = await Promise.all([chrome.tabs.query({}), chrome.tabGroups.query({})]);
-  allTabs = withGroupTitles(tabs, groups).filter((tab) => !ctx.isPalette(tab));
+  // 検索に使う欄は、打鍵ごとに正規化し直さないよう、ここで正規化しておく。
+  allTabs = withSearchText(withGroupTitles(tabs, groups).filter((tab) => !ctx.isPalette(tab)));
   ctx.windowTabs = allTabs.filter((tab) => tab.windowId === ctx.self.windowId);
   const recent = ctx.windowTabs.filter((tab) => tab.id !== ctx.self.id).sort((a, b) => b.lastAccessed - a.lastAccessed);
   ctx.target = overlay ? ctx.self : (recent[0] ?? null);
@@ -318,15 +321,15 @@ async function update({ keepSelection = false } = {}) {
 
   await new Promise((resolve) => setTimeout(resolve, DEBOUNCE_MS));
   if (seq !== searchSeq) return;
-  const [bookmarkTree, history, sessions] = await Promise.all([
-    chrome.bookmarks.getTree(),
+  const [bookmarks, history, sessions] = await Promise.all([
+    loadBookmarks(),
     chrome.history.search({ text: query.trim(), startTime: 0, maxResults: BROWSER_RESULT_LIMIT }),
     chrome.sessions.getRecentlyClosed(),
   ]);
   if (seq !== searchSeq) return;
   results = rankResults(query, {
     ...sources,
-    bookmarks: flattenBookmarks(bookmarkTree),
+    bookmarks,
     // パレット自身も「閉じたタブ」に記録される。新しいタブで開いても redirect.js で移るので、拡張機能の URL で記録される。
     closedTabs: recentlyClosedTabs(sessions, ctx.isPalette),
     history: history.filter((page) => !page.url.startsWith(paletteUrl) && !deletedUrls.has(page.url)),
@@ -528,6 +531,35 @@ function onTabsChanged() {
   }, DEBOUNCE_MS);
 }
 
+function loadBookmarks() {
+  if (!bookmarksPromise) {
+    const loading = chrome.bookmarks.getTree().then((tree) => flattenBookmarks(tree));
+    // 読めなかったときは、次の検索で読み直す。読んでいる間に変わって捨てたあとなら、新しいほうは残す。
+    loading.catch(() => {
+      if (bookmarksPromise === loading) bookmarksPromise = null;
+    });
+    bookmarksPromise = loading;
+  }
+  return bookmarksPromise;
+}
+
+// パレットを開いている間に変わったブックマークを、検索結果に反映する。
+// 次の検索で読み直すよう、すぐに捨てる。インポートなどでまとめて変わることがあるので、出し直しはまとめて行う。
+let bookmarksChangedTimer = null;
+function onBookmarksChanged() {
+  bookmarksPromise = null;
+  clearTimeout(bookmarksChangedTimer);
+  bookmarksChangedTimer = setTimeout(() => {
+    if (!activeScope && folderStack.length === 0 && input.value.trim()) update({ keepSelection: true });
+  }, DEBOUNCE_MS);
+}
+
+function watchBookmarks() {
+  for (const event of ["onCreated", "onRemoved", "onChanged", "onMoved", "onChildrenReordered", "onImportEnded"]) {
+    chrome.bookmarks[event].addListener(onBookmarksChanged);
+  }
+}
+
 function watchTabs() {
   chrome.tabs.onCreated.addListener(onTabsChanged);
   chrome.tabs.onRemoved.addListener(onTabsChanged);
@@ -572,6 +604,7 @@ async function init() {
   await Promise.all([refreshTabs(), refreshScopes(), refreshUsage()]);
   chrome.tabs.onActivated.addListener(closeWhenLeft);
   watchTabs();
+  watchBookmarks();
   chrome.history.onVisited.addListener(({ url }) => deletedUrls.delete(url));
   input.addEventListener("input", () => update());
   input.addEventListener("keydown", handleKeydown);
