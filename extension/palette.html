@@ -9,6 +9,22 @@
     <link rel="icon" href="icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="palette.css" />
     <script type="module" src="palette.js"></script>
+    <!-- import を順にたどって見つけるのを待たず、palette.js が読み込むモジュールをまとめて取りに行く。 -->
+    <link rel="modulepreload" href="commands.js" />
+    <link rel="modulepreload" href="displays.js" />
+    <link rel="modulepreload" href="duplicate-tabs.js" />
+    <link rel="modulepreload" href="favorites.js" />
+    <link rel="modulepreload" href="i18n.js" />
+    <link rel="modulepreload" href="overlay.js" />
+    <link rel="modulepreload" href="palette-url.js" />
+    <link rel="modulepreload" href="reading-list.js" />
+    <link rel="modulepreload" href="search.js" />
+    <link rel="modulepreload" href="site-search.js" />
+    <link rel="modulepreload" href="sort-tabs.js" />
+    <link rel="modulepreload" href="stale-tabs.js" />
+    <link rel="modulepreload" href="tab-groups.js" />
+    <link rel="modulepreload" href="theme.js" />
+    <link rel="modulepreload" href="usage.js" />
   </head>
   <body>
     <main class="palette">
