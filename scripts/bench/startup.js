@@ -6,11 +6,12 @@
 //   ディレクトリを省くと extension/ を測る。複数渡すと同じブラウザに全部読み込み、1 回ずつ交互に測る。
 //   ブラウザの起動ごとに数 ms〜十数 ms ずれるので、直す前と後を比べるときは両方を一度に渡す。
 //   例: git worktree add /tmp/main main && node scripts/bench/startup.js /tmp/main/extension extension
+// 「（iframe の中）」「（タブの中）」は、パレットのページを読み込み始めてから最初の候補が描かれるまで。
 // 環境変数: ROUNDS（回数。既定は 30）、CHROME_PATH（Playwright が入れたものと別の Chromium を使うとき）
 import { chromium } from "playwright-core";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { join, relative, resolve } from "node:path";
 
 const dirs = (process.argv.length > 2 ? process.argv.slice(2) : [join(import.meta.dirname, "..", "..", "extension")]).map((dir) => resolve(dir));
 const ROUNDS = Number(process.env.ROUNDS ?? 30);
@@ -48,6 +49,8 @@ function recordFirstRow() {
   const observer = new MutationObserver(() => {
     if (!document.querySelector("#results li")) return;
     window.__firstRowAt = performance.timeOrigin + performance.now();
+    // ページを読み込み始めてからの時間。iframe やタブを作るまでのばらつきを含まない。
+    window.__firstRowInPage = performance.now();
     observer.disconnect();
   });
   observer.observe(document, { childList: true, subtree: true });
@@ -86,13 +89,14 @@ async function measureOverlay(host, { sw, extId }) {
   const isFrame = (f) => f.url().startsWith(`chrome-extension://`) && f.url().includes("palette.html?overlay");
   const frame = await waitFor(async () => host.frames().find(isFrame));
   const end = frame && (await waitFor(() => frame.evaluate(() => window.__firstRowAt)));
+  const inPage = end && (await frame.evaluate(() => window.__firstRowInPage).catch(() => null));
   // 閉じるのも同じ拡張機能に頼む。開けなかったときは、開きかけたものを閉じる。
   if (await host.evaluate(() => document.querySelector("command-palette-overlay") !== null)) {
     await toggleOverlay(sw);
     await host.waitForFunction(() => document.querySelector("command-palette-overlay") === null);
   }
   await waitFor(async () => !host.frames().some(isFrame));
-  return end ? end - start : null;
+  return end && inPage ? { total: end - start, inPage } : null;
 }
 
 async function measureNewTab(ctx, { sw, extId }) {
@@ -101,8 +105,9 @@ async function measureNewTab(ctx, { sw, extId }) {
   await sw.evaluate((url) => chrome.tabs.create({ url }), `chrome-extension://${extId}/palette.html?focus`);
   const page = await opened;
   const end = await waitFor(() => page.evaluate(() => window.__firstRowAt));
+  const inPage = end && (await page.evaluate(() => window.__firstRowInPage).catch(() => null));
   await page.close();
-  return end ? end - start : null;
+  return end && inPage ? { total: end - start, inPage } : null;
 }
 
 // 拡張機能を 1 つずつ交互に測り、時間とともに速さが変わっても比べられるようにする。
@@ -118,7 +123,14 @@ async function measure(ctx, host, extensions) {
       if (newTab !== null) samples[index].newTab.push(newTab);
     }
   }
-  return samples.map(({ overlay, newTab, failed }) => ({ overlay: median(overlay), newTab: median(newTab), failed }));
+  const medians = (values, key) => median(values.map((value) => value[key]));
+  return samples.map(({ overlay, newTab, failed }) => ({
+    overlay: medians(overlay, "total"),
+    overlayInPage: medians(overlay, "inPage"),
+    newTab: medians(newTab, "total"),
+    newTabInPage: medians(newTab, "inPage"),
+    failed,
+  }));
 }
 
 const profile = mkdtempSync(join(tmpdir(), "command-palette-bench-"));
@@ -161,11 +173,13 @@ try {
 
   console.log(`${ROUNDS} 回の中央値（ms）`);
   console.table(
-    rows.map(({ state, dir, overlay, newTab, failed }) => ({
+    rows.map(({ state, dir, overlay, overlayInPage, newTab, newTabInPage, failed }) => ({
       状態: state,
-      拡張機能: dir,
+      拡張機能: relative(process.cwd(), dir) || ".",
       ページに重ねる: overlay?.toFixed(1),
+      "（iframe の中）": overlayInPage?.toFixed(1),
       新しいタブ: newTab?.toFixed(1),
+      "（タブの中）": newTabInPage?.toFixed(1),
       ...(failed ? { 記録できなかった回: failed } : {}),
     })),
   );
