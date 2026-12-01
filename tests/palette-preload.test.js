@@ -12,7 +12,8 @@ function importedModules(file) {
   const queue = [file];
   while (queue.length > 0) {
     const current = queue.shift();
-    for (const [, path] of read(current).matchAll(/^\s*(?:import|export)\b[^;]*?\bfrom\s+"\.\/([^"]+)"|^\s*import\s+"\.\/([^"]+)"/gm)) {
+    // import { a } from "./a.js"、export { b } from "./b.js"、import "./c.js" のどれも、指定は 1 つ目の組に入る。
+    for (const [, path] of read(current).matchAll(/^\s*(?:import|export)\b(?:[^;"]*?\bfrom)?\s*"\.\/([^"]+)"/gm)) {
       if (!seen.has(path)) {
         seen.add(path);
         queue.push(path);
