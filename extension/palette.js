@@ -222,36 +222,76 @@ function kindLabel(item) {
   return t("otherWindowHint", t(item.tab.pinned ? "otherWindowOpenHere" : "otherWindowMoveHere"));
 }
 
-function renderRow(item) {
+// 行は key ごとに要素を覚えて使い回す。描き直すたびに作ると、favicon の読み込み直しでちらつき、矢印キーでも全部作り直すことになる。
+// row.item は描いたときの候補で、クリックは row.item を見るので、古い候補で実行されない。
+let rowsByKey = new Map();
+
+function createRow() {
   const li = document.createElement("li");
   li.role = "option";
-  li.setAttribute("aria-selected", String(item.key === selectedKey));
-  li.dataset.key = item.key;
-
   const text = document.createElement("span");
   text.className = "text";
   const title = document.createElement("span");
   title.className = "title";
-  title.textContent = item.title;
   const subtitle = document.createElement("span");
   subtitle.className = "subtitle";
-  subtitle.textContent = item.subtitle;
   text.append(title, subtitle);
-
   const kind = document.createElement("span");
   kind.className = "kind";
-  kind.textContent = kindLabel(item);
+  li.append(text, kind);
 
-  li.append(renderIcon(item), text, kind);
-  li.addEventListener("click", (event) => execute(item, { moveHere: event.shiftKey }));
-  return li;
+  const row = { li, item: null, icon: null, iconSource: null, title, subtitle, kind };
+  li.addEventListener("click", (event) => execute(row.item, { moveHere: event.shiftKey }));
+  return row;
+}
+
+function setText(element, value) {
+  if (element.textContent !== value) element.textContent = value;
+}
+
+// 変わった部分だけを書き換える。文言、種類のラベル、選択の印、favicon の元（URL か種類）が変わったときだけ作り直す。
+function updateRow(row, item) {
+  row.item = item;
+  row.li.dataset.key = item.key;
+  row.li.setAttribute("aria-selected", String(item.key === selectedKey));
+  setText(row.title, item.title);
+  setText(row.subtitle, item.subtitle);
+  setText(row.kind, kindLabel(item));
+
+  const iconSource = item.url && item.kind !== "url" && item.kind !== "siteSearch" ? `favicon:${item.url}` : `kind:${item.kind}`;
+  if (iconSource !== row.iconSource) {
+    const icon = renderIcon(item);
+    if (row.icon) row.icon.replaceWith(icon);
+    else row.li.prepend(icon);
+    row.icon = icon;
+    row.iconSource = iconSource;
+  }
+}
+
+function scrollToSelected() {
+  list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
 }
 
 function render() {
   // 矢印キーで選んだ行だけを維持し、それ以外は常に最上位の候補を選ぶ。
   if (!selectionMoved || !results.some((item) => item.key === selectedKey)) selectedKey = results[0]?.key ?? null;
-  list.replaceChildren(...results.map(renderRow));
-  list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
+  const next = new Map();
+  const rows = results.map((item) => {
+    // 同じ key が 2 回出ても、要素を 2 つに分けて両方を描く。
+    const row = (!next.has(item.key) && rowsByKey.get(item.key)) || createRow();
+    updateRow(row, item);
+    if (!next.has(item.key)) next.set(item.key, row);
+    return row.li;
+  });
+  rowsByKey = next;
+  list.replaceChildren(...rows);
+  scrollToSelected();
+}
+
+// 矢印キーで選択が動いたときは、並びも候補も変わらないので、選択の印と種類のラベルだけを書き換える。
+function renderSelection() {
+  for (const row of rowsByKey.values()) updateRow(row, row.item);
+  scrollToSelected();
 }
 
 // 文字の位置がずれないように枠を先に作り、同じ要素を使い回して読み込み直しのちらつきも防ぐ。
@@ -281,7 +321,7 @@ function moveSelection(delta) {
   const index = results.findIndex((item) => item.key === selectedKey);
   selectedKey = results[(index + delta + results.length) % results.length].key;
   selectionMoved = true;
-  render();
+  renderSelection();
 }
 
 // keepSelection は、入力ではなくタブの変化で出し直すとき。矢印キーで選んだ行とメッセージを残す。
