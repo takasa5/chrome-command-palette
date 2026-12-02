@@ -225,6 +225,8 @@ function kindLabel(item) {
 // 行は key ごとに要素を覚えて使い回す。描き直すたびに作ると、favicon の読み込み直しでちらつき、矢印キーでも全部作り直すことになる。
 // row.item は描いたときの候補で、クリックは row.item を見るので、古い候補で実行されない。
 let rowsByKey = new Map();
+// いま並んでいるすべての行。同じ key の行も含む（rowsByKey は key ごとに 1 つだけ）。
+let renderedRows = [];
 
 function createRow() {
   const li = document.createElement("li");
@@ -276,21 +278,21 @@ function render() {
   // 矢印キーで選んだ行だけを維持し、それ以外は常に最上位の候補を選ぶ。
   if (!selectionMoved || !results.some((item) => item.key === selectedKey)) selectedKey = results[0]?.key ?? null;
   const next = new Map();
-  const rows = results.map((item) => {
+  renderedRows = results.map((item) => {
     // 同じ key が 2 回出ても、要素を 2 つに分けて両方を描く。
     const row = (!next.has(item.key) && rowsByKey.get(item.key)) || createRow();
     updateRow(row, item);
     if (!next.has(item.key)) next.set(item.key, row);
-    return row.li;
+    return row;
   });
   rowsByKey = next;
-  list.replaceChildren(...rows);
+  list.replaceChildren(...renderedRows.map((row) => row.li));
   scrollToSelected();
 }
 
 // 矢印キーで選択が動いたときは、並びも候補も変わらないので、選択の印と種類のラベルだけを書き換える。
 function renderSelection() {
-  for (const row of rowsByKey.values()) updateRow(row, row.item);
+  for (const row of renderedRows) updateRow(row, row.item);
   scrollToSelected();
 }
 
