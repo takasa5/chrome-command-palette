@@ -2,6 +2,10 @@
 
 import { isGrouped } from "./tab-groups.js";
 
+// ピンを比べる URL。読み込みが始まる前のタブは url が空なので、移り先の pendingUrl を使う。
+// どちらもなければ空文字を返し、重ねない（別のページどうしを同じとみなして閉じないため）。
+const pinUrl = (tab) => tab.url || tab.pendingUrl || "";
+
 // windows は chrome.windows.getAll({ populate: true }) の結果。selfWindowId はパレットのあるウィンドウ。
 // シークレットかどうかが違うウィンドウのタブは移せないので、パレットのウィンドウと同じものだけをまとめる。
 // 返す moves は、移す順に並んだ { tabId, pinned } か { groupId }。グループはグループのまま 1 回で移す。
@@ -9,7 +13,7 @@ import { isGrouped } from "./tab-groups.js";
 export function planMergeWindows(windows, selfWindowId, isPalette) {
   const self = windows.find((win) => win.id === selfWindowId);
   const others = windows.filter((win) => win.id !== selfWindowId && win.incognito === (self?.incognito ?? false));
-  const pinnedUrls = new Set((self?.tabs ?? []).filter((tab) => tab.pinned).map((tab) => tab.url));
+  const pinnedUrls = new Set((self?.tabs ?? []).filter((tab) => tab.pinned).map(pinUrl).filter(Boolean));
   const movedGroups = new Set();
   const moves = [];
   const close = [];
@@ -18,10 +22,11 @@ export function planMergeWindows(windows, selfWindowId, isPalette) {
       if (isPalette(tab)) {
         close.push(tab.id);
       } else if (tab.pinned) {
-        if (pinnedUrls.has(tab.url)) {
+        const url = pinUrl(tab);
+        if (url && pinnedUrls.has(url)) {
           close.push(tab.id);
         } else {
-          pinnedUrls.add(tab.url);
+          if (url) pinnedUrls.add(url);
           moves.push({ tabId: tab.id, pinned: true });
         }
       } else if (isGrouped(tab)) {

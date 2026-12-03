@@ -75,3 +75,20 @@ test("シークレットかどうかが今のウィンドウと違うウィン�
   const fromIncognito = planMergeWindows([win(1, [], { incognito: true }), ...windows.slice(1)], 1, isPalette);
   assert.deepEqual(fromIncognito.moves, [{ tabId: 21, pinned: false }]);
 });
+
+test("読み込み前で url が空のピンは pendingUrl で比べ、どちらもなければ閉じない", () => {
+  const windows = [
+    win(1, [tab(11, 0, "", { pinned: true, pendingUrl: "https://mail.test/" })]),
+    win(2, [
+      tab(21, 0, "", { pinned: true, pendingUrl: "https://mail.test/" }),
+      tab(22, 1, "", { pinned: true }),
+      tab(23, 2, "", { pinned: true }),
+    ]),
+  ];
+  const plan = planMergeWindows(windows, 1, (t) => t.url.startsWith(PALETTE));
+  assert.deepEqual(plan.close, [21]);
+  assert.deepEqual(plan.moves, [
+    { tabId: 22, pinned: true },
+    { tabId: 23, pinned: true },
+  ]);
+});
