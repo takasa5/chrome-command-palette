@@ -16,7 +16,7 @@
     "package": "node scripts/store/package.js"
   },
   "devDependencies": {
-    "@informalsystems/quint": "0.33.1",
+    "@informalsystems/quint": "0.34.0",
     "fast-check": "4.10.3",
     "playwright-core": "1.65.1"
   }
