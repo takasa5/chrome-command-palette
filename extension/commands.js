@@ -4,6 +4,7 @@
 import { t } from "./i18n.js";
 import { boundsOnDisplay, displayOf, nextDisplayMove, usableDisplays } from "./displays.js";
 import { findDuplicateTabs } from "./duplicate-tabs.js";
+import { planMergeWindows } from "./merge-windows.js";
 import { addToReadingList, markAsRead, readingListScope } from "./reading-list.js";
 import { planDomainSort } from "./sort-tabs.js";
 import { findStaleTabs, getStaleSettings } from "./stale-tabs.js";
@@ -216,6 +217,29 @@ export const COMMANDS = [
       const ids = otherWindowIds(await chrome.windows.getAll({ windowTypes: ["normal"] }), ctx.self.windowId);
       if (ids.length === 0) throw new Error(t("noOtherWindows"));
       for (const id of ids) await chrome.windows.remove(id);
+    }),
+  },
+  {
+    id: "merge-all-windows",
+    title: "Merge All Windows",
+    ja: "すべてのウィンドウをまとめる",
+    keywords: ["combine", "gather", "consolidate", "window", "統合", "集める", "まとめる"],
+    run: thenLeave(async (ctx) => {
+      const windows = await chrome.windows.getAll({ populate: true, windowTypes: ["normal"] });
+      const plan = planMergeWindows(windows, ctx.self.windowId, ctx.isPalette);
+      if (plan.windowCount === 0) throw new Error(t("noOtherWindows"));
+      const windowId = ctx.self.windowId;
+      // 並び順を保つため、1 つずつ末尾へ移す。別のウィンドウへ移すとピンが外れるので、移してから付け直す。
+      for (const move of plan.moves) {
+        if (move.groupId !== undefined) {
+          await chrome.tabGroups.move(move.groupId, { windowId, index: -1 });
+        } else {
+          await chrome.tabs.move(move.tabId, { windowId, index: -1 });
+          if (move.pinned) await chrome.tabs.update(move.tabId, { pinned: true });
+        }
+      }
+      // 移し終えてから閉じる。タブがなくなったウィンドウは Chrome が閉じる。
+      if (plan.close.length > 0) await chrome.tabs.remove(plan.close);
     }),
   },
   {

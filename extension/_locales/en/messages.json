@@ -325,6 +325,9 @@
   "command_close_other_windows": {
     "message": "Close other browser windows, keeping popups open"
   },
+  "command_merge_all_windows": {
+    "message": "Move tabs from other windows into this one"
+  },
   "command_reload": {
     "message": "Reload the current page"
   },

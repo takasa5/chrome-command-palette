@@ -325,6 +325,9 @@
   "command_close_other_windows": {
     "message": "他のウィンドウを閉じる"
   },
+  "command_merge_all_windows": {
+    "message": "すべてのウィンドウをまとめる"
+  },
   "command_reload": {
     "message": "再読み込み"
   },
