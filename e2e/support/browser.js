@@ -66,9 +66,10 @@ export async function launch() {
     },
     // Cmd+T と同じく新しいタブを開き、パレットが表示されるのを待つ。
     // 前に開いたタブが Playwright に遅れて届くことがあるので、次に届いたページではなく、新しく現れたパレットのページを探す。
-    async openPalette() {
+    // windowId を渡すと、そのウィンドウに開く。
+    async openPalette(windowId) {
       const before = new Set(ctx.pages());
-      await sw.evaluate(() => chrome.tabs.create({}));
+      await sw.evaluate((windowId) => chrome.tabs.create(windowId === undefined ? {} : { windowId }), windowId);
       const until = Date.now() + 10000;
       let page;
       while (!(page = ctx.pages().find((p) => !before.has(p) && p.url().includes("palette.html?focus")))) {
