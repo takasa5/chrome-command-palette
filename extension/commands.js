@@ -3,6 +3,7 @@
 
 import { t } from "./i18n.js";
 import { boundsOnDisplay, displayOf, nextDisplayMove, usableDisplays } from "./displays.js";
+import { findDiscardableTabs } from "./discard-tabs.js";
 import { findDuplicateTabs } from "./duplicate-tabs.js";
 import { planMergeWindows } from "./merge-windows.js";
 import { addToReadingList, markAsRead, readingListScope } from "./reading-list.js";
@@ -191,6 +192,19 @@ export const COMMANDS = [
       const duplicates = findDuplicateTabs(tabs, { keepTabIds: [ctx.self.id, ctx.target?.id] });
       if (duplicates.length === 0) throw new Error(t("noDuplicateTabs"));
       await chrome.tabs.remove(duplicates.map((tab) => tab.id));
+    }),
+  },
+  {
+    id: "discard-background-tabs",
+    title: "Discard Background Tabs",
+    ja: "表示していないタブを破棄してメモリを空ける",
+    keywords: ["memory", "suspend", "sleep", "unload", "free", "メモリ", "破棄", "休止", "解放", "節約"],
+    run: thenLeave(async (ctx) => {
+      const tabs = (await chrome.tabs.query({})).filter((tab) => !ctx.isPalette(tab));
+      const targets = findDiscardableTabs(tabs, { keepTabIds: [ctx.self.id, ctx.target?.id] });
+      // 破棄できなかったタブは undefined が返るか、失敗する。1 つの失敗で残りを止めない。
+      const discarded = await Promise.all(targets.map((tab) => chrome.tabs.discard(tab.id).catch(() => undefined)));
+      if (!discarded.some(Boolean)) throw new Error(t("noDiscardableTabs"));
     }),
   },
   {
