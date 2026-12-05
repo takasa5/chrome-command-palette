@@ -552,6 +552,22 @@ async function restoreBookmark() {
     return;
   }
   showToast(t("bookmarkRestored"), { notice: true });
+  // フォルダの中ではブックマークの変化で出し直さないので、開いているフォルダを読み直して戻したものを出す。
+  if (folderStack.length > 0) await refreshFolders();
+}
+
+// 開いているフォルダの中身を読み直し、候補を出し直す。外へ戻ったときも古い中身を使わないよう、階層をすべて読み直す。
+async function refreshFolders() {
+  // 読み直す間にフォルダを出入りしても、書き戻すのは読んだときの階層の項目だけにする。
+  const entries = [...folderStack];
+  try {
+    const folders = await Promise.all(entries.map(async ({ folder }) => (await chrome.bookmarks.getSubTree(folder.id))[0]));
+    folders.forEach((folder, index) => (entries[index].folder = { ...entries[index].folder, children: folder.children }));
+  } catch {
+    // フォルダごと消されていたら、そのままにする。
+    return;
+  }
+  update({ keepSelection: true });
 }
 
 function deleteSelected(item) {
