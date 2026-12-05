@@ -51,6 +51,12 @@
   "kindHistory": {
     "message": "履歴"
   },
+  "bookmarkDeleted": {
+    "message": "ブックマークを削除（Ctrl+Z で元に戻す）"
+  },
+  "bookmarkRestored": {
+    "message": "ブックマークを元に戻しました"
+  },
   "kindUrl": {
     "message": "URL"
   },

@@ -100,6 +100,35 @@ describe("例ベース", () => {
       assert.equal(visits.length, 0);
     });
 
+    // ブックマークは自分で整理したものなので、消しても Ctrl+Z で元のフォルダの同じ位置に戻せる。
+    test("ブックマークの候補で Shift+Delete を押すと消し、Ctrl+Z で元の場所に戻す", async () => {
+      const { folderId, id } = await browser.sw.evaluate(async () => {
+        const folder = await chrome.bookmarks.create({ parentId: "1", title: "Keepsakes" });
+        await chrome.bookmarks.create({ parentId: folder.id, title: "First Keep", url: "https://first.example.test/" });
+        const bookmark = await chrome.bookmarks.create({ parentId: folder.id, title: "Walrus Notes", url: "https://walrus.example.test/" });
+        await chrome.bookmarks.create({ parentId: folder.id, title: "Last Keep", url: "https://last.example.test/" });
+        return { folderId: folder.id, id: bookmark.id };
+      });
+      const children = () => browser.sw.evaluate(async (folderId) => (await chrome.bookmarks.getChildren(folderId)).map(({ title, url }) => ({ title, url })), folderId);
+      const before = await children();
+      page = await browser.openPalette();
+
+      await page.keyboard.type("walrus");
+      await page.locator('#results li[aria-selected="true"] .title', { hasText: "Walrus Notes" }).waitFor();
+      await page.keyboard.press("Shift+Delete");
+
+      await page.locator("#results li", { hasText: "Walrus Notes" }).waitFor({ state: "detached" });
+      await page.locator("#toast", { hasText: "Ctrl+Z" }).waitFor();
+      assert.equal(await page.inputValue("#query"), "walrus");
+      assert.equal(await page.locator('#results li[aria-selected="true"]').count(), 1);
+      assert.deepEqual(await browser.sw.evaluate((id) => chrome.bookmarks.get(id).then(() => "found", () => "removed"), id), "removed");
+
+      await page.keyboard.press("Control+z");
+      await page.locator("#results li", { hasText: "Walrus Notes" }).waitFor();
+      assert.deepEqual(await children(), before);
+      assert.equal(await page.inputValue("#query"), "walrus");
+    });
+
     test("タブを閉じるコマンドは直前に見ていたタブを閉じる", async () => {
       await browser.openPage("Keep Page");
       await browser.openPage("Close Me");

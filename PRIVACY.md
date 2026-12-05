@@ -14,7 +14,7 @@ The extension does not send any data to the developer or to third parties. It do
 |---|---|
 | URLs and titles of open tabs | Show them as results, switch to the tab you choose, and run tab actions (close, pin, move, and so on) |
 | Browsing history | Show pages that match what you type, and remove a page you choose from your history |
-| Bookmarks | Show bookmarks that match what you type or a folder name, and bookmark the current page |
+| Bookmarks | Show bookmarks that match what you type or a folder name, bookmark the current page, and remove a bookmark you choose (or put it back) |
 | Reading list | Show it as results, add pages, and mark them as read |
 | Tab group names | Find tabs by the name of their group, name the groups you create, and find a group with the same name when grouping tabs by domain |
 | Position and size of connected displays | Move the window to the next display |

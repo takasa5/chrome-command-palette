@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { translator } from "./support/i18n.js";
+import { deletableKind, isUndoKey, restoreDetails } from "../extension/delete-result.js";
+import { rankFolderContents, rankResults } from "../extension/search.js";
+
+const t = translator("ja");
+
+test("deletableKind は履歴とブックマークの候補だけを消せるものとする", () => {
+  assert.equal(deletableKind({ kind: "history", url: "https://a.example/" }), "history");
+  assert.equal(deletableKind({ kind: "bookmark", url: "https://a.example/", bookmarkId: "5" }), "bookmark");
+  for (const item of [
+    { kind: "folder", folder: { id: "3" } },
+    { kind: "tab", url: "https://a.example/" },
+    { kind: "closedTab", url: "https://a.example/" },
+    { kind: "favorite", url: "https://a.example/" },
+    { kind: "bookmark", url: "https://a.example/" },
+    undefined,
+  ]) {
+    assert.equal(deletableKind(item), null, JSON.stringify(item));
+  }
+});
+
+test("検索結果とフォルダの中のブックマークの候補は消せる", () => {
+  const bookmark = { id: "5", parentId: "9", index: 0, title: "Alpha docs", url: "https://alpha.example/" };
+  const [found] = rankResults("alpha docs", { t, bookmarks: [bookmark] });
+  assert.equal(found.kind, "bookmark");
+  assert.equal(deletableKind(found), "bookmark");
+  assert.equal(found.bookmarkId, "5");
+
+  const [inFolder] = rankFolderContents("", { id: "9", title: "Docs", children: [bookmark] }, { t });
+  assert.equal(deletableKind(inFolder), "bookmark");
+  assert.equal(inFolder.bookmarkId, "5");
+});
+
+test("フォルダの候補は消せない", () => {
+  const folder = { id: "9", title: "Docs", children: [{ id: "7", title: "Inner", children: [] }] };
+  const [item] = rankFolderContents("", folder, { t });
+  assert.equal(item.kind, "folder");
+  assert.equal(deletableKind(item), null);
+});
+
+test("isUndoKey は Ctrl+Z だけを元に戻すキーとする", () => {
+  const key = (key, modifiers = {}) => ({ key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...modifiers });
+  assert.equal(isUndoKey(key("z", { ctrlKey: true })), true);
+  assert.equal(isUndoKey(key("Z", { ctrlKey: true })), true);
+  assert.equal(isUndoKey(key("z")), false);
+  assert.equal(isUndoKey(key("z", { metaKey: true })), false);
+  assert.equal(isUndoKey(key("z", { ctrlKey: true, metaKey: true })), false);
+  assert.equal(isUndoKey(key("Z", { ctrlKey: true, shiftKey: true })), false);
+  assert.equal(isUndoKey(key("z", { ctrlKey: true, altKey: true })), false);
+  assert.equal(isUndoKey(key("y", { ctrlKey: true })), false);
+});
+
+test("restoreDetails は消す前と同じフォルダ、位置、タイトル、URL で作り直す", () => {
+  const node = { id: "5", parentId: "9", index: 2, title: "Alpha", url: "https://alpha.example/", dateAdded: 1 };
+  assert.deepEqual(restoreDetails(node, 4), { parentId: "9", index: 2, title: "Alpha", url: "https://alpha.example/" });
+});
+
+test("restoreDetails はフォルダの項目が減っていたら末尾に作り直す", () => {
+  const node = { id: "5", parentId: "9", index: 3, title: "Alpha", url: "https://alpha.example/" };
+  assert.equal(restoreDetails(node, 1).index, 1);
+  assert.equal(restoreDetails(node, 0).index, 0);
+});
