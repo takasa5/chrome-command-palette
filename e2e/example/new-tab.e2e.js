@@ -100,6 +100,57 @@ describe("例ベース", () => {
       assert.equal(visits.length, 0);
     });
 
+    // ブックマークは自分で整理したものなので、消しても Ctrl+Z で元のフォルダの同じ位置に戻せる。
+    test("ブックマークの候補で Shift+Delete を押すと消し、Ctrl+Z で元の場所に戻す", async () => {
+      const { folderId, id } = await browser.sw.evaluate(async () => {
+        const folder = await chrome.bookmarks.create({ parentId: "1", title: "Keepsakes" });
+        await chrome.bookmarks.create({ parentId: folder.id, title: "First Keep", url: "https://first.example.test/" });
+        const bookmark = await chrome.bookmarks.create({ parentId: folder.id, title: "Walrus Notes", url: "https://walrus.example.test/" });
+        await chrome.bookmarks.create({ parentId: folder.id, title: "Last Keep", url: "https://last.example.test/" });
+        return { folderId: folder.id, id: bookmark.id };
+      });
+      const children = () => browser.sw.evaluate(async (folderId) => (await chrome.bookmarks.getChildren(folderId)).map(({ title, url }) => ({ title, url })), folderId);
+      const before = await children();
+      page = await browser.openPalette();
+
+      await page.keyboard.type("walrus");
+      await page.locator('#results li[aria-selected="true"] .title', { hasText: "Walrus Notes" }).waitFor();
+      await page.keyboard.press("Shift+Delete");
+
+      await page.locator("#results li", { hasText: "Walrus Notes" }).waitFor({ state: "detached" });
+      await page.locator("#toast", { hasText: "Ctrl+Z" }).waitFor();
+      assert.equal(await page.inputValue("#query"), "walrus");
+      assert.equal(await page.locator('#results li[aria-selected="true"]').count(), 1);
+      assert.deepEqual(await browser.sw.evaluate((id) => chrome.bookmarks.get(id).then(() => "found", () => "removed"), id), "removed");
+
+      await page.keyboard.press("Control+z");
+      await page.locator("#results li", { hasText: "Walrus Notes" }).waitFor();
+      assert.deepEqual(await children(), before);
+      assert.equal(await page.inputValue("#query"), "walrus");
+    });
+
+    // フォルダの中では入ったときの中身を使い回すので、戻したブックマークは読み直さないと出ない。
+    test("フォルダの中で消したブックマークは、Ctrl+Z で戻すとフォルダの候補にも戻る", async () => {
+      await browser.sw.evaluate(async () => {
+        const shelf = await chrome.bookmarks.create({ parentId: "1", title: "Otter Shelf" });
+        const folder = await chrome.bookmarks.create({ parentId: shelf.id, title: "Otter Box" });
+        await chrome.bookmarks.create({ parentId: folder.id, title: "Otter Diary", url: "https://otter.example.test/" });
+        await chrome.bookmarks.create({ parentId: folder.id, title: "Otter Map", url: "https://otter-map.example.test/" });
+      });
+      page = await browser.openPalette();
+
+      await page.keyboard.type("otter shelf");
+      await page.locator('#results li[aria-selected="true"] .title', { hasText: "Otter Box" }).waitFor();
+      await page.keyboard.press("Enter");
+      await page.locator('#results li[aria-selected="true"] .title', { hasText: "Otter Diary" }).waitFor();
+      await page.keyboard.press("Shift+Delete");
+      await page.locator("#results li", { hasText: "Otter Diary" }).waitFor({ state: "detached" });
+
+      await page.keyboard.press("Control+z");
+      await page.locator("#results li", { hasText: "Otter Diary" }).waitFor();
+      assert.equal(await page.locator("#breadcrumb").innerText(), "Otter Box");
+    });
+
     test("タブを閉じるコマンドは直前に見ていたタブを閉じる", async () => {
       await browser.openPage("Keep Page");
       await browser.openPage("Close Me");

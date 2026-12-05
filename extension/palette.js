@@ -3,6 +3,7 @@ import { t } from "./i18n.js";
 import { findFavoriteTab, getFavorites } from "./favorites.js";
 import { commandItem, flattenBookmarks, isSameOrigin, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, stripUrl, withGroupTitles, withSearchText } from "./search.js";
 import { applyBufferedKeys } from "./overlay.js";
+import { deletableKind, isUndoKey, restoreDetails } from "./delete-result.js";
 import { isPaletteTab, paletteUrlOf } from "./palette-url.js";
 import { getEngines, siteSearchScope } from "./site-search.js";
 import { syncTheme } from "./theme.js";
@@ -89,6 +90,10 @@ const scopeIcons = new WeakMap();
 // パレットで履歴から消した URL。消す前に始まった検索の結果に、消したページが戻ってこないようにする。
 // 消したあとにまた訪れたページは履歴に戻るので、onVisited で外す。
 const deletedUrls = new Set();
+// パレットでブックマークから消したもの。消した順に積み、Ctrl+Z で新しいほうから元の場所に作り直す。
+// 開いているフォルダの中身は入ったときのまま使い回すので、消した ID を覚えて候補に戻さない。
+const deletedBookmarks = [];
+const deletedBookmarkIds = new Set();
 // 平らにしたブックマーク。打鍵ごとに読み直して正規化し直さないよう、ブックマークが変わるまで使い回す。
 let bookmarksPromise = null;
 
@@ -270,11 +275,18 @@ function updateRow(row, item) {
   }
 }
 
+// 足元にメッセージを出す。notice は失敗ではない知らせで、エラーの色にしない。
+function showToast(text, { notice = false } = {}) {
+  toast.textContent = text;
+  toast.classList.toggle("notice", notice);
+}
+
 function scrollToSelected() {
   list.querySelector('[aria-selected="true"]')?.scrollIntoView({ block: "nearest" });
 }
 
 function render() {
+  results = results.filter((item) => !(item.kind === "bookmark" && deletedBookmarkIds.has(item.bookmarkId)));
   // 矢印キーで選んだ行だけを維持し、それ以外は常に最上位の候補を選ぶ。
   if (!selectionMoved || !results.some((item) => item.key === selectedKey)) selectedKey = results[0]?.key ?? null;
   const next = new Map();
@@ -331,7 +343,7 @@ async function update({ keepSelection = false } = {}) {
   const query = input.value;
   const seq = ++searchSeq;
   if (!keepSelection) {
-    toast.textContent = "";
+    showToast("");
     selectionMoved = false;
   }
   renderBreadcrumb();
@@ -492,7 +504,7 @@ async function execute(item, { moveHere = false } = {}) {
     await rememberUsage(item);
     await runItem(item, { moveHere });
   } catch (error) {
-    toast.textContent = error.message;
+    showToast(error.message);
   } finally {
     busy = false;
   }
@@ -503,12 +515,64 @@ async function deleteFromHistory(item) {
   try {
     await chrome.history.deleteUrl({ url: item.url });
   } catch (error) {
-    toast.textContent = error.message;
+    showToast(error.message);
     return;
   }
   deletedUrls.add(item.url);
   ({ results, selectedKey } = removeResult(results, item.key, selectedKey));
   render();
+}
+
+// ブックマークの候補をブックマークから消す。履歴と同じく、候補から外して次の行を選ぶ。
+// 元の場所と中身を覚えておき、パレットを開いている間は Ctrl+Z で作り直せるようにする。
+async function deleteBookmark(item) {
+  try {
+    // 候補はパレットを開いたときに読んだものなので、位置は消す直前のものを使う。
+    const [node] = await chrome.bookmarks.get(item.bookmarkId);
+    await chrome.bookmarks.remove(node.id);
+    deletedBookmarks.push(node);
+  } catch (error) {
+    showToast(error.message);
+    return;
+  }
+  deletedBookmarkIds.add(item.bookmarkId);
+  ({ results, selectedKey } = removeResult(results, item.key, selectedKey));
+  render();
+  showToast(t("bookmarkDeleted"), { notice: true });
+}
+
+// 最後に消したブックマークを元の場所に作り直す。ID は新しくなる。
+async function restoreBookmark() {
+  const node = deletedBookmarks.pop();
+  try {
+    const siblings = await chrome.bookmarks.getChildren(node.parentId);
+    await chrome.bookmarks.create(restoreDetails(node, siblings.length));
+  } catch (error) {
+    showToast(error.message);
+    return;
+  }
+  showToast(t("bookmarkRestored"), { notice: true });
+  // フォルダの中ではブックマークの変化で出し直さないので、開いているフォルダを読み直して戻したものを出す。
+  if (folderStack.length > 0) await refreshFolders();
+}
+
+// 開いているフォルダの中身を読み直し、候補を出し直す。外へ戻ったときも古い中身を使わないよう、階層をすべて読み直す。
+async function refreshFolders() {
+  // 読み直す間にフォルダを出入りしても、書き戻すのは読んだときの階層の項目だけにする。
+  const entries = [...folderStack];
+  try {
+    const folders = await Promise.all(entries.map(async ({ folder }) => (await chrome.bookmarks.getSubTree(folder.id))[0]));
+    folders.forEach((folder, index) => (entries[index].folder = { ...entries[index].folder, children: folder.children }));
+  } catch {
+    // フォルダごと消されていたら、そのままにする。
+    return;
+  }
+  update({ keepSelection: true });
+}
+
+function deleteSelected(item) {
+  if (deletableKind(item) === "history") return deleteFromHistory(item);
+  return deleteBookmark(item);
 }
 
 function handleKeydown(event) {
@@ -535,10 +599,14 @@ function handleKeydown(event) {
   } else if (event.key === "Backspace" && !input.value && folderStack.length > 0) {
     event.preventDefault();
     exitFolder();
-  } else if (event.key === "Delete" && event.shiftKey && selectedItem()?.kind === "history") {
-    // 履歴以外の候補では、入力欄の既定の動き（切り取りなど）のままにする。
+  } else if (event.key === "Delete" && event.shiftKey && deletableKind(selectedItem())) {
+    // 消せない候補では、入力欄の既定の動き（切り取りなど）のままにする。
     event.preventDefault();
-    deleteFromHistory(selectedItem());
+    deleteSelected(selectedItem());
+  } else if (isUndoKey(event) && deletedBookmarks.length > 0) {
+    // 戻すブックマークがないときは、入力欄の既定の動き（入力の取り消し）のままにする。
+    event.preventDefault();
+    restoreBookmark();
   } else if (event.key === "Escape") {
     event.preventDefault();
     leave();

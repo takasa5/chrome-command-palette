@@ -164,7 +164,7 @@ function bookmarkItem(query, bookmark) {
   const { pageScore, score } = pageAndExtraScores(query, bookmark);
   // フォルダ名で当たった候補は、理由が分かるようにフォルダを併記する。
   const subtitle = score > pageScore ? `${bookmark.folders.join(" / ")} · ${stripUrl(bookmark.url)}` : stripUrl(bookmark.url);
-  return { kind: "bookmark", key: `bookmark:${bookmark.id}`, title: bookmark.title || bookmark.url, subtitle, url: bookmark.url, score };
+  return { kind: "bookmark", key: `bookmark:${bookmark.id}`, title: bookmark.title || bookmark.url, subtitle, url: bookmark.url, bookmarkId: bookmark.id, score };
 }
 
 // フォルダの行の点数。親フォルダの名前だけで数える。

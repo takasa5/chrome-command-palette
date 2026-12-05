@@ -178,9 +178,19 @@ kbd {
   font: inherit;
 }
 
+/* キーの説明は折り返さず、長いメッセージのほうを折り返す。 */
+footer > span {
+  white-space: nowrap;
+}
+
 #toast {
   margin-left: auto;
   color: var(--error);
+  text-align: right;
+}
+
+#toast.notice {
+  color: var(--muted);
 }
 
 
