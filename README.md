@@ -22,6 +22,7 @@ A Chrome extension that brings the feel of Arc's command palette to Chrome. Pres
 | `Cmd+Shift+S` | Open the palette over the current page |
 | `↑` `↓` / `Ctrl+P` `Ctrl+N` | Move through results |
 | `Enter` | Run |
+| `Option+1`–`9` / `Alt+1`–`9` | Run the 1st–9th result |
 | `Shift+Enter` / `Shift+Click` | Move a tab from another window into the current window and open it |
 | `Shift+Delete` | Remove the selected history result from history |
 | `Tab` | On empty input, filter to commands; after a registered keyword, start a site search |
