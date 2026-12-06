@@ -161,6 +161,16 @@ body {
   font-size: 11px;
 }
 
+/* 見た目は下のキーの説明（kbd）と揃える。 */
+.shortcut {
+  flex: none;
+  margin-right: 0;
+  color: var(--muted);
+  font-size: 11px;
+  /* 番号で幅が変わって、隣の種類のラベルがずれないようにする。 */
+  font-variant-numeric: tabular-nums;
+}
+
 footer {
   display: flex;
   gap: 14px;

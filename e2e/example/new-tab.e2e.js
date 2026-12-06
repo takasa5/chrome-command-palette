@@ -31,6 +31,24 @@ describe("例ベース", () => {
       assert.equal(active.title, "Alpha Notes");
     });
 
+    test("Alt+数字で、表示中の候補のその番目を実行する", async () => {
+      await browser.openPage("Quick One");
+      await browser.openPage("Quick Two");
+      page = await browser.openPalette();
+
+      await page.keyboard.type("quick");
+      const rows = page.locator("#results li").filter({ has: page.locator(".kind", { hasText: /^タブ$/ }) });
+      await rows.nth(1).waitFor();
+      const second = page.locator("#results li").nth(1);
+      assert.equal(await second.locator(".shortcut").textContent(), "Alt+2");
+      const title = await second.locator(".title").textContent();
+      await page.keyboard.down("Alt");
+      await pressToClose(page, "Digit2");
+
+      const active = await browser.activeTab();
+      assert.equal(active.title, title);
+    });
+
     // パレットを開いたときのタブ一覧のままだと、閉じたタブを選んで「No tab with id」になる。
     test("パレットを開いたあとに開いたタブは候補に出て、閉じたタブは候補から消える", async () => {
       page = await browser.openPalette();

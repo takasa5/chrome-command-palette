@@ -4,6 +4,7 @@ import { findFavoriteTab, getFavorites } from "./favorites.js";
 import { commandItem, flattenBookmarks, isSameOrigin, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, stripUrl, withGroupTitles, withSearchText } from "./search.js";
 import { applyBufferedKeys } from "./overlay.js";
 import { isPaletteTab, paletteUrlOf } from "./palette-url.js";
+import { isMacPlatform, quickPickIndex, quickPickLabel } from "./quick-pick.js";
 import { getEngines, siteSearchScope } from "./site-search.js";
 import { syncTheme } from "./theme.js";
 import { USAGE_STORAGE_KEY, sortByUsage, usageKey } from "./usage.js";
@@ -30,6 +31,8 @@ const input = document.getElementById("query");
 const list = document.getElementById("results");
 const toast = document.getElementById("toast");
 const breadcrumb = document.getElementById("breadcrumb");
+// 候補の行に出す Alt+数字の書き方を、Mac とそれ以外で変える。
+const mac = isMacPlatform(navigator.userAgentData?.platform ?? navigator.platform);
 // タブや履歴に残るパレットの URL。ページに重ねた iframe の中でも拡張機能の ID になるよう、location ではなく runtime.id から作る。
 const paletteUrl = paletteUrlOf(chrome.runtime.id);
 const params = new URLSearchParams(location.search);
@@ -240,9 +243,13 @@ function createRow() {
   text.append(title, subtitle);
   const kind = document.createElement("span");
   kind.className = "kind";
-  li.append(text, kind);
+  const shortcut = document.createElement("kbd");
+  shortcut.className = "shortcut";
+  // 読み上げでは li の aria-keyshortcuts で伝えるので、文字としては読ませない。
+  shortcut.ariaHidden = "true";
+  li.append(text, kind, shortcut);
 
-  const row = { li, item: null, icon: null, iconSource: null, title, subtitle, kind };
+  const row = { li, item: null, icon: null, iconSource: null, title, subtitle, kind, shortcut };
   li.addEventListener("click", (event) => execute(row.item, { moveHere: event.shiftKey }));
   return row;
 }
@@ -252,13 +259,19 @@ function setText(element, value) {
 }
 
 // 変わった部分だけを書き換える。文言、種類のラベル、選択の印、favicon の元（URL か種類）が変わったときだけ作り直す。
-function updateRow(row, item) {
+// index は上から何番目か。Alt+数字で実行できる行に、押すキーを出す。
+function updateRow(row, item, index) {
   row.item = item;
   row.li.dataset.key = item.key;
   row.li.setAttribute("aria-selected", String(item.key === selectedKey));
   setText(row.title, item.title);
   setText(row.subtitle, item.subtitle);
   setText(row.kind, kindLabel(item));
+  const shortcut = quickPickLabel(index, mac);
+  setText(row.shortcut, shortcut);
+  row.shortcut.hidden = !shortcut;
+  if (shortcut) row.li.setAttribute("aria-keyshortcuts", `Alt+${index + 1}`);
+  else row.li.removeAttribute("aria-keyshortcuts");
 
   const iconSource = item.url && item.kind !== "url" && item.kind !== "siteSearch" ? `favicon:${item.url}` : `kind:${item.kind}`;
   if (iconSource !== row.iconSource) {
@@ -278,10 +291,10 @@ function render() {
   // 矢印キーで選んだ行だけを維持し、それ以外は常に最上位の候補を選ぶ。
   if (!selectionMoved || !results.some((item) => item.key === selectedKey)) selectedKey = results[0]?.key ?? null;
   const next = new Map();
-  renderedRows = results.map((item) => {
+  renderedRows = results.map((item, index) => {
     // 同じ key が 2 回出ても、要素を 2 つに分けて両方を描く。
     const row = (!next.has(item.key) && rowsByKey.get(item.key)) || createRow();
-    updateRow(row, item);
+    updateRow(row, item, index);
     if (!next.has(item.key)) next.set(item.key, row);
     return row;
   });
@@ -292,7 +305,7 @@ function render() {
 
 // 矢印キーで選択が動いたときは、並びも候補も変わらないので、選択の印と種類のラベルだけを書き換える。
 function renderSelection() {
-  for (const row of renderedRows) updateRow(row, row.item);
+  renderedRows.forEach((row, index) => updateRow(row, row.item, index));
   scrollToSelected();
 }
 
@@ -515,6 +528,13 @@ function handleKeydown(event) {
   // 日本語入力の確定 Enter でコマンドを実行しない。
   if (event.isComposing || event.keyCode === 229) return;
   const ctrl = event.ctrlKey && !event.metaKey;
+  const quickPick = quickPickIndex(event);
+  if (quickPick !== null) {
+    // 候補が足りなくても、Mac の Option+数字で記号が入力欄に入らないよう、既定の動きは止める。
+    event.preventDefault();
+    execute(results[quickPick], { moveHere: event.shiftKey });
+    return;
+  }
   if (event.key === "ArrowDown" || (ctrl && event.key === "n")) {
     event.preventDefault();
     moveSelection(1);
