@@ -79,6 +79,11 @@ export function focusAfterClosing(tabs, closedIds, preferredId) {
   return rest[0]?.id ?? null;
 }
 
+// groupId のグループに入っているタブの ID。
+export function groupTabIds(tabs, groupId) {
+  return tabs.filter((tab) => tab.groupId === groupId).map((tab) => tab.id);
+}
+
 async function closeTabs(ctx, tabIds) {
   const focusTabId = focusAfterClosing(ctx.windowTabs, tabIds, ctx.target?.id);
   await chrome.tabs.remove(tabIds);
@@ -88,8 +93,7 @@ async function closeTabs(ctx, tabIds) {
 // 今のタブが入っているグループのタブを、まとめて閉じる。
 export async function closeCurrentTabGroup(ctx) {
   if (!ctx.target || !isGrouped(ctx.target)) throw new Error(t("tabNotInGroup"));
-  const tabIds = ctx.windowTabs.filter((tab) => tab.groupId === ctx.target.groupId).map((tab) => tab.id);
-  await closeTabs(ctx, tabIds);
+  await closeTabs(ctx, groupTabIds(ctx.windowTabs, ctx.target.groupId));
 }
 
 // コマンドから入り、パレットのウィンドウのグループを選んで閉じる。
@@ -109,7 +113,7 @@ export const closeTabGroupScope = (windowId) => ({
       key: `tabGroup:${group.id}`,
       title: group.title || t("unnamedTabGroup"),
       subtitle: `${t("tabGroupTabCount", String(tabIds.length))} · ${tabTitles.join(" · ")}`,
-      run: (ctx) => closeTabs(ctx, ctx.windowTabs.filter((tab) => tab.groupId === group.id).map((tab) => tab.id)),
+      run: (ctx) => closeTabs(ctx, groupTabIds(ctx.windowTabs, group.id)),
     }));
   },
 });

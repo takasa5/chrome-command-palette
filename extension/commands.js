@@ -47,6 +47,11 @@ export function sideTabIds(windowTabs, target, side) {
   return windowTabs.filter((tab) => isSide(tab) && !tab.pinned).map((tab) => tab.id);
 }
 
+// 対象のタブ（target）以外の、固定していないタブの ID。
+export function otherTabIds(windowTabs, target) {
+  return windowTabs.filter((tab) => tab.id !== target.id && !tab.pinned).map((tab) => tab.id);
+}
+
 // 対象のタブ（target）を動かす先の index（chrome.tabs.move に渡す値）。動かせないときは null。
 // where は "left"（1 つ左）、"right"（1 つ右）、"start"（先頭）、"end"（末尾）。
 // 固定したタブは固定したタブの中で、それ以外はそれ以外の中で動かす。
@@ -150,7 +155,7 @@ export const COMMANDS = [
     ja: "他のタブを閉じる",
     keywords: ["others"],
     needsTarget: true,
-    run: thenLeave((ctx) => chrome.tabs.remove(ctx.windowTabs.filter((t) => t.id !== ctx.target.id && !t.pinned).map((t) => t.id))),
+    run: thenLeave((ctx) => chrome.tabs.remove(otherTabIds(ctx.windowTabs, ctx.target))),
   },
   {
     id: "close-right-tabs",
