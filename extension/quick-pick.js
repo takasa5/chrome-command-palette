@@ -11,6 +11,12 @@ export function quickPickIndex({ altKey, ctrlKey, metaKey, code }) {
   return match ? Number(match[1]) - 1 : null;
 }
 
+// キーを押す、離すたびに、行のキーの表示を出すか決める。Alt（Option）だけを押している間に出す。
+// Ctrl+Alt（AltGr）や Cmd と一緒のときは quickPickIndex が実行しないので出さない。
+export function showsQuickPick({ altKey, ctrlKey, metaKey }) {
+  return altKey && !ctrlKey && !metaKey;
+}
+
 // platform は navigator.userAgentData.platform（"macOS" など）か navigator.platform（"MacIntel" など）。
 export function isMacPlatform(platform) {
   return /^mac/i.test(platform ?? "");

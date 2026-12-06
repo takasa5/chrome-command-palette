@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isMacPlatform, quickPickIndex, quickPickLabel } from "../extension/quick-pick.js";
+import { isMacPlatform, quickPickIndex, quickPickLabel, showsQuickPick } from "../extension/quick-pick.js";
 
 const key = (code, modifiers = {}) => ({ altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, code, ...modifiers });
 
@@ -24,6 +24,17 @@ test("quickPickIndex は Alt なしの数字、Alt+0、数字以外を無視す�
 test("quickPickIndex は Ctrl+Alt（AltGr）や Cmd+Option と一緒の数字を無視する", () => {
   assert.equal(quickPickIndex(key("Digit1", { altKey: true, ctrlKey: true })), null);
   assert.equal(quickPickIndex(key("Digit1", { altKey: true, metaKey: true })), null);
+});
+
+test("showsQuickPick は Alt（Shift と一緒でも）を押している間だけ true", () => {
+  assert.equal(showsQuickPick(key("AltLeft", { altKey: true })), true);
+  assert.equal(showsQuickPick(key("ShiftLeft", { altKey: true, shiftKey: true })), true);
+  assert.equal(showsQuickPick(key("AltLeft")), false);
+});
+
+test("showsQuickPick は Ctrl+Alt（AltGr）や Cmd+Option のときは false", () => {
+  assert.equal(showsQuickPick(key("AltRight", { altKey: true, ctrlKey: true })), false);
+  assert.equal(showsQuickPick(key("AltLeft", { altKey: true, metaKey: true })), false);
 });
 
 test("isMacPlatform は userAgentData と navigator.platform の Mac を見分ける", () => {

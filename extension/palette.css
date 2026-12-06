@@ -169,6 +169,12 @@ body {
   font-size: 11px;
   /* 番号で幅が変わって、隣の種類のラベルがずれないようにする。 */
   font-variant-numeric: tabular-nums;
+  /* Alt を押している間だけ見せる。場所は空けておき、押したときに種類のラベルが動かないようにする。 */
+  visibility: hidden;
+}
+
+.quick-pick .shortcut {
+  visibility: visible;
 }
 
 footer {

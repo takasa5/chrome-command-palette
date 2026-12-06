@@ -31,7 +31,7 @@ describe("例ベース", () => {
       assert.equal(active.title, "Alpha Notes");
     });
 
-    test("Alt+数字で、表示中の候補のその番目を実行する", async () => {
+    test("Alt を押している間だけ行にキーを出し、Alt+数字で表示中の候補のその番目を実行する", async () => {
       await browser.openPage("Quick One");
       await browser.openPage("Quick Two");
       page = await browser.openPalette();
@@ -42,6 +42,11 @@ describe("例ベース", () => {
       const second = page.locator("#results li").nth(1);
       assert.equal(await second.locator(".shortcut").textContent(), "Alt+2");
       const title = await second.locator(".title").textContent();
+      assert.equal(await second.locator(".shortcut").isVisible(), false);
+      await page.keyboard.down("Alt");
+      assert.equal(await second.locator(".shortcut").isVisible(), true);
+      await page.keyboard.up("Alt");
+      assert.equal(await second.locator(".shortcut").isVisible(), false);
       await page.keyboard.down("Alt");
       await pressToClose(page, "Digit2");
 

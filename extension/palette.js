@@ -4,7 +4,7 @@ import { findFavoriteTab, getFavorites } from "./favorites.js";
 import { commandItem, flattenBookmarks, isSameOrigin, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, stripUrl, withGroupTitles, withSearchText } from "./search.js";
 import { applyBufferedKeys } from "./overlay.js";
 import { isPaletteTab, paletteUrlOf } from "./palette-url.js";
-import { isMacPlatform, quickPickIndex, quickPickLabel } from "./quick-pick.js";
+import { isMacPlatform, quickPickIndex, quickPickLabel, showsQuickPick } from "./quick-pick.js";
 import { getEngines, siteSearchScope } from "./site-search.js";
 import { syncTheme } from "./theme.js";
 import { USAGE_STORAGE_KEY, sortByUsage, usageKey } from "./usage.js";
@@ -670,6 +670,11 @@ async function init() {
   chrome.history.onVisited.addListener(({ url }) => deletedUrls.delete(url));
   input.addEventListener("input", () => update());
   input.addEventListener("keydown", handleKeydown);
+  // Alt を押している間だけ、行に Alt+数字を出す。離したときの keyup はフォーカスが外れていると届かないので、blur でも消す。
+  for (const type of ["keydown", "keyup"]) {
+    window.addEventListener(type, (event) => document.body.classList.toggle("quick-pick", showsQuickPick(event)));
+  }
+  window.addEventListener("blur", () => document.body.classList.remove("quick-pick"));
   window.addEventListener("focus", reactivate);
   input.focus();
   if (overlay) await takeBufferedKeys();
