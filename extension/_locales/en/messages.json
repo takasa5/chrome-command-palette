@@ -51,6 +51,12 @@
   "kindHistory": {
     "message": "History"
   },
+  "bookmarkDeleted": {
+    "message": "Bookmark deleted (Ctrl+Z to undo)"
+  },
+  "bookmarkRestored": {
+    "message": "Bookmark restored"
+  },
   "kindUrl": {
     "message": "URL"
   },

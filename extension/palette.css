@@ -162,15 +162,29 @@ body {
 }
 
 /* 見た目は下のキーの説明（kbd）と揃える。 */
-.shortcut {
+.shortcut,
+.delete-key {
   flex: none;
   margin-right: 0;
   color: var(--muted);
   font-size: 11px;
+}
+
+.shortcut {
   /* 番号で幅が変わって、隣の種類のラベルがずれないようにする。 */
   font-variant-numeric: tabular-nums;
   /* Alt を押している間だけ見せる。場所は空けておき、押したときに種類のラベルが動かないようにする。 */
   visibility: hidden;
+}
+
+/* Shift を押している間だけ、消せる候補を選んでいる行の Alt+数字の場所に出す。 */
+.delete-key,
+.delete-hint .deletable[aria-selected="true"] .shortcut {
+  display: none;
+}
+
+.delete-hint .deletable[aria-selected="true"] .delete-key {
+  display: inline;
 }
 
 .quick-pick .shortcut {
@@ -194,9 +208,19 @@ kbd {
   font: inherit;
 }
 
+/* キーの説明は折り返さず、長いメッセージのほうを折り返す。 */
+footer > span {
+  white-space: nowrap;
+}
+
 #toast {
   margin-left: auto;
   color: var(--error);
+  text-align: right;
+}
+
+#toast.notice {
+  color: var(--muted);
 }
 
 
