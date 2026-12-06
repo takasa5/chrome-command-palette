@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { NO_GROUP, focusAfterClosing, groupDomain, listTabGroups, planDomainGroups } from "../extension/tab-groups.js";
+import { NO_GROUP, focusAfterClosing, groupDomain, groupTabIds, listTabGroups, planDomainGroups } from "../extension/tab-groups.js";
 
 let nextIndex = 0;
 const tab = (id, url, extra = {}) => ({ id, url, index: nextIndex++, pinned: false, groupId: NO_GROUP, ...extra });
@@ -102,4 +102,10 @@ test("focusAfterClosing は残る対象のタブを選び、閉じるなら最�
   assert.equal(focusAfterClosing(tabs, [1], 1), 3);
   assert.equal(focusAfterClosing(tabs, [1], null), 3);
   assert.equal(focusAfterClosing(tabs, [1, 2, 3], 1), null);
+});
+
+test("groupTabIds はそのグループに入っているタブの ID を並びのまま返す", () => {
+  const tabs = [tab(1, "https://a.example/", { groupId: 7 }), tab(2, "https://b.example/"), tab(3, "https://c.example/", { groupId: 8 }), tab(4, "https://d.example/", { groupId: 7 })];
+  assert.deepEqual(groupTabIds(tabs, 7), [1, 4]);
+  assert.deepEqual(groupTabIds(tabs, 9), []);
 });
