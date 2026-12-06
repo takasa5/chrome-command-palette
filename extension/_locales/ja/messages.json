@@ -212,6 +212,9 @@
       }
     }
   },
+  "noDiscardableTabs": {
+    "message": "破棄できるタブはありません"
+  },
   "noDuplicateTabs": {
     "message": "重複したタブはありません"
   },
@@ -321,6 +324,9 @@
   },
   "command_close_duplicate_tabs": {
     "message": "重複したタブを閉じる"
+  },
+  "command_discard_background_tabs": {
+    "message": "表示していないタブを破棄してメモリを空ける"
   },
   "command_palette_settings": {
     "message": "コマンドパレットの設定"
