@@ -116,6 +116,8 @@ E2E は押したあとも画面がモデルの状態のまま（入力、パン�
 
 初回は `npx playwright-core install chromium` が必要。Edge で流すなら `npx playwright-core install msedge` も要る（macOS では管理者のパスワードを聞かれる）。
 
+ブラウザをダウンロードできない環境（クラウドのセッションなど）では、`E2E_EXECUTABLE_PATH` に入っている Chromium のパスを渡す。環境変数が設定済みなら、`install` を試さずにそのまま `npm run e2e` を流す。
+
 ## 落とし穴
 
 * **外へつながない**：`support/browser.js` の route が、どの URL にもタイトルだけのページを返す。拡張機能が開いたタブの最初の読み込みは route に届かないことがあるので、`--host-resolver-rules` で名前解決も止めている。外す前に、本物のサイトにつながらないか確かめる

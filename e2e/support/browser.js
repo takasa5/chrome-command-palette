@@ -7,6 +7,9 @@ import { join, resolve } from "node:path";
 const ext = resolve(import.meta.dirname, "..", "..", "extension");
 // E2E_CHANNEL=msedge のように指定すると、Chromium 以外のブラウザでも同じ流れが動くか確かめられる。
 const channel = process.env.E2E_CHANNEL || "chromium";
+// E2E_EXECUTABLE_PATH を指定すると、playwright-core が求める版の代わりにそのブラウザを使う。
+// ブラウザをダウンロードできない環境で、入っている Chromium を使うためのもの。
+const executablePath = process.env.E2E_EXECUTABLE_PATH || undefined;
 // 失敗した画面はブラウザごとに分けて残す。手元で Chromium と Edge を続けて流したとき、同じテストが両方で落ちても上書きしない。
 const output = join(import.meta.dirname, "..", ".output", channel);
 
@@ -38,7 +41,7 @@ export async function launch() {
   prepareExtension(extDir);
   const ctx = await chromium.launchPersistentContext(profile, {
     // 既定の headless shell は拡張機能を読み込めない。
-    channel,
+    ...(executablePath ? { executablePath } : { channel }),
     headless: true,
     // 画面の文言はブラウザの言語で変わる。テストは日本語の文言で確かめるので、日本語に固定する。
     locale: "ja-JP",
