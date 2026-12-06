@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { translator } from "./support/i18n.js";
-import { deletableKind, isUndoKey, restoreDetails } from "../extension/delete-result.js";
+import { deletableKind, deleteKeyLabel, isUndoKey, restoreDetails, showsDeleteHint } from "../extension/delete-result.js";
 import { rankFolderContents, rankResults } from "../extension/search.js";
 
 const t = translator("ja");
@@ -61,4 +61,19 @@ test("restoreDetails はフォルダの項目が減っていたら末尾に作�
   const node = { id: "5", parentId: "9", index: 3, title: "Alpha", url: "https://alpha.example/" };
   assert.equal(restoreDetails(node, 1).index, 1);
   assert.equal(restoreDetails(node, 0).index, 0);
+});
+
+test("showsDeleteHint は Shift だけを押している間に真", () => {
+  const keys = { shiftKey: false, altKey: false, ctrlKey: false, metaKey: false };
+  assert.equal(showsDeleteHint({ ...keys, shiftKey: true }), true);
+  assert.equal(showsDeleteHint(keys), false);
+  // Shift+Alt+数字は今のウィンドウへ移して開くので、番号の表示を優先する。
+  assert.equal(showsDeleteHint({ ...keys, shiftKey: true, altKey: true }), false);
+  assert.equal(showsDeleteHint({ ...keys, shiftKey: true, ctrlKey: true }), false);
+  assert.equal(showsDeleteHint({ ...keys, shiftKey: true, metaKey: true }), false);
+});
+
+test("deleteKeyLabel は Mac では実際に押す fn⇧⌫、それ以外では Shift+Delete", () => {
+  assert.equal(deleteKeyLabel(true), "fn⇧⌫");
+  assert.equal(deleteKeyLabel(false), "Shift+Delete");
 });

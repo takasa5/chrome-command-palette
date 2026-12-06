@@ -114,6 +114,14 @@ describe("例ベース", () => {
 
       await page.keyboard.type("forget");
       await page.locator('#results li[aria-selected="true"] .kind', { hasText: "履歴" }).waitFor();
+      // 消せることに気づけるよう、Shift を押している間だけ、選んだ行に押すキーを出す。
+      const hint = page.locator('#results li[aria-selected="true"] .delete-key');
+      assert.equal(await hint.isVisible(), false);
+      await page.keyboard.down("Shift");
+      assert.equal(await hint.isVisible(), true);
+      assert.equal(await hint.textContent(), "Shift+Delete");
+      await page.keyboard.up("Shift");
+      assert.equal(await hint.isVisible(), false);
       await page.keyboard.press("Shift+Delete");
 
       await page.locator("#results li .subtitle", { hasText: "forget.example.test" }).waitFor({ state: "detached" });

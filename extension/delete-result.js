@@ -8,6 +8,17 @@ export function deletableKind(item) {
   return null;
 }
 
+// キーを押す、離すたびに、選んだ行に Shift+Delete を出すか決める。Shift だけを押している間に出す。
+// Alt も押しているときは Shift+Alt+数字（今のウィンドウへ移して開く）なので、行の番号の表示を優先する。
+export function showsDeleteHint({ shiftKey, altKey, ctrlKey, metaKey }) {
+  return shiftKey && !altKey && !ctrlKey && !metaKey;
+}
+
+// 選んだ行に出す、消すときに押すキー。Mac には Delete（⌦）キーがないので、実際に押す fn+Shift+delete を記号で書く。
+export function deleteKeyLabel(mac) {
+  return mac ? "fn⇧⌫" : "Shift+Delete";
+}
+
 // Ctrl+Z か。Mac の Cmd+Z や、Shift や Alt を足したものは含めない。
 export function isUndoKey(event) {
   return event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "z";

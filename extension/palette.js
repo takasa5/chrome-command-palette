@@ -3,7 +3,7 @@ import { t } from "./i18n.js";
 import { findFavoriteTab, getFavorites } from "./favorites.js";
 import { commandItem, flattenBookmarks, isSameOrigin, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, stripUrl, withGroupTitles, withSearchText } from "./search.js";
 import { applyBufferedKeys } from "./overlay.js";
-import { deletableKind, isUndoKey, restoreDetails } from "./delete-result.js";
+import { deletableKind, deleteKeyLabel, isUndoKey, restoreDetails, showsDeleteHint } from "./delete-result.js";
 import { isPaletteTab, paletteUrlOf } from "./palette-url.js";
 import { isMacPlatform, quickPickIndex, quickPickLabel, showsQuickPick } from "./quick-pick.js";
 import { getEngines, siteSearchScope } from "./site-search.js";
@@ -252,7 +252,12 @@ function createRow() {
   shortcut.className = "shortcut";
   // 読み上げでは li の aria-keyshortcuts で伝えるので、文字としては読ませない。
   shortcut.ariaHidden = "true";
-  li.append(text, kind, shortcut);
+  // 消せる候補を選んでいる行に、Shift を押している間だけ出す。場所は Alt+数字と同じ右端。
+  const deleteKey = document.createElement("kbd");
+  deleteKey.className = "delete-key";
+  deleteKey.ariaHidden = "true";
+  deleteKey.textContent = deleteKeyLabel(mac);
+  li.append(text, kind, shortcut, deleteKey);
 
   const row = { li, item: null, icon: null, iconSource: null, title, subtitle, kind, shortcut };
   li.addEventListener("click", (event) => execute(row.item, { moveHere: event.shiftKey }));
@@ -275,7 +280,10 @@ function updateRow(row, item, index) {
   const shortcut = quickPickLabel(index, mac);
   setText(row.shortcut, shortcut);
   row.shortcut.hidden = !shortcut;
-  if (shortcut) row.li.setAttribute("aria-keyshortcuts", `Alt+${index + 1}`);
+  const deletable = deletableKind(item) !== null;
+  row.li.classList.toggle("deletable", deletable);
+  const keyshortcuts = [shortcut && `Alt+${index + 1}`, deletable && "Shift+Delete"].filter(Boolean).join(" ");
+  if (keyshortcuts) row.li.setAttribute("aria-keyshortcuts", keyshortcuts);
   else row.li.removeAttribute("aria-keyshortcuts");
 
   const iconSource = item.url && item.kind !== "url" && item.kind !== "siteSearch" ? `favicon:${item.url}` : `kind:${item.kind}`;
@@ -738,11 +746,15 @@ async function init() {
   chrome.history.onVisited.addListener(({ url }) => deletedUrls.delete(url));
   input.addEventListener("input", () => update());
   input.addEventListener("keydown", handleKeydown);
-  // Alt を押している間だけ、行に Alt+数字を出す。離したときの keyup はフォーカスが外れていると届かないので、blur でも消す。
+  // Alt を押している間だけ行に Alt+数字を、Shift を押している間だけ選んだ行に Shift+Delete を出す。
+  // 離したときの keyup はフォーカスが外れていると届かないので、blur でも消す。
   for (const type of ["keydown", "keyup"]) {
-    window.addEventListener(type, (event) => document.body.classList.toggle("quick-pick", showsQuickPick(event)));
+    window.addEventListener(type, (event) => {
+      document.body.classList.toggle("quick-pick", showsQuickPick(event));
+      document.body.classList.toggle("delete-hint", showsDeleteHint(event));
+    });
   }
-  window.addEventListener("blur", () => document.body.classList.remove("quick-pick"));
+  window.addEventListener("blur", () => document.body.classList.remove("quick-pick", "delete-hint"));
   window.addEventListener("focus", reactivate);
   input.focus();
   if (overlay) await takeBufferedKeys();
