@@ -143,7 +143,7 @@ const ACTIONS = {
     await clearQuery();
     await palette.keyboard.type("guide");
     await selected().locator(".title", { hasText: /^Guide$/ }).waitFor();
-    await palette.keyboard.press("Control+Enter");
+    await palette.keyboard.press("ControlOrMeta+Enter");
     await eventually(async () => {
       const tabs = await browser.sw.evaluate((url) => chrome.tabs.query({ url }), FOLDERS.Work.Docs.Specs.Guide);
       assert.equal(tabs.length, before + 1, "ブックマークのページが開いていない");
