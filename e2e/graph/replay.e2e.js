@@ -137,6 +137,21 @@ const ACTIONS = {
     await pick(slug, { kind: "履歴", closes: true });
   },
   openBookmark: () => pick("guide", { title: "Guide", closes: true }),
+  // パレットが残ることは expectState が確かめる。ここでは、ブックマークのページが今のウィンドウにバックグラウンドで開いたことを確かめる。
+  openBookmarkInBackground: async () => {
+    const before = (await browser.sw.evaluate((url) => chrome.tabs.query({ url }), FOLDERS.Work.Docs.Specs.Guide)).length;
+    await clearQuery();
+    await palette.keyboard.type("guide");
+    await selected().locator(".title", { hasText: /^Guide$/ }).waitFor();
+    await palette.keyboard.press("ControlOrMeta+Enter");
+    await eventually(async () => {
+      const tabs = await browser.sw.evaluate((url) => chrome.tabs.query({ url }), FOLDERS.Work.Docs.Specs.Guide);
+      assert.equal(tabs.length, before + 1, "ブックマークのページが開いていない");
+      assert.ok(tabs.every((tab) => !tab.active), "ブックマークのページが前に出ている");
+      const self = await browser.activeTab();
+      assert.equal(tabs.at(-1).windowId, self.windowId, "今のウィンドウに開いていない");
+    });
+  },
   runSiteSearch: async () => {
     await palette.keyboard.type("playwright");
     await selected().locator(".title", { hasText: "「playwright」を検索" }).waitFor();

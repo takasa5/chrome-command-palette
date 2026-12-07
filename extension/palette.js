@@ -3,6 +3,7 @@ import { t } from "./i18n.js";
 import { findFavoriteTab, getFavorites } from "./favorites.js";
 import { commandItem, flattenBookmarks, isSameOrigin, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, stripUrl, withGroupTitles, withSearchText } from "./search.js";
 import { applyBufferedKeys } from "./overlay.js";
+import { backgroundKeyLabel, backgroundUrl, isBackgroundOpenKey, showsBackgroundHint } from "./background-open.js";
 import { deletableKind, deleteKeyLabel, isUndoKey, restoreDetails, showsDeleteHint } from "./delete-result.js";
 import { isPaletteTab, paletteUrlOf } from "./palette-url.js";
 import { isMacPlatform, quickPickIndex, quickPickLabel, showsQuickPick } from "./quick-pick.js";
@@ -257,7 +258,12 @@ function createRow() {
   deleteKey.className = "delete-key";
   deleteKey.ariaHidden = "true";
   deleteKey.textContent = deleteKeyLabel(mac);
-  li.append(text, kind, shortcut, deleteKey);
+  // バックグラウンドで開ける候補を選んでいる行に、Cmd（Mac 以外は Ctrl）を押している間だけ出す。場所は Alt+数字と同じ右端。
+  const backgroundKey = document.createElement("kbd");
+  backgroundKey.className = "background-key";
+  backgroundKey.ariaHidden = "true";
+  backgroundKey.textContent = t("backgroundHint", backgroundKeyLabel(mac));
+  li.append(text, kind, shortcut, deleteKey, backgroundKey);
 
   const row = { li, item: null, icon: null, iconSource: null, title, subtitle, kind, shortcut };
   li.addEventListener("click", (event) => execute(row.item, { moveHere: event.shiftKey }));
@@ -282,7 +288,9 @@ function updateRow(row, item, index) {
   row.shortcut.hidden = !shortcut;
   const deletable = deletableKind(item) !== null;
   row.li.classList.toggle("deletable", deletable);
-  const keyshortcuts = [shortcut && `Alt+${index + 1}`, deletable && "Shift+Delete"].filter(Boolean).join(" ");
+  const openable = backgroundUrlOf(item) !== null;
+  row.li.classList.toggle("background-openable", openable);
+  const keyshortcuts = [shortcut && `Alt+${index + 1}`, deletable && "Shift+Delete", openable && (mac ? "Meta+Enter" : "Control+Enter")].filter(Boolean).join(" ");
   if (keyshortcuts) row.li.setAttribute("aria-keyshortcuts", keyshortcuts);
   else row.li.removeAttribute("aria-keyshortcuts");
 
@@ -531,6 +539,31 @@ async function execute(item, { moveHere = false } = {}) {
   }
 }
 
+// バックグラウンドで開く URL。お気に入りのサイトがもうタブで開いているなら、タブの候補と同じく開かない。
+function backgroundUrlOf(item) {
+  if (item?.kind === "favorite" && findFavoriteTab(allTabs, item.favorite, ctx.self.windowId)) return null;
+  return backgroundUrl(item);
+}
+
+// 選んだ候補のページを、今のウィンドウの新しいタブにバックグラウンドで開く。パレットは閉じず、入力と選択もそのままにする。
+// 開けない候補（タブやコマンドなど）では何もしない。
+async function openInBackground(item) {
+  if (busy || !item) return;
+  busy = true;
+  try {
+    await refreshTabs();
+    const url = backgroundUrlOf(item);
+    if (!url) return;
+    await rememberUsage(item);
+    await chrome.tabs.create({ url, windowId: ctx.self.windowId, active: false });
+    showToast(t("openedInBackground"), { notice: true });
+  } catch (error) {
+    showToast(error.message);
+  } finally {
+    busy = false;
+  }
+}
+
 // 履歴の候補を履歴から消す。パレットは閉じず、候補からも外して次の行を選ぶ。
 async function deleteFromHistory(item) {
   try {
@@ -613,6 +646,9 @@ function handleKeydown(event) {
   } else if (event.key === "ArrowUp" || (ctrl && event.key === "p")) {
     event.preventDefault();
     moveSelection(-1);
+  } else if (isBackgroundOpenKey(event, mac)) {
+    event.preventDefault();
+    openInBackground(selectedItem());
   } else if (event.key === "Enter") {
     event.preventDefault();
     execute(selectedItem(), { moveHere: event.shiftKey });
@@ -746,15 +782,17 @@ async function init() {
   chrome.history.onVisited.addListener(({ url }) => deletedUrls.delete(url));
   input.addEventListener("input", () => update());
   input.addEventListener("keydown", handleKeydown);
-  // Alt を押している間だけ行に Alt+数字を、Shift を押している間だけ選んだ行に Shift+Delete を出す。
+  // Alt を押している間だけ行に Alt+数字を、Shift を押している間だけ選んだ行に Shift+Delete を、
+  // Cmd（Mac 以外は Ctrl）を押している間だけ選んだ行にバックグラウンドで開くキーを出す。
   // 離したときの keyup はフォーカスが外れていると届かないので、blur でも消す。
   for (const type of ["keydown", "keyup"]) {
     window.addEventListener(type, (event) => {
       document.body.classList.toggle("quick-pick", showsQuickPick(event));
       document.body.classList.toggle("delete-hint", showsDeleteHint(event));
+      document.body.classList.toggle("background-hint", showsBackgroundHint(event, mac));
     });
   }
-  window.addEventListener("blur", () => document.body.classList.remove("quick-pick", "delete-hint"));
+  window.addEventListener("blur", () => document.body.classList.remove("quick-pick", "delete-hint", "background-hint"));
   window.addEventListener("focus", reactivate);
   input.focus();
   if (overlay) await takeBufferedKeys();

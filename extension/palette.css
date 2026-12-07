@@ -163,7 +163,8 @@ body {
 
 /* 見た目は下のキーの説明（kbd）と揃える。 */
 .shortcut,
-.delete-key {
+.delete-key,
+.background-key {
   flex: none;
   margin-right: 0;
   color: var(--muted);
@@ -184,6 +185,16 @@ body {
 }
 
 .delete-hint .deletable[aria-selected="true"] .delete-key {
+  display: inline;
+}
+
+/* Cmd（Mac 以外は Ctrl）を押している間だけ、バックグラウンドで開ける候補を選んでいる行の Alt+数字の場所に出す。 */
+.background-key,
+.background-hint .background-openable[aria-selected="true"] .shortcut {
+  display: none;
+}
+
+.background-hint .background-openable[aria-selected="true"] .background-key {
   display: inline;
 }
 
