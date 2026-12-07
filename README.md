@@ -24,6 +24,7 @@ A Chrome extension that brings the feel of Arc's command palette to Chrome. Pres
 | `Enter` | Run |
 | `Option+1`–`9` / `Alt+1`–`9` | Run the 1st–9th result |
 | `Shift+Enter` / `Shift+Click` | Move a tab from another window into the current window and open it |
+| `Cmd+Enter` / `Ctrl+Enter` | Open the page in a background tab and keep the palette open |
 | `Shift+Delete` | Remove the selected history or bookmark result (`Ctrl+Z` restores a removed bookmark) |
 | `Tab` | On empty input, filter to commands; after a registered keyword, start a site search |
 | `Backspace` | On empty input, go back one step |

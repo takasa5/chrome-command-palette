@@ -10,6 +10,7 @@ export const ACTIONS = {
   enterSiteScope: "gh + Tab",
   enterGroupScope: "グループに入れるコマンド + Enter",
   exitScope: "Backspace",
+  openBookmarkInBackground: "ブックマークを選んで Ctrl+Enter",
   ignoredBackspace: "Backspace",
   ignoredTab: "Tab",
   escape: "Esc",

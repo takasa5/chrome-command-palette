@@ -73,6 +73,13 @@ module palette {
     scope' = "none", query' = if (scope == SITE_KEYWORD) SITE_KEYWORD else "", mode' = mode, folders' = folders,
   }
 
+  // いちばん奥のフォルダでブックマークを選び、Ctrl+Enter（Mac は Cmd+Enter）でバックグラウンドのタブに開く。
+  // パレットは閉じず、打った文字も残る
+  action openBookmarkInBackground = all {
+    isOpen, scope == "none", folders.length() == FOLDERS.length(),
+    query' = "guide", mode' = mode, folders' = folders, scope' = scope,
+  }
+
   // ---- 押せるが何も変えない ----
   // キーはどの状態でも押せるので、効かない状態でも押したときの振る舞い（何も変わらない）を書いておく。
 
@@ -101,7 +108,7 @@ module palette {
 
   action step = any {
     openNewTab, openOverlay,
-    clearQuery, enterFolder, exitFolder, enterCommandScope, enterSiteScope, enterGroupScope, exitScope,
+    clearQuery, enterFolder, exitFolder, enterCommandScope, enterSiteScope, enterGroupScope, exitScope, openBookmarkInBackground,
     ignoredBackspace, ignoredTab,
     escape, switchTab, openHistory, openBookmark, runSiteSearch, groupTab,
   }

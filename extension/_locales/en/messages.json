@@ -86,6 +86,17 @@
   "otherWindowMoveHere": {
     "message": "Move Here"
   },
+  "backgroundHint": {
+    "message": "$KEY$ Open in Background",
+    "placeholders": {
+      "key": {
+        "content": "$1"
+      }
+    }
+  },
+  "openedInBackground": {
+    "message": "Opened in a background tab"
+  },
   "commandScopeTitle": {
     "message": "Commands"
   },

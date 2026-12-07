@@ -86,6 +86,17 @@
   "otherWindowMoveHere": {
     "message": "ここへ移動"
   },
+  "backgroundHint": {
+    "message": "$KEY$ バックグラウンドで開く",
+    "placeholders": {
+      "key": {
+        "content": "$1"
+      }
+    }
+  },
+  "openedInBackground": {
+    "message": "バックグラウンドのタブで開きました"
+  },
   "commandScopeTitle": {
     "message": "コマンド"
   },
