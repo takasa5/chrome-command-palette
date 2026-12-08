@@ -507,5 +507,17 @@
   },
   "command_close_tab_groups": {
     "message": "一覧からタブグループを閉じる"
+  },
+  "noTabGroupsToCollapse": {
+    "message": "折りたためるタブグループはありません"
+  },
+  "noTabGroupsToExpand": {
+    "message": "展開できるタブグループはありません"
+  },
+  "command_collapse_tab_groups": {
+    "message": "今のグループ以外のタブグループを折りたたむ"
+  },
+  "command_expand_tab_groups": {
+    "message": "タブグループをすべて展開する"
   }
 }

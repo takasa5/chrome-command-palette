@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { NO_GROUP, focusAfterClosing, groupDomain, groupTabIds, listTabGroups, planDomainGroups } from "../extension/tab-groups.js";
+import { NO_GROUP, focusAfterClosing, groupDomain, groupTabIds, groupsToSetCollapsed, listTabGroups, planDomainGroups } from "../extension/tab-groups.js";
 
 let nextIndex = 0;
 const tab = (id, url, extra = {}) => ({ id, url, index: nextIndex++, pinned: false, groupId: NO_GROUP, ...extra });
@@ -108,4 +108,28 @@ test("groupTabIds はそのグループに入っているタブの ID を並び�
   const tabs = [tab(1, "https://a.example/", { groupId: 7 }), tab(2, "https://b.example/"), tab(3, "https://c.example/", { groupId: 8 }), tab(4, "https://d.example/", { groupId: 7 })];
   assert.deepEqual(groupTabIds(tabs, 7), [1, 4]);
   assert.deepEqual(groupTabIds(tabs, 9), []);
+});
+
+test("折りたたむときは、開いているグループのうち対象のタブのグループ以外を返す", () => {
+  const groups = [{ id: 1, collapsed: false }, { id: 2, collapsed: true }, { id: 3, collapsed: false }];
+  assert.deepEqual(groupsToSetCollapsed(groups, tab(10, "https://a.example/", { groupId: 3 }), true), [1]);
+  assert.deepEqual(groupsToSetCollapsed(groups, tab(11, "https://a.example/"), true), [1, 3]);
+  assert.deepEqual(groupsToSetCollapsed(groups, null, true), [1, 3]);
+});
+
+test("展開するときは、折りたたんだグループを対象のタブのグループも含めて返す", () => {
+  const groups = [{ id: 1, collapsed: false }, { id: 2, collapsed: true }, { id: 3, collapsed: true }];
+  assert.deepEqual(groupsToSetCollapsed(groups, tab(10, "https://a.example/", { groupId: 3 }), false), [2, 3]);
+  assert.deepEqual(groupsToSetCollapsed(groups, null, false), [2, 3]);
+});
+
+test("groupId がない対象のタブは、どのグループにも入っていないとみなす", () => {
+  assert.deepEqual(groupsToSetCollapsed([{ id: 1, collapsed: false }], tab(10, "https://a.example/", { groupId: undefined }), true), [1]);
+});
+
+test("変えるグループがなければ空の配列を返す", () => {
+  assert.deepEqual(groupsToSetCollapsed([], null, true), []);
+  assert.deepEqual(groupsToSetCollapsed([{ id: 1, collapsed: true }], null, true), []);
+  assert.deepEqual(groupsToSetCollapsed([{ id: 1, collapsed: false }], tab(10, "https://a.example/", { groupId: 1 }), true), []);
+  assert.deepEqual(groupsToSetCollapsed([{ id: 1, collapsed: false }], null, false), []);
 });
