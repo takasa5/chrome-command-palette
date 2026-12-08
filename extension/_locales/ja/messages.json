@@ -515,7 +515,7 @@
     "message": "展開できるタブグループはありません"
   },
   "command_collapse_tab_groups": {
-    "message": "タブグループをすべて折りたたむ"
+    "message": "今のグループ以外のタブグループを折りたたむ"
   },
   "command_expand_tab_groups": {
     "message": "タブグループをすべて展開する"

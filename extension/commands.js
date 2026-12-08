@@ -375,7 +375,7 @@ export const COMMANDS = [
   {
     id: "collapse-tab-groups",
     title: "Collapse Tab Groups",
-    ja: "タブグループをすべて折りたたむ",
+    ja: "今のグループ以外のタブグループを折りたたむ",
     keywords: ["tab group", "collapse", "fold", "hide", "グループ", "タブグループ", "折りたたむ", "たたむ", "整理"],
     run: setTabGroupsCollapsed(true),
   },
