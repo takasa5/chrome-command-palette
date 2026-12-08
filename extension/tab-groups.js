@@ -118,6 +118,22 @@ export const closeTabGroupScope = (windowId) => ({
   },
 });
 
+// 折りたたむ（collapsed が true）か展開する（false）グループの ID。すでにその状態のグループは除く。
+// 折りたたむときは、対象のタブ（target）が入っているグループを除く。見ていたタブが隠れて、別のタブへ切り替わらないようにするため。
+export function groupsToSetCollapsed(groups, target, collapsed) {
+  const keepId = collapsed && target && isGrouped(target) ? target.groupId : null;
+  return groups.filter((group) => Boolean(group.collapsed) !== collapsed && group.id !== keepId).map((group) => group.id);
+}
+
+// パレットのウィンドウのグループを、まとめて折りたたむか展開する。
+export const setTabGroupsCollapsed = (collapsed) => async (ctx) => {
+  const groups = await chrome.tabGroups.query({ windowId: ctx.self.windowId });
+  const groupIds = groupsToSetCollapsed(groups, ctx.target, collapsed);
+  if (groupIds.length === 0) throw new Error(t(collapsed ? "noTabGroupsToCollapse" : "noTabGroupsToExpand"));
+  for (const groupId of groupIds) await chrome.tabGroups.update(groupId, { collapsed });
+  await ctx.leave();
+};
+
 export async function groupTabsByDomain(ctx) {
   const groups = await chrome.tabGroups.query({ windowId: ctx.self.windowId });
   const plans = planDomainGroups(ctx.windowTabs, groups);

@@ -9,7 +9,7 @@ import { planMergeWindows } from "./merge-windows.js";
 import { addToReadingList, markAsRead, readingListScope } from "./reading-list.js";
 import { planDomainSort } from "./sort-tabs.js";
 import { findStaleTabs, getStaleSettings } from "./stale-tabs.js";
-import { closeCurrentTabGroup, closeTabGroupScope, groupTabScope, groupTabsByDomain, isGrouped, ungroupTab } from "./tab-groups.js";
+import { closeCurrentTabGroup, closeTabGroupScope, groupTabScope, groupTabsByDomain, isGrouped, setTabGroupsCollapsed, ungroupTab } from "./tab-groups.js";
 
 const chromePage = (id, title, ja, keywords, url, featured = false) => ({
   id,
@@ -371,6 +371,20 @@ export const COMMANDS = [
     ja: "一覧からタブグループを閉じる",
     keywords: ["tab group", "close group", "list", "グループ", "タブグループ", "閉じる", "一覧"],
     run: (ctx) => ctx.enterScope(closeTabGroupScope(ctx.self.windowId)),
+  },
+  {
+    id: "collapse-tab-groups",
+    title: "Collapse Tab Groups",
+    ja: "タブグループをすべて折りたたむ",
+    keywords: ["tab group", "collapse", "fold", "hide", "グループ", "タブグループ", "折りたたむ", "たたむ", "整理"],
+    run: setTabGroupsCollapsed(true),
+  },
+  {
+    id: "expand-tab-groups",
+    title: "Expand Tab Groups",
+    ja: "タブグループをすべて展開する",
+    keywords: ["tab group", "expand", "unfold", "show", "グループ", "タブグループ", "展開", "広げる"],
+    run: setTabGroupsCollapsed(false),
   },
   {
     id: "move-tab-left",
