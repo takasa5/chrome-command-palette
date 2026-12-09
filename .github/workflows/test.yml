@@ -38,9 +38,9 @@ jobs:
           cat files.txt
           # どのテストにも効かないファイル。ここに無いファイルが 1 つでも変わればテストを動かす
           unrelated='^(\.claude/|docs/|scripts/demo/|CLAUDE\.md$|PRIVACY(\.ja)?\.md$|\.gitignore$|\.github/dependabot\.yml$|\.github/workflows/(palette-diagram|actions-lock|release)\.yml$|\.github/workflows/actions\.lock$)'
-          # e2e は拡張機能の画面を見るので、単体テスト、ストア用や検査用のスクリプト、merge-gate だけの変更でも要らない
+          # e2e は拡張機能の画面を見るので、単体テスト、ストア用や検査用のスクリプト、merge-gate、lint だけの変更でも要らない
           # README は英語版と日本語版の構成を比べるテスト（tests/readme-sync.test.js）があるので、単体テストだけ動かす
-          unit_only='^(tests/|scripts/store/|scripts/check/|\.github/merge-gate/|README(\.ja)?\.md$)'
+          unit_only='^(tests/|scripts/store/|scripts/check/|\.github/merge-gate/|eslint-rules/|eslint\.config\.js$|README(\.ja)?\.md$)'
           if grep -Eqv "$unrelated" files.txt; then test=true; else test=false; fi
           if grep -Ev "$unrelated" files.txt | grep -Eqv "$unit_only"; then e2e=true; else e2e=false; fi
           echo "test=$test" | tee -a "$GITHUB_OUTPUT"
@@ -60,6 +60,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # manifest.json の minimum_chrome_version より新しい Chrome の API を使っていないか（eslint-rules/chrome-version.js）
+      - run: npm run lint
       # palette.md と paths.json がモデルから作り直したものと一致するか
       - run: npm run model
       - run: git diff --exit-code -- e2e/graph/generated
