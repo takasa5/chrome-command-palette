@@ -1,13 +1,13 @@
 // パレットの描画の速さを測る。拡張機能を読み込んだ Chromium で、候補が 30 件ほど出る状態を作り、
 // 1 文字打ったときと矢印キーを 1 回押したときに、イベントの処理と、そのあとの style・レイアウトの時間を出す。
-// 使い方: node scripts/bench/palette-render.js
+// 使い方: node scripts/bench/palette-render.ts
 import { launch } from "../../e2e/support/browser.ts";
 
 const ROUNDS = 40;
 const BOOKMARK_COUNT = 25;
 const TAB_COUNT = 10;
 
-const median = (xs) => {
+const median = (xs: number[]) => {
   const sorted = [...xs].sort((a, b) => a - b);
   return sorted[Math.floor(sorted.length / 2)];
 };
@@ -29,8 +29,8 @@ try {
 
   const result = await page.evaluate(
     async ({ rounds }) => {
-      const input = document.querySelector("#query");
-      const list = document.querySelector("#results");
+      const input = document.querySelector<HTMLInputElement>("#query")!;
+      const list = document.querySelector<HTMLElement>("#results")!;
       const wait = () => new Promise((resolve) => setTimeout(resolve, 150));
       const timeTyping = [];
       const timeArrow = [];

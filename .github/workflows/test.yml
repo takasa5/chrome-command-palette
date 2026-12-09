@@ -40,7 +40,7 @@ jobs:
           unrelated='^(\.claude/|docs/|scripts/demo/|CLAUDE\.md$|PRIVACY(\.ja)?\.md$|\.gitignore$|\.github/dependabot\.yml$|\.github/workflows/(palette-diagram|actions-lock|release)\.yml$|\.github/workflows/actions\.lock$)'
           # e2e は拡張機能の画面を見るので、単体テスト、ストア用や検査用のスクリプト、merge-gate、lint や knip の設定だけの変更でも要らない
           # README は英語版と日本語版の構成を比べるテスト（tests/readme-sync.test.ts）があるので、単体テストだけ動かす
-          unit_only='^(tests/|scripts/store/|scripts/check/|\.github/merge-gate/|eslint-rules/|eslint\.config\.js$|knip\.json$|README(\.ja)?\.md$)'
+          unit_only='^(tests/|scripts/store/|scripts/check/|\.github/merge-gate/|eslint-rules/|eslint\.config\.ts$|knip\.json$|README(\.ja)?\.md$)'
           # docs/ のうち、単体テストが読むファイル。変われば単体テストだけ動かす
           unit_docs='^docs/store/listing\.md$'
           if grep -Eqv "$unrelated" files.txt || grep -Eq "$unit_docs" files.txt; then test=true; else test=false; fi
@@ -68,8 +68,8 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           git fetch --depth=1 origin "$BASE"
-          node scripts/check/permissions-pr.js "$BASE"
-      # extension/ の lint。新しすぎる Chrome の API、外部への送信、storage の読み書きの場所など（eslint.config.js）
+          node scripts/check/permissions-pr.ts "$BASE"
+      # extension/ の lint。新しすぎる Chrome の API、外部への送信、storage の読み書きの場所など（eslint.config.ts）
       - run: npm run lint
       # どこからも使っていない export やファイルが残っていないか（knip.json）
       - run: npm run knip

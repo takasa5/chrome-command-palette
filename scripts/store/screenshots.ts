@@ -2,6 +2,7 @@
 // パレットを撮ってから、デモ GIF と同じ見た目の台紙に載せ、何をしているかの説明と押すキーを添える。
 // 外部サイトにはつながず、どの URL にもタイトルと favicon だけのページを返す。
 import { chromium } from "playwright-core";
+import type { Page, Route } from "playwright-core";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -14,7 +15,7 @@ const logo = `data:image/svg+xml;base64,${readFileSync(join(extension, "icon.svg
 const VIEWPORT = { width: 900, height: 490 };
 const SCALE = 1.2;
 
-const SITES = {
+const SITES: Record<string, { color: string; letter: string }> = {
   "github.com": { color: "#24292f", letter: "G" },
   "developer.mozilla.org": { color: "#1b1b1b", letter: "M" },
   "news.ycombinator.com": { color: "#ff6600", letter: "Y" },
@@ -24,14 +25,14 @@ const SITES = {
   "kubernetes.io": { color: "#326ce5", letter: "K" },
 };
 
-const OPEN_TABS = [
+const OPEN_TABS: [url: string, title: string][] = [
   ["https://github.com/takasa5/chrome-command-palette", "takasa5/chrome-command-palette"],
   ["https://news.ycombinator.com/", "Hacker News"],
   ["https://www.youtube.com/", "YouTube"],
   ["https://developer.mozilla.org/docs/Web/API", "Web API | MDN"],
 ];
 
-const HISTORY = [
+const HISTORY: [url: string, title: string][] = [
   ["https://github.com/microsoft/playwright/issues", "Issues · microsoft/playwright"],
   ["https://github.com/notifications", "Notifications"],
   ["https://developer.mozilla.org/docs/Web/JavaScript", "JavaScript | MDN"],
@@ -61,7 +62,10 @@ const LANGS = {
   },
 };
 
-const bookmarkTree = ({ work, frontend, libraries, backend, infra }) => ({
+// ブックマークのツリー。フォルダは入れ子のオブジェクト、リンクは URL の文字列。
+type Tree = { [title: string]: string | Tree };
+
+const bookmarkTree = ({ work, frontend, libraries, backend, infra }: (typeof LANGS)["ja"]["folders"]): Tree => ({
   [work]: {
     [frontend]: {
       [libraries]: {
@@ -77,12 +81,13 @@ const bookmarkTree = ({ work, frontend, libraries, backend, infra }) => ({
   },
 });
 
-const collectUrls = (tree) => Object.entries(tree).flatMap(([title, value]) => (typeof value === "string" ? [[value, title]] : collectUrls(value)));
-const escape = (text) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-const settle = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const collectUrls = (tree: Tree): [url: string, title: string][] =>
+  Object.entries(tree).flatMap(([title, value]): [string, string][] => (typeof value === "string" ? [[value, title]] : collectUrls(value)));
+const escape = (text: string) => text.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+const settle = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 // デモ GIF（scripts/demo/stage.html）と同じ配色の台紙。
-const stage = ({ shot, caption, keys }) => `<!doctype html>
+const stage = ({ shot, caption, keys }: { shot: string; caption: string; keys: string[] }) => `<!doctype html>
 <meta charset="utf-8">
 <style>
   * { box-sizing: border-box; margin: 0; }
@@ -123,13 +128,13 @@ const stage = ({ shot, caption, keys }) => `<!doctype html>
   <img class="page" src="${shot}" alt="">
 </div>`;
 
-async function capture(lang) {
+async function capture(lang: keyof typeof LANGS) {
   const { folders, command, captions } = LANGS[lang];
   const tree = bookmarkTree(folders);
   const titles = new Map([...OPEN_TABS, ...HISTORY, ...collectUrls(tree)]);
   const out = join(root, "docs", "store", lang);
 
-  const fakeSite = (route) => {
+  const fakeSite = (route: Route) => {
     const url = new URL(route.request().url());
     const site = SITES[url.host] ?? { color: "#6b7280", letter: url.host[0].toUpperCase() };
     if (url.pathname === "/favicon.svg") {
@@ -183,7 +188,7 @@ async function capture(lang) {
 
     await sw.evaluate(
       async ([tree]) => {
-        const add = async (parentId, nodes) => {
+        const add = async (parentId: string, nodes: Tree) => {
           for (const [title, value] of Object.entries(nodes)) {
             if (typeof value === "string") await chrome.bookmarks.create({ parentId, title, url: value });
             else await add((await chrome.bookmarks.create({ parentId, title })).id, value);
@@ -199,7 +204,7 @@ async function capture(lang) {
       // 前に開いたタブが遅れて届くことがあるので、新しく現れたパレットのページを探す。
       const before = new Set(ctx.pages());
       await sw.evaluate(() => chrome.tabs.create({}));
-      let page;
+      let page: Page | undefined;
       while (!(page = ctx.pages().find((p) => !before.has(p) && p.url().includes("palette.html?focus")))) await settle(50);
       await page.waitForSelector("#results li");
       await settle(400);
@@ -211,7 +216,7 @@ async function capture(lang) {
     await board.setViewportSize({ width: 1280, height: 800 });
     mkdirSync(out, { recursive: true });
     let count = 0;
-    async function shoot(page, keys) {
+    async function shoot(page: Page, keys: string[]) {
       // 履歴とブックマークの検索と favicon が返るのを待つ。
       await settle(600);
       const shot = `data:image/png;base64,${(await page.screenshot({ caret: "initial" })).toString("base64")}`;
@@ -257,4 +262,4 @@ async function capture(lang) {
   }
 }
 
-for (const lang of Object.keys(LANGS)) await capture(lang);
+for (const lang of Object.keys(LANGS) as (keyof typeof LANGS)[]) await capture(lang);

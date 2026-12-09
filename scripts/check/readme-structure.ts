@@ -3,16 +3,12 @@
 // もう片方の言語の README へのリンクは、英語版と日本語版で行き先が入れ替わるので同じものとして扱う
 const OTHER_README = /^README(\.ja)?\.md$/;
 
-/**
- * Markdown から、言語に左右されない構成を取り出す。コードブロックの中は数えない。
- * @param {string} markdown
- * @returns {{ headings: number[], tableRows: number, bullets: number, links: string[] }}
- */
-export function readmeStructure(markdown) {
-  const headings = [];
+// Markdown から、言語に左右されない構成を取り出す。コードブロックの中は数えない。
+export function readmeStructure(markdown: string) {
+  const headings: number[] = [];
   let tableRows = 0;
   let bullets = 0;
-  const links = [];
+  const links: string[] = [];
   let inCode = false;
   for (const line of markdown.split("\n")) {
     if (/^\s*```/.test(line)) {
@@ -33,17 +29,12 @@ export function readmeStructure(markdown) {
   return { headings, tableRows, bullets, links };
 }
 
-/**
- * 2 つの README の構成の違いを、直し方が分かる文で返す。揃っていれば空の配列。
- * @param {string} en README.md の中身
- * @param {string} ja README.ja.md の中身
- * @returns {string[]}
- */
-export function readmeDifferences(en, ja) {
+// 2 つの README（README.md と README.ja.md の中身）の構成の違いを、直し方が分かる文で返す。揃っていれば空の配列。
+export function readmeDifferences(en: string, ja: string) {
   const a = readmeStructure(en);
   const b = readmeStructure(ja);
-  const differences = [];
-  const levels = (headings) => headings.map((level) => "#".repeat(level)).join(" ");
+  const differences: string[] = [];
+  const levels = (headings: number[]) => headings.map((level) => "#".repeat(level)).join(" ");
   if (levels(a.headings) !== levels(b.headings)) {
     differences.push(`見出しの並びが違う: README.md は ${levels(a.headings)}、README.ja.md は ${levels(b.headings)}`);
   }
@@ -54,7 +45,7 @@ export function readmeDifferences(en, ja) {
     differences.push(`箇条書きの数が違う: README.md は ${a.bullets} 個、README.ja.md は ${b.bullets} 個`);
   }
   if (a.links.join("\n") !== b.links.join("\n")) {
-    const onlyIn = (x, y) => x.filter((url) => !y.includes(url));
+    const onlyIn = (x: string[], y: string[]) => x.filter((url) => !y.includes(url));
     const missingJa = onlyIn(a.links, b.links);
     const missingEn = onlyIn(b.links, a.links);
     const detail = [

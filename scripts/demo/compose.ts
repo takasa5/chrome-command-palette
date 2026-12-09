@@ -4,6 +4,7 @@ import { chromium } from "playwright-core";
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
+import type { Frame } from "./capture.ts";
 
 const here = import.meta.dirname;
 const lang = process.argv[2] ?? "en";
@@ -14,11 +15,13 @@ const framesDir = join(work, "frames");
 rmSync(framesDir, { recursive: true, force: true });
 mkdirSync(framesDir, { recursive: true });
 
-const { favicons, frames } = JSON.parse(readFileSync(join(work, "timeline.json"), "utf8"));
+const { favicons, frames }: { favicons: Record<string, string>; frames: Frame[] } = JSON.parse(readFileSync(join(work, "timeline.json"), "utf8"));
 const logo = `data:image/svg+xml;base64,${readFileSync(join(repo, "extension", "icon.svg")).toString("base64")}`;
 
 // 押した瞬間と、パレットが開く瞬間だけ数コマ足して動きを付ける。
-const steps = [];
+// stage.html の draw に渡す 1 コマ分の指定。
+type Step = Pick<Frame, "caption" | "keys" | "tabs" | "dur"> & { shot: string; keyScale?: number; pageOpacity?: number; pageScale?: number };
+const steps: Step[] = [];
 for (const frame of frames) {
   const base = { shot: `.work/${lang}/raw/${frame.shot}`, caption: frame.caption, keys: frame.keys, tabs: frame.tabs };
   if (frame.event === "open") {
@@ -41,7 +44,7 @@ await page.goto(`file://${join(here, "stage.html")}`);
 let list = "ffconcat version 1.0\n";
 for (const [index, step] of steps.entries()) {
   const file = join(framesDir, `${String(index).padStart(4, "0")}.png`);
-  await page.evaluate((args) => window.draw(args), { ...step, favicons, logo });
+  await page.evaluate((args) => (window as unknown as { draw: (args: unknown) => Promise<void> }).draw(args), { ...step, favicons, logo });
   await page.screenshot({ path: file });
   list += `file '${file}'\nduration ${step.dur}\n`;
 }

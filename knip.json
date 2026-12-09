@@ -11,8 +11,8 @@
     "tests/**/*.test.ts",
     "e2e/**/*.e2e.ts",
     "e2e/graph/scripts/*.ts",
-    "scripts/**/*.{js,mjs}",
-    ".github/merge-gate/*.js"
+    "scripts/**/*.ts",
+    ".github/merge-gate/*.ts"
   ],
   "project": [
     "**/*.{js,mjs,ts}"

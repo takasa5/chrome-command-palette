@@ -1,14 +1,15 @@
 // 実物の拡張機能を操作して、画面とタブの状態を .work/<lang>/ に保存する。
 // 引数は en か ja。画面の言語、ブックマークの名前、キャプションをそろえる。
-import { chromium } from "playwright-core";
+import { chromium, type Page } from "playwright-core";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
 const here = import.meta.dirname;
 const root = resolve(here, "../..");
-const lang = process.argv[2] ?? "en";
-if (!["en", "ja"].includes(lang)) throw new Error(`en か ja を指定してください: ${lang}`);
+const arg = process.argv[2] ?? "en";
+if (arg !== "en" && arg !== "ja") throw new Error(`en か ja を指定してください: ${arg}`);
+const lang = arg;
 const work = join(here, ".work", lang);
 const raw = join(work, "raw");
 const profile = mkdtempSync(join(tmpdir(), "command-palette-demo-"));
@@ -35,7 +36,11 @@ const NAMES = {
   en: { work: "Work", frontend: "Frontend", libraries: "Libraries", backend: "Backend", infra: "Infrastructure" },
   ja: { work: "仕事", frontend: "フロントエンド", libraries: "ライブラリ", backend: "バックエンド", infra: "インフラ" },
 }[lang];
-const BOOKMARK_TREE = {
+// 値が文字列ならブックマーク、オブジェクトならフォルダ。
+interface BookmarkTree {
+  [title: string]: string | BookmarkTree;
+}
+const BOOKMARK_TREE: BookmarkTree = {
   [NAMES.work]: {
     [NAMES.frontend]: {
       [NAMES.libraries]: { React: "https://github.com/facebook/react", "Next.js": "https://github.com/vercel/next.js", Playwright: "https://github.com/microsoft/playwright" },
@@ -46,7 +51,7 @@ const BOOKMARK_TREE = {
     [NAMES.infra]: { Kubernetes: "https://github.com/kubernetes/kubernetes" },
   },
 };
-const collectUrls = (tree) => Object.values(tree).flatMap((v) => (typeof v === "string" ? [v] : collectUrls(v)));
+const collectUrls = (tree: BookmarkTree): string[] => Object.values(tree).flatMap((v) => (typeof v === "string" ? [v] : collectUrls(v)));
 
 const ctx = await chromium.launchPersistentContext(profile, {
   // 既定の headless shell は拡張機能を読み込めない。
@@ -61,7 +66,7 @@ const ctx = await chromium.launchPersistentContext(profile, {
 const sw = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
 const extId = new URL(sw.url()).host;
 
-const settle = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const settle = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const blank = ctx.pages()[0];
 
 // favicon は開いたことのあるページでしか引けないので、ブックマーク先も一度開く。
@@ -70,7 +75,7 @@ for (const url of collectUrls(BOOKMARK_TREE)) {
   await settle(800);
 }
 
-const tabs = [];
+const tabs: Page[] = [];
 for (const url of OPEN_TABS) {
   const page = await ctx.newPage();
   await page.goto(url, { waitUntil: "load", timeout: 30000 }).catch((e) => console.log("goto", url, e.message));
@@ -84,7 +89,7 @@ for (const page of tabs) {
 }
 
 await sw.evaluate(async ([tree]) => {
-  const add = async (parentId, nodes) => {
+  const add = async (parentId: string, nodes: BookmarkTree): Promise<void> => {
     for (const [title, value] of Object.entries(nodes)) {
       if (typeof value === "string") await chrome.bookmarks.create({ parentId, title, url: value });
       else await add((await chrome.bookmarks.create({ parentId, title })).id, value);
@@ -94,10 +99,21 @@ await sw.evaluate(async ([tree]) => {
   await chrome.storage.sync.set({ siteSearchEngines: [{ keyword: "gh", name: "GitHub", url: "https://github.com/search?q=%s" }] });
 }, [BOOKMARK_TREE]);
 
-const timeline = [];
+// compose.ts が読む 1 コマ分の記録。
+export interface Frame extends Meta {
+  shot: string;
+  dur: number;
+  tabs: { id?: number; url?: string; title?: string; active: boolean; index: number }[];
+}
+interface Meta {
+  caption?: string;
+  keys?: string[];
+  event?: "open" | "switch" | "key";
+}
+const timeline: Frame[] = [];
 let n = 0;
 
-async function snap(page, dur, meta = {}) {
+async function snap(page: Page, dur: number, meta: Meta = {}) {
   const shot = `${String(n++).padStart(3, "0")}.png`;
   await page.screenshot({ path: join(raw, shot), caret: "initial" });
   const openTabs = await sw.evaluate(() => chrome.tabs.query({}).then((list) => list.map(({ id, url, pendingUrl, title, active, index }) => ({ id, url: url || pendingUrl, title, active, index }))));
@@ -114,7 +130,7 @@ async function openPalette() {
   return page;
 }
 
-async function type(page, text, meta) {
+async function type(page: Page, text: string, meta: Meta) {
   for (const char of text) {
     await page.keyboard.type(char);
     await settle(30);
@@ -124,8 +140,8 @@ async function type(page, text, meta) {
   await settle(350);
 }
 
-async function clear(page) {
-  await page.evaluate(() => document.getElementById("query").select());
+async function clear(page: Page) {
+  await page.evaluate(() => (document.getElementById("query") as HTMLInputElement).select());
   await page.keyboard.press("Backspace");
   await settle(200);
 }
@@ -146,7 +162,7 @@ const CAP = {
 }[lang];
 
 // 1. いま見ているページから Cmd+T
-const startPage = tabs.at(-1);
+const startPage = tabs.at(-1)!;
 await startPage.bringToFront();
 await settle(300);
 await snap(startPage, 0.6, { caption: CAP.open });
@@ -200,19 +216,19 @@ const favicons = await reader.evaluate(async (urls) => {
     icon.searchParams.set("pageUrl", url);
     icon.searchParams.set("size", "32");
     const blob = await (await fetch(icon)).blob();
-    const data = await new Promise((resolve) => {
+    const data = await new Promise<string>((resolve) => {
       const reader = new FileReader();
-      reader.onload = () => resolve(reader.result);
+      reader.onload = () => resolve(reader.result as string);
       reader.readAsDataURL(blob);
     });
     return [url, data];
   }));
   return Object.fromEntries(entries);
-}, [...new Set(timeline.flatMap((f) => f.tabs.map((t) => t.url)))].filter((u) => u.startsWith("http")));
+}, [...new Set(timeline.flatMap((f) => f.tabs.map((t) => t.url)))].filter((u): u is string => Boolean(u?.startsWith("http"))));
 
 writeFileSync(join(work, "timeline.json"), JSON.stringify({ extId, favicons, frames: timeline }, null, 1));
 console.log("frames", timeline.length, "seconds", timeline.reduce((sum, f) => sum + f.dur, 0).toFixed(1));
-console.log(timeline.at(-1).tabs.map((t) => `${t.title} | ${t.url}`).join("\n"));
+console.log(timeline.at(-1)!.tabs.map((t) => `${t.title} | ${t.url}`).join("\n"));
 await ctx.close();
 rmSync(profile, { recursive: true, force: true });
 rmSync(ext, { recursive: true, force: true });

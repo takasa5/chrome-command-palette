@@ -2,7 +2,7 @@
 
 ## 開発
 
-* 拡張機能は `extension/` に TypeScript で書き、`npm run build` で `build/extension/` に出したものを Chrome に読み込む。テストや開発用のスクリプトは `extension/` の外に置く
+* 拡張機能は `extension/` に TypeScript で書き、`npm run build` で `build/extension/` に出したものを Chrome に読み込む。テスト、E2E、開発用のスクリプトも TypeScript で書き、`extension/` の外に置く（Node が型を取り除いて動かすのでビルドは要らない）
 * Chrome API に依存しない処理は純粋関数にして、`tests/` にテストを書く
 * `chrome.storage` の最初の読み出しと `onChanged` を両方使うときは、読み出しを待つ間に届いた新しい値を古い値で上書きしない
 * 「パレットかどうか」のような同じ判定は共通の関数にして使い回す。対になるコマンド（group と ungroup など）は、除外の条件が揃っているか見比べる

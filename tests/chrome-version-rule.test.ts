@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it, test } from "node:test";
 import { RuleTester } from "eslint";
 import tseslint from "typescript-eslint";
-import rule, { chromeVersionAdded, findCompat, methodIndex, newerMethod } from "../eslint-rules/chrome-version.js";
+import rule, { chromeVersionAdded, findCompat, methodIndex, newerMethod } from "../eslint-rules/chrome-version.ts";
 
 RuleTester.describe = describe;
 RuleTester.it = it;
@@ -10,7 +10,7 @@ RuleTester.itOnly = it.only;
 
 const tester = new RuleTester({ languageOptions: { ecmaVersion: "latest", sourceType: "module" } });
 const options = [{ minimum: 121 }];
-const newer = (id, version) => ({ messageId: "newer", data: { id, version: String(version), minimum: "121" } });
+const newer = (id: string, version: number) => ({ messageId: "newer", data: { id, version: String(version), minimum: "121" } });
 
 tester.run("chrome-version", rule, {
   valid: [
@@ -39,7 +39,7 @@ new RuleTester({ languageOptions: { ecmaVersion: "latest", sourceType: "module",
 });
 
 test("chromeVersionAdded はフラグつき、一部だけの実装、削除済みを数えず、最も古いバージョンを返す", () => {
-  const compat = (chrome) => ({ __compat: { support: { chrome } } });
+  const compat = (chrome: object) => ({ __compat: { support: { chrome } } });
   assert.equal(chromeVersionAdded(compat({ version_added: "126" })), 126);
   assert.equal(chromeVersionAdded(compat({ version_added: "≤37" })), 37);
   assert.equal(chromeVersionAdded(compat([{ version_added: "144" }, { version_added: "113", partial_implementation: true }])), 144);
