@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { thenLeave } from "../extension/commands.js";
+import { thenLeave } from "../extension/commands.ts";
 
 test("thenLeave は操作が終わってからパレットを閉じる", async () => {
   const calls = [];

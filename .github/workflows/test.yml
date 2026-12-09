@@ -73,6 +73,8 @@ jobs:
       - run: npm run lint
       # どこからも使っていない export やファイルが残っていないか（knip.json）
       - run: npm run knip
+      # extension/ の型（tsconfig.json。ビルドの設定でもあるので、変えたら e2e も動かす）
+      - run: npm run typecheck
       # palette.md と paths.json がモデルから作り直したものと一致するか
       - run: npm run model
       - run: git diff --exit-code -- e2e/graph/generated

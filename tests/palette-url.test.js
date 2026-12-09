@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { isPaletteTab, paletteUrlOf } from "../extension/palette-url.js";
+import { isPaletteTab, paletteUrlOf } from "../extension/palette-url.ts";
 
 const paletteUrl = paletteUrlOf("abc");
 

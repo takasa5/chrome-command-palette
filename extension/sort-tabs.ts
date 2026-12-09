@@ -1,6 +1,6 @@
 // タブをドメイン順に並べ替える順番を決める。Chrome API に依存しない。
 
-import { groupDomain, isGrouped } from "./tab-groups.js";
+import { groupDomain, isGrouped } from "./tab-groups.ts";
 
 // 並べ替えの対象は、固定していない、グループに入っていないタブ。
 // ドメイン（groupDomain と同じく先頭の www. を外したホスト名）の文字の順に並べ、

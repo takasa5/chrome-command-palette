@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { translator } from "./support/i18n.js";
-import { COMMANDS } from "../extension/commands.js";
-import { flattenBookmarks, isSameOrigin, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, scoreFields, toUrl, withGroupTitles, withSearchText } from "../extension/search.js";
+import { COMMANDS } from "../extension/commands.ts";
+import { flattenBookmarks, isSameOrigin, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, scoreFields, toUrl, withGroupTitles, withSearchText } from "../extension/search.ts";
 
 const t = translator("ja");
 

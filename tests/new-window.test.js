@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { COMMANDS } from "../extension/commands.js";
+import { COMMANDS } from "../extension/commands.ts";
 
 const newWindow = COMMANDS.find((command) => command.id === "new-window");
 

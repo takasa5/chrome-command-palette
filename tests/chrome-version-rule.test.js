@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it, test } from "node:test";
 import { RuleTester } from "eslint";
+import tseslint from "typescript-eslint";
 import rule, { chromeVersionAdded, findCompat, methodIndex, newerMethod } from "../eslint-rules/chrome-version.js";
 
 RuleTester.describe = describe;
@@ -29,6 +30,12 @@ tester.run("chrome-version", rule, {
     { code: "const ok = URL.canParse('x');", options: [{ minimum: 110 }], errors: [{ messageId: "newer", data: { id: "URL.canParse", version: "120", minimum: "110" } }] },
     { code: "chrome.storage.session.get('a');", options: [{ minimum: 100 }], errors: [{ messageId: "newer", data: { id: "chrome.storage.session.get", version: "102", minimum: "100" } }] },
   ],
+});
+
+// extension/ は TypeScript なので、型の中の名前（chrome.tabs.Tab や Promise<T>）は API を使ったとみなさない
+new RuleTester({ languageOptions: { ecmaVersion: "latest", sourceType: "module", parser: tseslint.parser } }).run("chrome-version（TypeScript）", rule, {
+  valid: [{ code: "const tab: chrome.tabs.Tab | null = null; let p: Promise<number>; let s: Set<string>;", options }],
+  invalid: [{ code: "const p: Promise<number> = Promise.try(() => 1);", options, errors: [newer("Promise.try", 128)] }],
 });
 
 test("chromeVersionAdded はフラグつき、一部だけの実装、削除済みを数えず、最も古いバージョンを返す", () => {

@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { test } from "node:test";
 import { loadMessages, translator } from "./support/i18n.js";
-import { COMMANDS } from "../extension/commands.js";
-import { DEFAULT_FAVORITES, defaultFavorites, parseFavorites } from "../extension/favorites.js";
-import { formatMessage, isJapanese } from "../extension/i18n.js";
-import { linkCountLabel, rankCommands, rankResults } from "../extension/search.js";
-import { parseEngines, siteSearchScope } from "../extension/site-search.js";
+import { COMMANDS } from "../extension/commands.ts";
+import { DEFAULT_FAVORITES, defaultFavorites, parseFavorites } from "../extension/favorites.ts";
+import { formatMessage, isJapanese } from "../extension/i18n.ts";
+import { linkCountLabel, rankCommands, rankResults } from "../extension/search.ts";
+import { parseEngines, siteSearchScope } from "../extension/site-search.ts";
 
 const root = new URL("../extension/", import.meta.url);
 const LOCALES = readdirSync(new URL("_locales/", root));
@@ -40,12 +40,12 @@ test("どの言語も同じキーと置き換えの名前を持つ", () => {
 
 test("コードと HTML と manifest.json が使うキーはすべて messages.json にある", () => {
   const messages = loadMessages("en");
-  const files = readdirSync(root).filter((file) => /\.(js|html)$/.test(file));
+  const files = readdirSync(root).filter((file) => /\.(ts|html)$/.test(file));
   const used = new Set([
     ...files.flatMap((file) => [...read(file).matchAll(/\bt\(\s*"([^"]+)"/g)].map((match) => match[1])),
     ...files.flatMap((file) => [...read(file).matchAll(/data-i18n(?:-[a-z-]+)?="([^"]+)"/g)].map((match) => match[1])),
     ...[...read("manifest.json").matchAll(/__MSG_(\w+)__/g)].map((match) => match[1]),
-    ...[...read("palette.js").match(/const KIND_LABELS = \{([^}]+)\}/)[1].matchAll(/"(\w+)"/g)].map((match) => match[1]),
+    ...[...read("palette.ts").match(/const KIND_LABELS = \{([^}]+)\}/)[1].matchAll(/"(\w+)"/g)].map((match) => match[1]),
   ]);
   assert.ok(used.size > 20);
   for (const key of used) assert.ok(messages[key], key);
@@ -86,8 +86,8 @@ test("日本語の環境では今と同じ文言になる", () => {
   assert.equal(linkCountLabel(1, t), "1 件");
 });
 
-test("純粋関数を置くファイルは chrome.i18n を使う i18n.js を読み込まない", () => {
-  for (const file of ["search.js", "site-search.js"]) assert.doesNotMatch(read(file), /from "\.\/i18n\.js"/, file);
+test("純粋関数を置くファイルは chrome.i18n を使う i18n.ts を読み込まない", () => {
+  for (const file of ["search.ts", "site-search.ts"]) assert.doesNotMatch(read(file), /from "\.\/i18n\.ts"/, file);
 });
 
 test("お気に入りの初期値は、日本語の環境でだけ日本語の別名を含む", () => {
@@ -101,7 +101,7 @@ test("お気に入りの初期値は、日本語の環境でだけ日本語の�
   assert.deepEqual(en.find((favorite) => favorite.title === "Google Calendar").keywords, ["calendar", "gcal"]);
 });
 
-// localize.js は data-i18n の文言の `…` をコードの見た目で出す。t() や属性に入る文言では ` がそのまま出てしまう。
+// localize.ts は data-i18n の文言の `…` をコードの見た目で出す。t() や属性に入る文言では ` がそのまま出てしまう。
 test("` を含む文言は対になっていて、HTML の data-i18n でだけ使う", () => {
   const html = ["palette.html", "options.html"].map(read).join("\n");
   for (const locale of LOCALES) {

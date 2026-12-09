@@ -1,5 +1,5 @@
 // 今のページの上にパレットを重ねて開く。
-// toggleOverlay は background.js が chrome.scripting でページへ送り込むので、外の変数を参照しない。
+// toggleOverlay は background.ts が chrome.scripting でページへ送り込むので、外の変数を参照しない。
 
 // パレットを読み込む前に押したキーを、入力欄へ渡す内容に直す。
 export function applyBufferedKeys(keys) {
@@ -23,7 +23,14 @@ export function mergeBufferedKeys(keys, typed) {
 }
 
 // 開いていれば閉じる。パレットの iframe とは chrome.runtime のメッセージでやり取りし、ページからは偽装できないようにする。
-// colorScheme は iframe の color-scheme。パレットのテーマと揃える（theme.js の colorScheme）。
+// colorScheme は iframe の color-scheme。パレットのテーマと揃える（theme.ts の colorScheme）。
+declare global {
+  interface Window {
+    // 開いているパレットを閉じる関数。同じページで 2 回目に呼ばれたときに使う。
+    __commandPalette?: { close(): void } | null;
+  }
+}
+
 export function toggleOverlay(src, colorScheme = "light dark") {
   if (window.__commandPalette) {
     window.__commandPalette.close();
@@ -31,7 +38,7 @@ export function toggleOverlay(src, colorScheme = "light dark") {
   }
 
   const html = document.documentElement;
-  const previousFocus = document.activeElement;
+  const previousFocus = document.activeElement as HTMLElement | null;
   const previousOverflow = html.style.overflow;
   const keys = [];
   let ready = false;

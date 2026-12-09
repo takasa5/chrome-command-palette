@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { planDomainSort } from "../extension/sort-tabs.js";
-import { NO_GROUP } from "../extension/tab-groups.js";
+import { planDomainSort } from "../extension/sort-tabs.ts";
+import { NO_GROUP } from "../extension/tab-groups.ts";
 
 const tabsOf = (specs) => specs.map(([id, url, extra = {}], index) => ({ id, url, index, pinned: false, groupId: NO_GROUP, ...extra }));
 

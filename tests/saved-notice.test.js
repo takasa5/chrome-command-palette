@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { createSavedNotice } from "../extension/saved-notice.js";
+import { createSavedNotice } from "../extension/saved-notice.ts";
 
 // 時計を手で進める setTimeout の代わり。
 function fakeClock() {

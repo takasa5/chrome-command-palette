@@ -2,7 +2,7 @@
 
 ## 開発
 
-* 拡張機能の本体（Chrome に読み込むファイル）は `extension/` に置き、ビルドせずにそのまま読み込む。テストや開発用のスクリプトは `extension/` の外に置く
+* 拡張機能は `extension/` に TypeScript で書き、`npm run build` で `build/extension/` に出したものを Chrome に読み込む。テストや開発用のスクリプトは `extension/` の外に置く
 * Chrome API に依存しない処理は純粋関数にして、`tests/` にテストを書く
 * `chrome.storage` の最初の読み出しと `onChanged` を両方使うときは、読み出しを待つ間に届いた新しい値を古い値で上書きしない
 * 「パレットかどうか」のような同じ判定は共通の関数にして使い回す。対になるコマンド（group と ungroup など）は、null の確認や除外の条件が揃っているか見比べる
@@ -12,7 +12,7 @@
 
 `npm test` では画面の動作を確認できないので、UI を変えたら実際に拡張機能を読み込んで確認する。
 
-* Playwright の Chrome for Testing を、`--load-extension` と `--disable-extensions-except` に `extension/` を指定して起動する
+* `npm run build` のあと、Playwright の Chrome for Testing を、`--load-extension` と `--disable-extensions-except` に `build/extension/` を指定して起動する
 * パレットは `chrome-extension://<id>/palette.html?focus` を開く
 
 ## E2E
@@ -41,7 +41,7 @@ README は英語の `README.md` と日本語の `README.ja.md` がある。ど�
 
 README は機能の概要だけを短く書く。機能を足すときも、次の方針で全体が長くならないようにする。
 
-* コマンドを 1 つ足しただけなら書かない。コマンド一覧は `extension/commands.js` で分かる
+* コマンドを 1 つ足しただけなら書かない。コマンド一覧は `extension/commands.ts` で分かる
 * 特徴は 1 項目 1〜2 文で、何ができるかだけを書く
 * 例外、条件、上限、内部の仕組みは書かない。設定画面やコードで分かることも書かない
 * キー操作は「使い方」の表に書き、特徴で繰り返さない

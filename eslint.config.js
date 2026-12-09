@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import tseslint from "typescript-eslint";
 import chromeVersion from "./eslint-rules/chrome-version.js";
 import storageReadWrite from "./eslint-rules/storage-read-write.js";
 
@@ -13,8 +14,8 @@ const networkGlobals = ["fetch", "XMLHttpRequest", "WebSocket", "EventSource", "
 
 export default [
   {
-    files: ["extension/**/*.js"],
-    languageOptions: { ecmaVersion: "latest", sourceType: "module" },
+    files: ["extension/**/*.ts"],
+    languageOptions: { ecmaVersion: "latest", sourceType: "module", parser: tseslint.parser },
     plugins: { local },
     rules: {
       "local/chrome-version": ["error", { minimum: Number(manifest.minimum_chrome_version) }],
@@ -35,9 +36,9 @@ export default [
     },
   },
   {
-    // chrome.storage を読んでから書く処理は background.js の 1 か所にまとめて順番に実行する
-    files: ["extension/**/*.js"],
-    ignores: ["extension/background.js"],
+    // chrome.storage を読んでから書く処理は background.ts の 1 か所にまとめて順番に実行する
+    files: ["extension/**/*.ts"],
+    ignores: ["extension/background.ts"],
     plugins: { local },
     rules: { "local/storage-read-write": "error" },
   },

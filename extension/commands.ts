@@ -1,15 +1,15 @@
 // パレットから実行できるブラウザ操作。
 // needsTarget のコマンドは、パレットを開く直前に見ていたタブ（ctx.target）を操作する。
 
-import { t } from "./i18n.js";
-import { boundsOnDisplay, displayOf, nextDisplayMove, usableDisplays } from "./displays.js";
-import { findDiscardableTabs } from "./discard-tabs.js";
-import { findDuplicateTabs } from "./duplicate-tabs.js";
-import { planMergeWindows } from "./merge-windows.js";
-import { addToReadingList, markAsRead, readingListScope } from "./reading-list.js";
-import { planDomainSort } from "./sort-tabs.js";
-import { findStaleTabs, getStaleSettings } from "./stale-tabs.js";
-import { closeCurrentTabGroup, closeTabGroupScope, groupTabScope, groupTabsByDomain, isGrouped, setTabGroupsCollapsed, ungroupTab } from "./tab-groups.js";
+import { t } from "./i18n.ts";
+import { boundsOnDisplay, displayOf, nextDisplayMove, usableDisplays } from "./displays.ts";
+import { findDiscardableTabs } from "./discard-tabs.ts";
+import { findDuplicateTabs } from "./duplicate-tabs.ts";
+import { planMergeWindows } from "./merge-windows.ts";
+import { addToReadingList, markAsRead, readingListScope } from "./reading-list.ts";
+import { planDomainSort } from "./sort-tabs.ts";
+import { findStaleTabs, getStaleSettings } from "./stale-tabs.ts";
+import { closeCurrentTabGroup, closeTabGroupScope, groupTabScope, groupTabsByDomain, isGrouped, setTabGroupsCollapsed, ungroupTab } from "./tab-groups.ts";
 
 const chromePage = (id, title, ja, keywords, url, featured = false) => ({
   id,
@@ -32,7 +32,7 @@ export function availableCommands(commands, { target = null, settings = {} }) {
 }
 
 export async function getNewWindowPins() {
-  const { newWindowPins = true } = await chrome.storage.sync.get("newWindowPins");
+  const { newWindowPins = true } = (await chrome.storage.sync.get("newWindowPins")) as { newWindowPins?: boolean };
   return newWindowPins;
 }
 
@@ -91,7 +91,20 @@ const toggleWindowState = (state) =>
     await chrome.windows.update(win.id, { state: win.state === state ? "normal" : state });
   });
 
-export const COMMANDS = [
+// パレットのコマンド。ctx はパレットが渡す実行の文脈（palette.ts の commandContext）。
+export type Command = {
+  id: string;
+  title: string;
+  ja: string;
+  keywords: string[];
+  featured?: boolean;
+  enabledBy?: string;
+  needsTarget?: boolean;
+  needsGroupedTarget?: boolean;
+  run: (ctx: any) => unknown;
+};
+
+export const COMMANDS: Command[] = [
   {
     id: "new-window",
     title: "New Window",

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { planMergeWindows } from "../extension/merge-windows.js";
+import { planMergeWindows } from "../extension/merge-windows.ts";
 
 const PALETTE = "chrome-extension://abc/palette.html";
 const isPalette = (tab) => tab.url.startsWith(PALETTE);

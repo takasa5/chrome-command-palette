@@ -14,7 +14,7 @@ export function isJapanese(language = chrome.i18n.getMessage("locale")) {
 // chrome.i18n.getMessage と同じ規則で、messages.json の 1 項目に置き換える値を入れる。
 // $名前$ を placeholders の content に、$1〜$9 を substitutions に置き換え、$$ は $ にする。
 // テストで Chrome の代わりに使う。
-export function formatMessage(entry, substitutions = []) {
+export function formatMessage(entry: { message: string; placeholders?: Record<string, { content: string }> } | undefined, substitutions: string[] = []) {
   if (!entry) return "";
   const placeholders = Object.fromEntries(Object.entries(entry.placeholders ?? {}).map(([name, value]) => [name.toLowerCase(), value.content]));
   const fill = (text) => text.replace(/\$\$|\$([1-9])/g, (match, index) => (match === "$$" ? "$" : (substitutions[index - 1] ?? "")));

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { findDiscardableTabs } from "../extension/discard-tabs.js";
+import { findDiscardableTabs } from "../extension/discard-tabs.ts";
 
 const tab = (id, extra = {}) => ({ id, active: false, pinned: false, audible: false, discarded: false, autoDiscardable: true, ...extra });
 const ids = (tabs, options) => findDiscardableTabs(tabs, options).map((t) => t.id);

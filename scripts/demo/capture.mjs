@@ -16,7 +16,8 @@ const profile = mkdtempSync(join(tmpdir(), "command-palette-demo-"));
 // macOS の Chrome は --lang を無視してシステムの言語で文言を選ぶ。
 // 拡張機能をコピーして、録る言語の _locales だけを残し、それを既定の言語にする。
 const ext = mkdtempSync(join(tmpdir(), "command-palette-demo-ext-"));
-cpSync(join(root, "extension"), ext, { recursive: true });
+// 読み込むのはビルドしたもの。先にリポジトリの直下で npm run build を走らせておく
+cpSync(join(root, "build", "extension"), ext, { recursive: true });
 for (const locale of ["en", "ja"]) if (locale !== lang) rmSync(join(ext, "_locales", locale), { recursive: true });
 const manifest = JSON.parse(readFileSync(join(ext, "manifest.json"), "utf8"));
 writeFileSync(join(ext, "manifest.json"), JSON.stringify({ ...manifest, default_locale: lang }, null, 2));

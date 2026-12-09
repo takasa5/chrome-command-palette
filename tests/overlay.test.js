@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { applyBufferedKeys, mergeBufferedKeys } from "../extension/overlay.js";
+import { applyBufferedKeys, mergeBufferedKeys } from "../extension/overlay.ts";
 
 test("文字キーをつなげる", () => {
   assert.deepEqual(applyBufferedKeys(["g", "i", "t", " ", "h"]), { text: "git h", submit: false });

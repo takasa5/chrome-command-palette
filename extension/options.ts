@@ -1,36 +1,36 @@
-import { getNewWindowPins } from "./commands.js";
-import { defaultFavorites, formatFavorites, getFavorites, parseFavorites } from "./favorites.js";
-import { isJapanese, t } from "./i18n.js";
-import { favoritePreview, formatHours, siteSearchPreview, staleTabsPreview } from "./options-preview.js";
-import { createSavedNotice } from "./saved-notice.js";
-import { formatEngines, getEngines, parseEngines } from "./site-search.js";
-import { getSourceSettings } from "./sources.js";
-import { getStaleSettings } from "./stale-tabs.js";
-import { getTheme, syncTheme } from "./theme.js";
+import { getNewWindowPins } from "./commands.ts";
+import { defaultFavorites, formatFavorites, getFavorites, parseFavorites } from "./favorites.ts";
+import { isJapanese, t } from "./i18n.ts";
+import { favoritePreview, formatHours, siteSearchPreview, staleTabsPreview } from "./options-preview.ts";
+import { createSavedNotice } from "./saved-notice.ts";
+import { formatEngines, getEngines, parseEngines } from "./site-search.ts";
+import { getSourceSettings } from "./sources.ts";
+import { getStaleSettings } from "./stale-tabs.ts";
+import { getTheme, syncTheme } from "./theme.ts";
 
-const theme = document.getElementById("theme");
-const input = document.getElementById("stale-hours");
-const staleEnabled = document.getElementById("stale-enabled");
-const stalePinned = document.getElementById("stale-pinned");
-const staleGrouped = document.getElementById("stale-grouped");
-const newWindowPins = document.getElementById("new-window-pins");
-const siteSearch = document.getElementById("site-search");
+const theme = document.getElementById("theme") as HTMLSelectElement;
+const input = document.getElementById("stale-hours") as HTMLInputElement;
+const staleEnabled = document.getElementById("stale-enabled") as HTMLInputElement;
+const stalePinned = document.getElementById("stale-pinned") as HTMLInputElement;
+const staleGrouped = document.getElementById("stale-grouped") as HTMLInputElement;
+const newWindowPins = document.getElementById("new-window-pins") as HTMLInputElement;
+const siteSearch = document.getElementById("site-search") as HTMLTextAreaElement;
 const siteSearchErrors = document.getElementById("site-search-errors");
-const favorites = document.getElementById("favorites");
+const favorites = document.getElementById("favorites") as HTMLTextAreaElement;
 const favoritesErrors = document.getElementById("favorites-errors");
 const resetFavorites = document.getElementById("reset-favorites");
 const staleHoursError = document.getElementById("stale-hours-error");
-const swatches = [...document.querySelectorAll("[data-theme-value]")];
-const stalePreview = document.querySelector(".stale-preview");
+const swatches = [...document.querySelectorAll<HTMLElement>("[data-theme-value]")];
+const stalePreview = document.querySelector<HTMLElement>(".stale-preview");
 const pinsPreview = document.querySelector(".pins-preview");
 const favoritesPreview = document.querySelector(".favorites-preview");
 const siteSearchPreviewBox = document.querySelector(".site-search-preview");
-const sourceSwitches = [...document.querySelectorAll("#sources [data-source]")];
-const sourceRows = [...document.querySelectorAll(".sources-preview [data-source]")];
+const sourceSwitches = [...document.querySelectorAll<HTMLInputElement>("#sources [data-source]")];
+const sourceRows = [...document.querySelectorAll<HTMLElement>(".sources-preview [data-source]")];
 
 // 各項目の「保存しました」。data-saved の値で引く。
 const savedNotices = Object.fromEntries(
-  [...document.querySelectorAll("[data-saved]")].map((element) => [
+  [...document.querySelectorAll<HTMLElement>("[data-saved]")].map((element) => [
     element.dataset.saved,
     createSavedNotice({
       show: () => (element.textContent = t("saved")),
@@ -60,13 +60,13 @@ function drawStaleTabs() {
   stalePreview.classList.toggle("sample", !valid || !staleEnabled.checked);
   if (!valid) return;
   const { threshold, tabs } = staleTabsPreview(input.valueAsNumber);
-  stalePreview.style.setProperty("--x", threshold);
+  stalePreview.style.setProperty("--x", String(threshold));
   stalePreview.querySelector(".stale-label span").textContent = formatHours(input.valueAsNumber);
   stalePreview.querySelector(".stale-tabs").replaceChildren(
     ...tabs.map(({ age, position, stale }, index) => {
       const tab = document.createElement("div");
       tab.className = stale ? "stale-tab stale" : "stale-tab";
-      tab.style.setProperty("--x", position);
+      tab.style.setProperty("--x", String(position));
       tab.innerHTML = stale
         ? `<span class="box"><svg class="i"><use href="#i-x" /></svg></span>`
         : `<span class="box"><span class="dot" style="background: ${TAB_COLORS[index % TAB_COLORS.length]}"></span></span>`;
@@ -127,7 +127,7 @@ const savedTheme = await getTheme();
 if (!themeChosen) theme.value = savedTheme;
 const staleSettings = await getStaleSettings();
 staleEnabled.checked = staleSettings.staleTabsEnabled;
-input.value = staleSettings.staleHours;
+input.value = String(staleSettings.staleHours);
 stalePinned.checked = staleSettings.staleIncludePinned;
 staleGrouped.checked = staleSettings.staleIncludeGrouped;
 newWindowPins.checked = await getNewWindowPins();
@@ -145,7 +145,7 @@ for (const [checkbox, key] of [
   [staleEnabled, "staleTabsEnabled"],
   [stalePinned, "staleIncludePinned"],
   [staleGrouped, "staleIncludeGrouped"],
-]) {
+] as [HTMLInputElement, string][]) {
   checkbox.addEventListener("change", () => {
     drawStaleTabs();
     saved("stale", chrome.storage.sync.set({ [key]: checkbox.checked })).catch(console.error);

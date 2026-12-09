@@ -4,7 +4,8 @@ import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } f
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
-const ext = resolve(import.meta.dirname, "..", "..", "extension");
+// npm run build で作った拡張機能（npm run e2e は先にビルドする）
+const ext = resolve(import.meta.dirname, "..", "..", "build", "extension");
 // E2E_CHANNEL=msedge のように指定すると、Chromium 以外のブラウザでも同じ流れが動くか確かめられる。
 const channel = process.env.E2E_CHANNEL || "chromium";
 // E2E_EXECUTABLE_PATH を指定すると、playwright-core が求める版の代わりにそのブラウザを使う。

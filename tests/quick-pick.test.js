@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isMacPlatform, quickPickIndex, quickPickLabel, showsQuickPick } from "../extension/quick-pick.js";
+import { isMacPlatform, quickPickIndex, quickPickLabel, showsQuickPick } from "../extension/quick-pick.ts";
 
 const key = (code, modifiers = {}) => ({ altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, code, ...modifiers });
 

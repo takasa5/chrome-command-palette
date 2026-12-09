@@ -1,7 +1,7 @@
 // キーワード + Tab で入るサイト内検索。
 // 拡張機能の API ではブラウザのカスタム検索を読み取れないので、設定画面で登録してもらう。
 
-import { isSameOrigin, normalize } from "./search.js";
+import { isSameOrigin, normalize } from "./search.ts";
 
 const VISITED_PAGE_LIMIT = 100;
 
@@ -20,7 +20,7 @@ function urlError(template, t) {
 
 // 1 行に「キーワード 名前 URL」。名前には空白を含められる。
 // 不正な行は engines に入れず、行番号付きの理由を errors に返す。重複は先の行を残す。
-// t は文言を作る関数（i18n.js の t）。
+// t は文言を作る関数（i18n.ts の t）。
 export function parseEngines(text, t, reservedKeywords = []) {
   const engines = [];
   const errors = [];
@@ -63,7 +63,7 @@ async function findVisitedPage(url) {
 }
 
 export async function getEngines() {
-  const { siteSearchEngines = [] } = await chrome.storage.sync.get("siteSearchEngines");
+  const { siteSearchEngines = [] } = (await chrome.storage.sync.get("siteSearchEngines")) as { siteSearchEngines?: any[] };
   return siteSearchEngines;
 }
 

@@ -1,7 +1,7 @@
 // Chrome のリーディングリスト。リーディングリストに入れられるのは http と https のページだけ。
 
-import { t } from "./i18n.js";
-import { normalize, scoreFields, stripUrl } from "./search.js";
+import { t } from "./i18n.ts";
+import { normalize, scoreFields, stripUrl } from "./search.ts";
 
 export function canAddToReadingList(url) {
   return /^https?:\/\//i.test(url ?? "");
