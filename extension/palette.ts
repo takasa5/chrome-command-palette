@@ -28,6 +28,7 @@ const KIND_LABELS: Record<ItemKind, string> = {
   siteSearch: "kindSiteSearch",
   readingList: "kindReadingList",
   tabGroup: "kindTabGroup",
+  window: "kindWindow",
 };
 
 const input = document.getElementById("query") as HTMLInputElement;
@@ -218,7 +219,7 @@ function renderFavicon(pageUrl: string) {
   return img;
 }
 
-const KIND_ICONS: Partial<Record<ItemKind, string>> = { command: "⌘", folder: "📁", url: "↗", search: "⌕", siteSearch: "⌕", readingList: "📖", tabGroup: "▣" };
+const KIND_ICONS: Partial<Record<ItemKind, string>> = { command: "⌘", folder: "📁", url: "↗", search: "⌕", siteSearch: "⌕", readingList: "📖", tabGroup: "▣", window: "▢" };
 
 function renderIcon(item: Item) {
   if (item.url && item.kind !== "url" && item.kind !== "siteSearch") return renderFavicon(item.url);
@@ -532,6 +533,7 @@ function runItem(item: Item, { moveHere }: { moveHere: boolean }) {
       return enterFolder(item.folder!);
     case "readingList":
     case "tabGroup":
+    case "window":
       return item.run!(ctx);
     case "search":
       return search(item.text!);

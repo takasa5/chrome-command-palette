@@ -1,5 +1,6 @@
 // Merge All Windows で、他のウィンドウのタブをどう動かすかを決める。Chrome API に依存しない。
 
+import { sameKindOtherWindows } from "./other-windows.ts";
 import { isGrouped } from "./tab-groups.ts";
 
 // ピンを比べる URL。読み込みが始まる前のタブは url が空なので、移り先の pendingUrl を使う。
@@ -14,7 +15,7 @@ type Move = { tabId: number; pinned: boolean } | { groupId: number };
 
 export function planMergeWindows(windows: chrome.windows.Window[], selfWindowId: number | undefined, isPalette: (tab: chrome.tabs.Tab) => boolean) {
   const self = windows.find((win) => win.id === selfWindowId);
-  const others = windows.filter((win) => win.id !== selfWindowId && win.incognito === (self?.incognito ?? false));
+  const others = sameKindOtherWindows(windows, selfWindowId);
   const pinnedUrls = new Set((self?.tabs ?? []).filter((tab) => tab.pinned).map(pinUrl).filter(Boolean));
   const movedGroups = new Set<number>();
   const moves: Move[] = [];

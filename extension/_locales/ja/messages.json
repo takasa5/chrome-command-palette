@@ -513,6 +513,21 @@
       }
     }
   },
+  "command_move_tab_to_other_window": {
+    "message": "タブを別のウィンドウへ移動"
+  },
+  "moveTabToWindowTitle": {
+    "message": "タブを移すウィンドウ"
+  },
+  "noTabToMove": {
+    "message": "移すタブがありません"
+  },
+  "kindWindow": {
+    "message": "ウィンドウ"
+  },
+  "unnamedWindow": {
+    "message": "ウィンドウ"
+  },
   "command_close_tab_group": {
     "message": "今のタブグループを閉じる"
   },

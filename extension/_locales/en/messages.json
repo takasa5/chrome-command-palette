@@ -513,6 +513,21 @@
       }
     }
   },
+  "command_move_tab_to_other_window": {
+    "message": "Move the current tab to another open window"
+  },
+  "moveTabToWindowTitle": {
+    "message": "Window to move the tab to"
+  },
+  "noTabToMove": {
+    "message": "No tab to move"
+  },
+  "kindWindow": {
+    "message": "Window"
+  },
+  "unnamedWindow": {
+    "message": "Window"
+  },
   "command_close_tab_group": {
     "message": "Close every tab in the current tab's group"
   },
