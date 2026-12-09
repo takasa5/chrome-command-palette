@@ -41,7 +41,9 @@ jobs:
           # e2e は拡張機能の画面を見るので、単体テスト、ストア用や検査用のスクリプト、merge-gate、lint だけの変更でも要らない
           # README は英語版と日本語版の構成を比べるテスト（tests/readme-sync.test.js）があるので、単体テストだけ動かす
           unit_only='^(tests/|scripts/store/|scripts/check/|\.github/merge-gate/|eslint-rules/|eslint\.config\.js$|README(\.ja)?\.md$)'
-          if grep -Eqv "$unrelated" files.txt; then test=true; else test=false; fi
+          # docs/ のうち、単体テストが読むファイル。変われば単体テストだけ動かす
+          unit_docs='^docs/store/listing\.md$'
+          if grep -Eqv "$unrelated" files.txt || grep -Eq "$unit_docs" files.txt; then test=true; else test=false; fi
           if grep -Ev "$unrelated" files.txt | grep -Eqv "$unit_only"; then e2e=true; else e2e=false; fi
           echo "test=$test" | tee -a "$GITHUB_OUTPUT"
           echo "e2e=$e2e" | tee -a "$GITHUB_OUTPUT"
@@ -60,6 +62,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      # PR で manifest.json の権限が変わったら、PRIVACY.md と PRIVACY.ja.md も直しているか
+      - if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --depth=1 origin "$BASE"
+          node scripts/check/permissions-pr.js "$BASE"
       # extension/ の lint。新しすぎる Chrome の API、外部への送信、storage の読み書きの場所など（eslint.config.js）
       - run: npm run lint
       # palette.md と paths.json がモデルから作り直したものと一致するか
