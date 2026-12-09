@@ -55,12 +55,13 @@ describe("例ベース", () => {
       await browser.openPage("Second Window");
       page = await browser.openPage("Overlay Target", HOST_ORIGIN);
       const ids = await browser.sw.evaluate(async () => {
-        const [self] = await chrome.windows.getAll({ windowTypes: ["normal"] });
-        const tabs = await chrome.tabs.query({ windowId: self.id });
+        // Playwright が開いたページがどのウィンドウに入るかはブラウザによって違う（Edge では最初のウィンドウとは限らない）ので、全部から探す。
+        const tabs = await chrome.tabs.query({});
         const target = tabs.find((tab) => tab.title === "Overlay Target")!;
         const one = (await chrome.windows.create({ tabId: tabs.find((tab) => tab.title === "First Window")!.id, focused: false }))!;
         await chrome.windows.create({ tabId: tabs.find((tab) => tab.title === "Second Window")!.id, focused: false });
-        await chrome.windows.update(self.id!, { focused: true });
+        await chrome.tabs.update(target.id!, { active: true });
+        await chrome.windows.update(target.windowId, { focused: true });
         return { tabId: target.id!, firstWindowId: one.id! };
       });
       await browser.openOverlay(page);
