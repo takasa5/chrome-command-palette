@@ -4,8 +4,8 @@
   "type": "module",
   "scripts": {
     "record": "npm run record:en && npm run record:ja",
-    "record:en": "npm --prefix ../.. run build && node capture.mjs en && node compose.mjs en",
-    "record:ja": "npm --prefix ../.. run build && node capture.mjs ja && node compose.mjs ja"
+    "record:en": "npm --prefix ../.. run build && node capture.ts en && node compose.ts en",
+    "record:ja": "npm --prefix ../.. run build && node capture.ts ja && node compose.ts ja"
   },
   "devDependencies": {
     "playwright-core": "1.65.1"
