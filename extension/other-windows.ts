@@ -61,10 +61,8 @@ async function moveTargetToWindow(ctx: Context, windowId: number) {
   await ctx.leave(ctx.nextTarget?.id);
 }
 
-async function queryMoveTargets(ctx: Context, query: string) {
-  const windows = await chrome.windows.getAll({ populate: true, windowTypes: ["normal"] });
-  return listMoveTargetWindows(query, windows, ctx.self.windowId, ctx.isPalette);
-}
+// 移し先を探すウィンドウ。打鍵ごとに読むので、1 回の絞り込みでは 1 回だけ読んで使い回す。
+const normalWindows = () => chrome.windows.getAll({ populate: true, windowTypes: ["normal"] });
 
 // コマンドから入り、対象のタブを移すウィンドウを選ぶ。
 const moveTabToWindowScope = (ctx: Context): Scope => ({
@@ -73,11 +71,12 @@ const moveTabToWindowScope = (ctx: Context): Scope => ({
     return t("moveTabToWindowTitle");
   },
   search: async (query): Promise<Item[]> => {
+    const windows = await normalWindows();
     // 一覧を出している間に他のウィンドウが閉じられたときだけ知らせる。絞り込んで合うものがないときは何も出さない。
-    if ((await queryMoveTargets(ctx, "")).length === 0) {
+    if (listMoveTargetWindows("", windows, ctx.self.windowId, ctx.isPalette).length === 0) {
       return [{ kind: "window", key: "window:none", title: t("noOtherWindows"), subtitle: "", run: () => {} }];
     }
-    return (await queryMoveTargets(ctx, query)).map((target) => ({
+    return listMoveTargetWindows(query, windows, ctx.self.windowId, ctx.isPalette).map((target) => ({
       kind: "window",
       key: `window:${target.windowId}`,
       title: target.title || t("unnamedWindow"),
@@ -90,7 +89,7 @@ const moveTabToWindowScope = (ctx: Context): Scope => ({
 
 // 移し先が 1 つなら一覧を出さずに移し、2 つ以上なら一覧から選ぶ。
 export async function moveTabToOtherWindow(ctx: Context) {
-  const targets = await queryMoveTargets(ctx, "");
+  const targets = listMoveTargetWindows("", await normalWindows(), ctx.self.windowId, ctx.isPalette);
   if (targets.length === 0) throw new Error(t("noOtherWindows"));
   if (targets.length === 1) return moveTargetToWindow(ctx, targets[0].windowId);
   ctx.enterScope(moveTabToWindowScope(ctx));

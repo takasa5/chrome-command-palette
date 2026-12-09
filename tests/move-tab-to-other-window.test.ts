@@ -81,11 +81,11 @@ const moveCommand = COMMANDS.find((command) => command.id === "move-tab-to-other
 // 偽の chrome で Move Tab to Another Window を動かし、呼んだ API と、パレットを閉じたか、一覧に入ったかを返す。
 async function run(windows: chrome.windows.Window[], target: Partial<chrome.tabs.Tab>) {
   const calls: unknown[][] = [];
-  const state: { left?: number | null; scope?: Scope } = {};
+  const state: { left?: number | null; scope?: Scope; reads: number } = { reads: 0 };
   setChrome({
     i18n: { getMessage: (key: string) => key },
     windows: {
-      getAll: async () => windows,
+      getAll: async () => (state.reads++, windows),
       update: async (id: number, props: object) => calls.push(["windows.update", id, props]),
     },
     tabs: {
@@ -137,7 +137,10 @@ test("移し先が 2 つ以上なら一覧に入り、選んだウィンドウ�
   const { calls, ctx, state } = await run(windows, { id: 11, pinned: false });
   assert.deepEqual(calls, []);
   assert.equal(state.left, undefined);
+  state.reads = 0;
   const items = await state.scope!.search("");
+  // 打鍵ごとに呼ばれるので、ウィンドウは 1 回だけ読む。
+  assert.equal(state.reads, 1);
   assert.deepEqual(
     items.map((item) => [item.kind, item.key, item.title, item.url]),
     [
