@@ -1,15 +1,17 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, describe, test } from "node:test";
-import { launch, pageUrl, pressToClose, saveScreenshot } from "../support/browser.ts";
+import type { Page } from "playwright-core";
+import type { Browser } from "../support/browser.ts";
+import { failed, launch, pageUrl, pressToClose, saveScreenshot } from "../support/browser.ts";
 
 describe("例ベース", () => {
   describe("新しいタブで開く", () => {
-    let browser;
-    let page;
+    let browser: Browser;
+    let page: Page;
     before(async () => (browser = await launch()));
     after(() => browser.close());
     afterEach(async (t) => {
-      if (!t.passed) await saveScreenshot(page, "example", t.name);
+      if (failed(t)) await saveScreenshot(page, "example", t.name);
     });
 
     test("新しいタブで開くと入力欄にフォーカスがある", async () => {
@@ -61,7 +63,7 @@ describe("例ベース", () => {
 
       // 拡張機能が開いたタブの最初の読み込みは route に届かず、タイトルがホスト名になるので、URL で探す。
       const url = pageUrl("Gamma Later", "https://gamma.example.test");
-      const tabId = await browser.sw.evaluate(async (url) => (await chrome.tabs.create({ url, active: false })).id, url);
+      const tabId = await browser.sw.evaluate(async (url) => (await chrome.tabs.create({ url, active: false })).id!, url);
       const row = page.locator("#results li", { hasText: "gamma.example.test" }).filter({ has: page.locator(".kind", { hasText: /^タブ$/ }) });
       await row.waitFor();
 
@@ -75,7 +77,7 @@ describe("例ベース", () => {
       const folderId = await browser.sw.evaluate(async () => (await chrome.bookmarks.create({ parentId: "1", title: "Stripes" })).id);
       page = await browser.openPalette();
       await page.keyboard.type("zebra");
-      const bookmarkRow = (title) => page.locator("#results li", { hasText: title }).filter({ has: page.locator(".kind", { hasText: /^ブックマーク$/ }) });
+      const bookmarkRow = (title: string) => page.locator("#results li", { hasText: title }).filter({ has: page.locator(".kind", { hasText: /^ブックマーク$/ }) });
 
       const id = await browser.sw.evaluate(async () => (await chrome.bookmarks.create({ parentId: "1", title: "Zebra Docs", url: "https://zebra.example.test/" })).id);
       await bookmarkRow("Zebra Docs").waitFor();
@@ -202,7 +204,7 @@ describe("例ベース", () => {
       const closedPage = await browser.openPage("Closed Page");
       await browser.sw.evaluate(async (url) => {
         const [tab] = await chrome.tabs.query({ url });
-        await chrome.tabs.remove(tab.id);
+        await chrome.tabs.remove(tab.id!);
       }, closedPage.url());
       page = await browser.openPalette();
       await pressToClose(page, "Escape");
@@ -222,7 +224,7 @@ describe("例ベース", () => {
       const closedPage = await browser.openPage("Recently Closed Notes");
       await browser.sw.evaluate(async (url) => {
         const [tab] = await chrome.tabs.query({ url });
-        await chrome.tabs.remove(tab.id);
+        await chrome.tabs.remove(tab.id!);
       }, closedPage.url());
 
       page = await browser.openPalette();

@@ -1,5 +1,6 @@
 // 拡張機能を読み込んだ Chromium を起動し、パレットを操作するための共通処理。
 import { chromium } from "playwright-core";
+import type { Frame, Page, Route } from "playwright-core";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -19,7 +20,7 @@ export const HOST_ORIGIN = "https://host.test";
 
 // activeTab の権限はショートカットを押したときにしか付かず、拡張機能は host_permissions を持たない。
 // 重ねて開けるよう、拡張機能を写して HOST_ORIGIN の host_permissions を足したものを読み込む。
-function prepareExtension(dir) {
+function prepareExtension(dir: string) {
   cpSync(ext, dir, { recursive: true });
   const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf8"));
   manifest.host_permissions = [`${HOST_ORIGIN}/*`];
@@ -28,13 +29,13 @@ function prepareExtension(dir) {
 
 // 外部サイトにはつながず、どの URL にもタイトルだけのページを返す。
 // URL の title がそのままページのタイトルになる。
-function fakePage(route) {
+function fakePage(route: Route) {
   const title = new URL(route.request().url()).searchParams.get("title") ?? "page";
   const escaped = title.replace(/[&<>]/g, (c) => `&#${c.charCodeAt(0)};`);
   return route.fulfill({ contentType: "text/html; charset=utf-8", body: `<!doctype html><title>${escaped}</title><h1>${escaped}</h1>` });
 }
 
-export const pageUrl = (title, origin = "https://example.test") => `${origin}/?title=${encodeURIComponent(title)}`;
+export const pageUrl = (title: string, origin = "https://example.test") => `${origin}/?title=${encodeURIComponent(title)}`;
 
 export async function launch() {
   const profile = mkdtempSync(join(tmpdir(), "command-palette-e2e-"));
@@ -62,8 +63,8 @@ export async function launch() {
   return {
     ctx,
     sw,
-    extensionUrl: (path) => `chrome-extension://${extId}/${path}`,
-    async openPage(title, origin) {
+    extensionUrl: (path: string) => `chrome-extension://${extId}/${path}`,
+    async openPage(title: string, origin?: string) {
       const page = await ctx.newPage();
       await page.goto(pageUrl(title, origin));
       return page;
@@ -71,11 +72,11 @@ export async function launch() {
     // Cmd+T と同じく新しいタブを開き、パレットが表示されるのを待つ。
     // 前に開いたタブが Playwright に遅れて届くことがあるので、次に届いたページではなく、新しく現れたパレットのページを探す。
     // windowId を渡すと、そのウィンドウに開く。
-    async openPalette(windowId) {
+    async openPalette(windowId?: number) {
       const before = new Set(ctx.pages());
       await sw.evaluate((windowId) => chrome.tabs.create(windowId === undefined ? {} : { windowId }), windowId);
       const until = Date.now() + 10000;
-      let page;
+      let page: Page | undefined;
       while (!(page = ctx.pages().find((p) => !before.has(p) && p.url().includes("palette.html?focus")))) {
         if (Date.now() > until) throw new Error("新しいタブにパレットが開かない");
         await new Promise((resolve) => setTimeout(resolve, 50));
@@ -85,16 +86,17 @@ export async function launch() {
     },
     // Cmd+Shift+S と同じく page の上にパレットを重ねる。ブラウザのショートカットは Playwright から押せないので、onCommand を直接起こす。
     // page は HOST_ORIGIN に置く（prepareExtension を参照）。
-    async openOverlay(page) {
+    async openOverlay(page: Page) {
       await page.bringToFront();
       await sw.evaluate(async () => {
         const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-        chrome.commands.onCommand.dispatch("open-palette", tab);
+        // dispatch は型にない、イベントを起こすための Chrome の内部のメソッド。
+        (chrome.commands.onCommand as unknown as { dispatch: (command: string, tab?: chrome.tabs.Tab) => void }).dispatch("open-palette", tab);
       });
       await page.waitForSelector("command-palette-overlay", { state: "attached" });
     },
     // 重ねたパレットの iframe。閉じた Shadow DOM の中にあるので、フレームの一覧から探す。
-    async overlayFrame(page) {
+    async overlayFrame(page: Page): Promise<Frame> {
       for (;;) {
         const frame = page.frames().find((f) => f.url().includes("palette.html?overlay"));
         if (frame) return frame;
@@ -111,11 +113,23 @@ export async function launch() {
   };
 }
 
+export type Browser = Awaited<ReturnType<typeof launch>>;
+
+// 開いているパレット。新しいタブならそのページ、重ねたときは iframe と、キーを受けるページ。
+export interface Palette {
+  frame: Page | Frame;
+  page: Page;
+  keyboard: Page["keyboard"];
+}
+
+// afterEach で、終わったテストが失敗したか。Node は t.passed を渡すが、@types/node の型にはまだない。
+export const failed = (t: object) => !(t as { passed?: boolean }).passed;
+
 // page を閉じるキーを押す。press は keydown と keyup を続けて送るので、keydown で閉じると keyup が閉じたページに届いて失敗する。
 // 押すだけにして、閉じたのを待つ。
-export async function pressToClose(page, key) {
+export async function pressToClose(page: Page, key: string) {
   const closed = page.waitForEvent("close");
-  await page.keyboard.down(key).catch((e) => {
+  await page.keyboard.down(key).catch((e: unknown) => {
     if (!page.isClosed()) throw e;
   });
   await closed;
@@ -124,14 +138,14 @@ export async function pressToClose(page, key) {
 // 重ねたパレットを閉じるキーを押す。パレットは keydown の処理の途中で閉じるよう頼むので、
 // keydown の応答より先に iframe が外れると、keydown も keyup も返ってこないことがある。
 // keydown は応答を待たずに送り、iframe が外れてからページで離す。
-export async function pressToCloseOverlay(page, key) {
+export async function pressToCloseOverlay(page: Page, key: string) {
   page.keyboard.down(key).catch(() => {});
   await page.waitForFunction(() => document.querySelector("command-palette-overlay") === null);
   await page.keyboard.up(key);
 }
 
 // 失敗したときの画面を e2e/.output/<channel>/<group>/<name>.png に残し、CI の artifact から見られるようにする。
-export async function saveScreenshot(page, group, name) {
+export async function saveScreenshot(page: Page | undefined, group: string, name: string) {
   if (!page || page.isClosed()) return;
   mkdirSync(join(output, group), { recursive: true });
   await page.screenshot({ path: join(output, group, `${name}.png`) });
