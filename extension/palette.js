@@ -260,7 +260,7 @@ function createRow() {
   const deleteKey = document.createElement("kbd");
   deleteKey.className = "delete-key";
   deleteKey.ariaHidden = "true";
-  deleteKey.textContent = deleteKeyLabel(mac);
+  deleteKey.textContent = t("deleteHint", deleteKeyLabel(mac));
   // バックグラウンドで開ける候補を選んでいる行に、Cmd（Mac 以外は Ctrl）を押している間だけ種類のラベルの右に出す。
   const backgroundKey = document.createElement("kbd");
   backgroundKey.className = "background-key";

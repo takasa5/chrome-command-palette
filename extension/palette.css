@@ -182,7 +182,7 @@ body {
   display: inline;
 }
 
-/* Shift を押している間は、消せる候補を選んでいる行に Shift+Delete を出す。Alt+数字より優先する。 */
+/* Shift を押している間は、消せる候補を選んでいる行に Shift+Delete と説明を出す。Alt+数字より優先する。 */
 .delete-hint .deletable[aria-selected="true"] .delete-key {
   display: inline;
 }
