@@ -86,6 +86,14 @@
   "otherWindowMoveHere": {
     "message": "Move Here"
   },
+  "deleteHint": {
+    "message": "$KEY$ Delete",
+    "placeholders": {
+      "key": {
+        "content": "$1"
+      }
+    }
+  },
   "backgroundHint": {
     "message": "$KEY$ Open in Background",
     "placeholders": {

@@ -86,6 +86,14 @@
   "otherWindowMoveHere": {
     "message": "ここへ移動"
   },
+  "deleteHint": {
+    "message": "$KEY$ 削除",
+    "placeholders": {
+      "key": {
+        "content": "$1"
+      }
+    }
+  },
   "backgroundHint": {
     "message": "$KEY$ バックグラウンドで開く",
     "placeholders": {

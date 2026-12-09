@@ -119,7 +119,7 @@ describe("例ベース", () => {
       assert.equal(await hint.isVisible(), false);
       await page.keyboard.down("Shift");
       assert.equal(await hint.isVisible(), true);
-      assert.equal(await hint.textContent(), "Shift+Delete");
+      assert.equal(await hint.textContent(), "Shift+Delete 削除");
       await page.keyboard.up("Shift");
       assert.equal(await hint.isVisible(), false);
       await page.keyboard.press("Shift+Delete");
