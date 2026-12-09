@@ -128,7 +128,10 @@ function verdict(file) {
   let text = "";
   try {
     text = readFileSync(file, "utf8");
-    parsed = parseVerdict(JSON.parse(text));
+    const output = JSON.parse(text);
+    parsed = parseVerdict(output);
+    // モデルの別名が指す先や effort を変えたときに比べられるよう、使ったモデルと使用量を毎回ログに残す。
+    console.error(`claude の使用量: ${JSON.stringify({ models: Object.keys(output.modelUsage ?? {}), usage: output.usage, total_cost_usd: output.total_cost_usd, duration_ms: output.duration_ms })}`);
   } catch (error) {
     console.error(`claude の出力を読めなかった: ${error.message}`);
   }
