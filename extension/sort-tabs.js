@@ -1,3 +1,4 @@
+// @ts-check
 // タブをドメイン順に並べ替える順番を決める。Chrome API に依存しない。
 
 import { groupDomain, isGrouped } from "./tab-groups.js";
@@ -7,6 +8,10 @@ import { groupDomain, isGrouped } from "./tab-groups.js";
 // 同じドメインの中と、ドメインを持たないタブ（chrome:// や file: など。最後に置く）は今の順を保つ。
 // 並べたタブは固定したタブの直後へまとめて置く。グループは中の順を変えず、その後ろに続く。
 // 返す index は chrome.tabs.move に渡す移し先。並べ替えるものが 2 つ未満なら null を返す。
+/**
+ * @param {Pick<chrome.tabs.Tab, "id" | "index" | "pinned" | "groupId" | "url" | "pendingUrl">[]} tabs
+ * @returns {{ index: number, tabIds: (number | undefined)[] } | null}
+ */
 export function planDomainSort(tabs) {
   const sorted = [...tabs].sort((a, b) => a.index - b.index);
   const index = sorted.filter((tab) => tab.pinned).length;

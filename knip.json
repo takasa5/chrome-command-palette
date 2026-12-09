@@ -19,5 +19,10 @@
   ],
   "ignore": [
     "scripts/demo/**"
-  ]
+  ],
+  "typescript": {
+    "config": [
+      "jsconfig.json"
+    ]
+  }
 }
