@@ -19,6 +19,10 @@ test("グループに入っているタブは残す", () => {
   assert.deepEqual(ids([tab(1, 7, { groupId: 42 }), tab(2, 7)]), [2]);
 });
 
+test("groupId がないタブはグループに入っていないとみなす", () => {
+  assert.deepEqual(ids([tab(1, 7, { groupId: undefined })]), [1]);
+});
+
 test("パレットを開く前に見ていたタブは残す", () => {
   assert.deepEqual(ids([tab(1, 7), tab(2, 7)], { keepTabId: 1 }), [2]);
 });

@@ -1,8 +1,9 @@
 // 放置されたタブの判定。Chrome API に依存しない判定と、設定の読み出しを置く。
 
+import { isGrouped } from "./tab-groups.js";
+
 export const DEFAULT_STALE_HOURS = 6;
 const HOUR_MS = 60 * 60 * 1000;
-const NO_GROUP = -1; // chrome.tabGroups.TAB_GROUP_ID_NONE。tabGroups 権限なしでは参照できない
 
 // chrome.storage.sync のキーと既定値。固定したタブとグループのタブは、既定では閉じない。
 export const STALE_SETTINGS = {
@@ -22,7 +23,7 @@ export function findStaleTabs(tabs, { now, hours, leftAt = {}, keepTabId = null,
   return tabs.filter((tab) => {
     if (tab.active || tab.audible || tab.id === keepTabId) return false;
     if (tab.pinned && !includePinned) return false;
-    if (tab.groupId !== NO_GROUP && !includeGrouped) return false;
+    if (isGrouped(tab) && !includeGrouped) return false;
     return now - Math.max(tab.lastAccessed, leftAt[tab.id] ?? 0) >= hours * HOUR_MS;
   });
 }
