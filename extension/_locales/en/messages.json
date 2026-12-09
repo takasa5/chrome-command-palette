@@ -265,6 +265,9 @@
   "staleIncludeGroupedLabel": {
     "message": "Also close tabs in tab groups"
   },
+  "sourcesLabel": {
+    "message": "Show in palette results"
+  },
   "newWindowPinsLabel": {
     "message": "New Window also opens the current window's pinned tabs"
   },

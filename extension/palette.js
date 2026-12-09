@@ -8,6 +8,7 @@ import { deletableKind, deleteKeyLabel, isUndoKey, restoreDetails, showsDeleteHi
 import { isPaletteTab, paletteUrlOf } from "./palette-url.js";
 import { isMacPlatform, quickPickIndex, quickPickLabel, showsQuickPick } from "./quick-pick.js";
 import { getEngines, siteSearchScope } from "./site-search.js";
+import { filterSources, getSourceSettings, showsSource } from "./sources.js";
 import { syncTheme } from "./theme.js";
 import { USAGE_STORAGE_KEY, sortByUsage, usageKey } from "./usage.js";
 
@@ -88,6 +89,8 @@ let scopes = [];
 let favorites = [];
 // 設定でオフにできるコマンドの、オンかオフか（enabledBy のキーごと）。
 let commandSettings = {};
+// 候補に出す種類の、オンかオフか（sources.js）。
+let sourceSettings = {};
 // パレットで候補を選んだ記録。よく選ぶ候補を上に出すのに使う。
 let usage = {};
 const scopeIcons = new WeakMap();
@@ -148,10 +151,11 @@ function otherTabs() {
 // 設定画面で編集されたときに追いつけるよう、サイト内検索と一緒に読み直す。
 async function refreshScopes() {
   const settingKeys = COMMANDS.flatMap((command) => command.enabledBy ?? []);
-  [scopes, favorites, commandSettings] = await Promise.all([
+  [scopes, favorites, commandSettings, sourceSettings] = await Promise.all([
     getEngines().then((engines) => engines.map((engine) => siteSearchScope(engine, t))),
     getFavorites(),
     chrome.storage.sync.get(settingKeys),
+    getSourceSettings(),
   ]);
   // キーワードを打ち終える前に読み込んでおき、ヒントと同時に出せるようにする。
   scopes.forEach(scopeIcon);
@@ -185,13 +189,12 @@ const commandScope = {
 };
 
 function emptyQueryResults() {
-  const tabs = otherTabs().sort((a, b) => b.lastAccessed - a.lastAccessed).slice(0, RECENT_TAB_COUNT);
+  const { tabs, commands } = filterSources({ tabs: otherTabs(), commands: availableCommands() }, sourceSettings);
+  const recent = tabs.sort((a, b) => b.lastAccessed - a.lastAccessed).slice(0, RECENT_TAB_COUNT);
   return [
-    ...tabs.map((tab) => ({ kind: "tab", key: `tab:${tab.id}`, title: tab.title || tab.url, subtitle: stripUrl(tab.url), url: tab.url, tab })),
+    ...recent.map((tab) => ({ kind: "tab", key: `tab:${tab.id}`, title: tab.title || tab.url, subtitle: stripUrl(tab.url), url: tab.url, tab })),
     ...sortByUsage(
-      availableCommands()
-        .filter((command) => command.featured)
-        .map((command) => commandItem(command, t)),
+      commands.filter((command) => command.featured).map((command) => commandItem(command, t)),
       usage,
       Date.now(),
     ),
@@ -394,7 +397,7 @@ async function update({ keepSelection = false } = {}) {
     return;
   }
   // コマンドとタブは同期で出し、Enter を素早く押しても待たされないようにする。
-  const sources = { t, commands: availableCommands(), favorites, tabs: otherTabs(), usage };
+  const sources = filterSources({ t, commands: availableCommands(), favorites, tabs: otherTabs(), usage }, sourceSettings);
   // タブの変化で出し直すときは、ブックマークと履歴がそろうまで前の候補を残す。
   // 先にコマンドとタブだけで描くと、矢印キーで選んだ履歴やブックマークの行が消え、選択が先頭へ戻る。
   if (!keepSelection) {
@@ -404,10 +407,11 @@ async function update({ keepSelection = false } = {}) {
 
   await new Promise((resolve) => setTimeout(resolve, DEBOUNCE_MS));
   if (seq !== searchSeq) return;
+  // 設定で出さない種類は、読み出しもしない。
   const [bookmarks, history, sessions] = await Promise.all([
-    loadBookmarks(),
-    chrome.history.search({ text: query.trim(), startTime: 0, maxResults: BROWSER_RESULT_LIMIT }),
-    chrome.sessions.getRecentlyClosed(),
+    showsSource(sourceSettings, "bookmarks") ? loadBookmarks() : [],
+    showsSource(sourceSettings, "history") ? chrome.history.search({ text: query.trim(), startTime: 0, maxResults: BROWSER_RESULT_LIMIT }) : [],
+    showsSource(sourceSettings, "closedTabs") ? chrome.sessions.getRecentlyClosed() : [],
   ]);
   if (seq !== searchSeq) return;
   results = rankResults(query, {

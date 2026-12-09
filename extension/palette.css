@@ -775,6 +775,63 @@ body:has(> .options) {
   width: 30%;
 }
 
+/* 候補に出す種類の図。パレットの候補の行を種類ごとに 1 行ずつ並べ、オフにした種類の行を消す。 */
+.options fieldset.field {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.options fieldset.field > legend {
+  margin-bottom: 10px;
+  padding: 0;
+  font-weight: 600;
+}
+
+.options .field > label.check {
+  display: flex;
+  font-weight: normal;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.options .field > label.check input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.sources-preview {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+
+.source-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  color: var(--accent);
+  transition: opacity 0.15s;
+}
+
+.source-row .i {
+  width: 12px;
+  height: 12px;
+}
+
+.source-row.off {
+  opacity: 0.15;
+}
+
 .site-search-preview .keys {
   display: flex;
   align-items: center;

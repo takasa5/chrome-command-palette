@@ -265,6 +265,9 @@
   "staleIncludeGroupedLabel": {
     "message": "タブグループに入っているタブも閉じる"
   },
+  "sourcesLabel": {
+    "message": "パレットの候補に出すもの"
+  },
   "newWindowPinsLabel": {
     "message": "New Window で今のウィンドウのピンも開く"
   },
