@@ -1,10 +1,10 @@
-// merge-gate ワークフローから呼ぶ。判定そのものは gate.js の純粋関数で行い、ここでは GitHub とやり取りするだけ。
+// merge-gate ワークフローから呼ぶ。判定そのものは gate.ts の純粋関数で行い、ここでは GitHub とやり取りするだけ。
 //
-//   node run.js classify          パスで分類し、LLM が必要かを GITHUB_OUTPUT に書く
-//   node run.js prepare           LLM に渡す入力（PR の説明、ファイルの分類、diff）を標準出力に書く
-//   node run.js schema            LLM の答えの JSON Schema を標準出力に書く
-//   node run.js verdict <file>    claude -p の出力を確かめ、GITHUB_OUTPUT に書く
-//   node run.js decide            すべてを合わせて commit status とコメントを書く。dependabot の PR を通したら automerge=true
+//   node run.ts classify          パスで分類し、LLM が必要かを GITHUB_OUTPUT に書く
+//   node run.ts prepare           LLM に渡す入力（PR の説明、ファイルの分類、diff）を標準出力に書く
+//   node run.ts schema            LLM の答えの JSON Schema を標準出力に書く
+//   node run.ts verdict <file>    claude -p の出力を確かめ、GITHUB_OUTPUT に書く
+//   node run.ts decide            すべてを合わせて commit status とコメントを書く。dependabot の PR を通したら automerge=true
 //
 // PR の中身は API で読むだけで、checkout も実行もしない。
 import { execFileSync } from "node:child_process";
@@ -22,27 +22,36 @@ import {
   parseApprove,
   parseVerdict,
   shaMatches,
-} from "./gate.js";
+} from "./gate.ts";
+import type { PrFile } from "./gate.ts";
 
 const BOT = "github-actions[bot]";
 const MAX_DIFF = 150_000;
 // compare API が返すファイルの上限。これに届いたら全部は見えていない。
 const MAX_FILES = 300;
 
-const repo = process.env.GITHUB_REPOSITORY;
-const owner = process.env.GITHUB_REPOSITORY_OWNER;
+// どちらも GitHub Actions が必ず渡す。
+const repo = process.env.GITHUB_REPOSITORY!;
+const owner = process.env.GITHUB_REPOSITORY_OWNER!;
 
-const gh = (args) => execFileSync("gh", args, { encoding: "utf8", maxBuffer: 256 << 20 });
-const api = (path, ...args) => JSON.parse(gh(["api", path, ...args]));
-const apiAll = (path) => JSON.parse(gh(["api", "--paginate", "--slurp", path])).flat();
-const raw = (path) => gh(["api", path, "-H", "Accept: application/vnd.github.raw"]);
+// PR のコメント。
+interface Comment {
+  id: number;
+  body: string;
+  user: { login: string };
+}
 
-function output(name, value) {
+const gh = (args: string[]) => execFileSync("gh", args, { encoding: "utf8", maxBuffer: 256 << 20 });
+const api = (path: string, ...args: string[]) => JSON.parse(gh(["api", path, ...args]));
+const apiAll = (path: string): unknown[] => JSON.parse(gh(["api", "--paginate", "--slurp", path])).flat();
+const raw = (path: string) => gh(["api", path, "-H", "Accept: application/vnd.github.raw"]);
+
+function output(name: string, value: string | boolean) {
   console.log(`${name}=${value}`);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${name}=${value}\n`);
 }
 
-function packageJson(ref) {
+function packageJson(ref: string) {
   try {
     return JSON.parse(raw(`repos/${repo}/contents/package.json?ref=${ref}`));
   } catch {
@@ -52,22 +61,23 @@ function packageJson(ref) {
 
 // PR の状態を集める。head の SHA は、pull_request_target ならイベントの時点のものに固定する。
 function load() {
-  const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
+  const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH!, "utf8"));
   const number = event.pull_request?.number ?? event.issue?.number;
   const pr = api(`repos/${repo}/pulls/${number}`);
   const sha = event.pull_request?.head.sha ?? pr.head.sha;
   const compare = api(`repos/${repo}/compare/${pr.base.sha}...${sha}`);
   const mergeBase = compare.merge_base_commit.sha;
   const tree = api(`repos/${repo}/git/trees/${mergeBase}?recursive=1`);
-  const baseDirs = new Set(tree.tree.filter((e) => e.type === "tree").map((e) => e.path));
-  const files = compare.files ?? [];
+  const entries: { type: string; path: string }[] = tree.tree;
+  const baseDirs = new Set(entries.filter((e) => e.type === "tree").map((e) => e.path));
+  const files: PrFile[] = compare.files ?? [];
   const paths = classifyPaths({ files, basePackage: packageJson(mergeBase), headPackage: packageJson(sha), baseDirs });
   if (files.length >= MAX_FILES) {
     paths.tier = "human";
     paths.reasons.push(`変わったファイルが ${MAX_FILES} 個以上あり、全部を確かめられない`);
   }
 
-  const comments = apiAll(`repos/${repo}/issues/${number}/comments`);
+  const comments = apiAll(`repos/${repo}/issues/${number}/comments`) as Comment[];
   const gateComment = comments.find((c) => c.user.login === BOT && c.body.startsWith(MARKER));
   const approvalComment = comments.find((c) => c.user.login === owner && shaMatches(parseApprove(c.body) ?? "", sha));
   // このイベントが判定のコメントの書き換え（チェックボックスの付け外し）なら、書き換えた人を渡す。
@@ -123,7 +133,7 @@ function schema() {
   );
 }
 
-function verdict(file) {
+function verdict(file: string) {
   let parsed = null;
   let text = "";
   try {
@@ -133,7 +143,7 @@ function verdict(file) {
     // モデルの別名が指す先や effort を変えたときに比べられるよう、使ったモデルと使用量を毎回ログに残す。
     console.error(`claude の使用量: ${JSON.stringify({ models: Object.keys(output.modelUsage ?? {}), usage: output.usage, total_cost_usd: output.total_cost_usd, duration_ms: output.duration_ms })}`);
   } catch (error) {
-    console.error(`claude の出力を読めなかった: ${error.message}`);
+    console.error(`claude の出力を読めなかった: ${(error as Error).message}`);
   }
   // 判定が得られなかったときは、原因を追えるように claude の出力をそのままログに出す。
   if (!parsed) console.error(`claude の出力（先頭 2000 文字）:\n${text.slice(0, 2000) || "（空）"}`);
@@ -141,7 +151,7 @@ function verdict(file) {
   output("verdict", parsed ? JSON.stringify(parsed) : "");
 }
 
-function llmSkipped(s) {
+function llmSkipped(s: ReturnType<typeof load>) {
   if (!s.eligible) return "PR の作者がリポジトリの持ち主でないか、fork からの PR なので、LLM で判定しない";
   if (process.env.JUDGE_RESULT === "skipped") return "実行した人がリポジトリの持ち主でないので、LLM で判定しない";
   return undefined;
@@ -175,9 +185,9 @@ function decideAndPost() {
 }
 
 const [command, arg] = process.argv.slice(2);
-const commands = { classify, prepare, schema, verdict: () => verdict(arg), decide: decideAndPost };
+const commands: Record<string, () => void> = { classify, prepare, schema, verdict: () => verdict(arg), decide: decideAndPost };
 if (!commands[command]) {
-  console.error(`使い方: node run.js ${Object.keys(commands).join("|")}`);
+  console.error(`使い方: node run.ts ${Object.keys(commands).join("|")}`);
   process.exit(2);
 }
 commands[command]();

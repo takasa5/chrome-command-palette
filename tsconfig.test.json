@@ -1,15 +1,10 @@
 {
-  // テスト、E2E、開発用のスクリプトの型を確かめる。拡張機能（tsconfig.json）と違い、Node で動くので Node の型を使う。
-  // まだ JavaScript の merge-gate も import するので、allowJs で読む（中身の型は確かめない）。
+  // テスト、E2E、開発用のスクリプト、merge-gate の型を確かめる。拡張機能（tsconfig.json）と違い、Node で動くので Node の型を使う。
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "types": ["chrome", "node"],
-    "allowJs": true,
-    "checkJs": false,
     "noEmit": true,
     "rootDir": "."
   },
-  "include": ["tests/**/*.ts", "e2e/**/*.ts", "scripts/**/*.ts", "eslint-rules/**/*.ts", "eslint.config.ts"],
-  // 次のテストは、確かめる対象がまだ JavaScript で、JavaScript から推し量った型が合わない。対象を TypeScript にしてから外す。
-  "exclude": ["tests/merge-gate.test.ts"]
+  "include": ["tests/**/*.ts", "e2e/**/*.ts", "scripts/**/*.ts", "eslint-rules/**/*.ts", "eslint.config.ts", ".github/merge-gate/*.ts"]
 }
