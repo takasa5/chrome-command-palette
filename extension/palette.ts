@@ -434,7 +434,7 @@ async function update({ keepSelection = false } = {}) {
     bookmarks,
     // パレット自身も「閉じたタブ」に記録される。新しいタブで開いても redirect.ts で移るので、拡張機能の URL で記録される。
     closedTabs: recentlyClosedTabs(sessions, ctx.isPalette),
-    history: history.filter((page) => !page.url?.startsWith(paletteUrl) && !deletedUrls.has(page.url!)),
+    history: history.filter((page) => page.url !== undefined && !page.url.startsWith(paletteUrl) && !deletedUrls.has(page.url)),
   });
   render();
 }
