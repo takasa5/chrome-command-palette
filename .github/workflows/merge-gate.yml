@@ -17,6 +17,16 @@ on:
 
 permissions: {}
 
+# draft の PR を ready にすると opened と ready_for_review で 2 回動き、LLM の判定が食い違うと status が上書きし合う。
+# 同じ PR の pull_request_target は後から来たものだけを残す。
+# issue_comment はどの PR のコメントでも起動するので、/approve を bot のコメントで取り消さないよう 1 回ずつ別のグループにする。
+concurrency:
+  group: >-
+    ${{ github.event_name == 'pull_request_target'
+      && format('merge-gate-pr-{0}', github.event.pull_request.number)
+      || format('merge-gate-run-{0}', github.run_id) }}
+  cancel-in-progress: true
+
 jobs:
   # パスで分類する。LLM も secret も使わない。
   classify:
