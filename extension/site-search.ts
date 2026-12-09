@@ -1,7 +1,7 @@
 // キーワード + Tab で入るサイト内検索。
 // 拡張機能の API ではブラウザのカスタム検索を読み取れないので、設定画面で登録してもらう。
 
-import { isSameOrigin, normalize, type Item, type Translate } from "./search.ts";
+import { isSameOrigin, normalize, type Item, type Scope, type Translate } from "./search.ts";
 
 export interface SiteSearchEngine {
   keyword: string;
@@ -73,13 +73,13 @@ export async function getEngines() {
   return siteSearchEngines;
 }
 
-export function siteSearchScope({ keyword, name, url }: SiteSearchEngine, t: Translate) {
+export function siteSearchScope({ keyword, name, url }: SiteSearchEngine, t: Translate): Scope & { hint: string; findVisitedPage: () => Promise<string | null> } {
   return {
     keyword,
     title: t("siteSearchTitle", name),
     hint: t("siteSearchHint", name),
     findVisitedPage: () => findVisitedPage(buildSearchUrl(url, "test")),
-    search: async (query: string): Promise<Item[]> => {
+    search: async (query): Promise<Item[]> => {
       if (!query.trim()) return [];
       return [{ kind: "siteSearch", key: `site-search:${keyword}`, title: t("searchFor", query.trim()), subtitle: name, url: buildSearchUrl(url, query) }];
     },

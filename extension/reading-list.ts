@@ -1,7 +1,7 @@
 // Chrome のリーディングリスト。リーディングリストに入れられるのは http と https のページだけ。
 
 import { t } from "./i18n.ts";
-import { normalize, scoreFields, stripUrl, type Item } from "./search.ts";
+import { normalize, scoreFields, stripUrl, type Item, type Scope } from "./search.ts";
 
 export function canAddToReadingList(url: string | null | undefined) {
   return /^https?:\/\//i.test(url ?? "");
@@ -30,12 +30,12 @@ export async function markAsRead(tab: chrome.tabs.Tab) {
 }
 
 // コマンドから入る。キーワードはないので、Backspace で戻ると入力は空になる。
-export const readingListScope = {
+export const readingListScope: Scope = {
   keyword: "",
   get title() {
     return t("readingListTitle");
   },
-  search: async (query: string): Promise<Item[]> => {
+  search: async (query): Promise<Item[]> => {
     const entries = await chrome.readingList.query({});
     if (entries.length === 0) {
       return [{ kind: "readingList", key: "readingList:empty", title: t("readingListEmpty"), subtitle: t("readingListEmptyHint"), run: () => {} }];
@@ -46,7 +46,7 @@ export const readingListScope = {
       title: entry.title || entry.url,
       subtitle: `${t(entry.hasBeenRead ? "readingListRead" : "readingListUnread")} · ${stripUrl(entry.url)}`,
       url: entry.url,
-      run: (ctx: { navigate: (url: string) => unknown }) => ctx.navigate(entry.url),
+      run: (ctx) => ctx.navigate(entry.url),
     }));
   },
 };
