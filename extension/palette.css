@@ -165,41 +165,42 @@ body {
 .shortcut,
 .delete-key,
 .background-key {
+  display: none;
   flex: none;
-  margin-right: 0;
   color: var(--muted);
   font-size: 11px;
 }
 
 .shortcut {
-  /* 番号で幅が変わって、隣の種類のラベルがずれないようにする。 */
+  /* 番号で幅が変わって、まわりがずれないようにする。 */
   font-variant-numeric: tabular-nums;
-  /* Alt を押している間だけ見せる。場所は空けておき、押したときに種類のラベルが動かないようにする。 */
-  visibility: hidden;
 }
 
-/* Shift を押している間だけ、消せる候補を選んでいる行の Alt+数字の場所に出す。 */
-.delete-key,
-.delete-hint .deletable[aria-selected="true"] .shortcut {
-  display: none;
+/* 押すキーは、修飾キーを押している間だけ種類のラベルの代わりに出す。行の右に場所を空けておかない。 */
+/* Alt を押している間は、Alt+数字で実行できる行に出す。 */
+.quick-pick .quick-pickable .shortcut {
+  display: inline;
 }
 
+/* Shift を押している間は、消せる候補を選んでいる行に Shift+Delete を出す。Alt+数字より優先する。 */
 .delete-hint .deletable[aria-selected="true"] .delete-key {
   display: inline;
 }
 
-/* Cmd（Mac 以外は Ctrl）を押している間だけ、バックグラウンドで開ける候補を選んでいる行の Alt+数字の場所に出す。 */
-.background-key,
-.background-hint .background-openable[aria-selected="true"] .shortcut {
-  display: none;
-}
-
+/* Cmd（Mac 以外は Ctrl）を押している間は、バックグラウンドで開ける候補を選んでいる行に出す。Alt+数字より優先する。 */
 .background-hint .background-openable[aria-selected="true"] .background-key {
   display: inline;
 }
 
-.quick-pick .shortcut {
-  visibility: visible;
+.delete-hint .deletable[aria-selected="true"] .shortcut,
+.background-hint .background-openable[aria-selected="true"] .shortcut {
+  display: none;
+}
+
+.quick-pick .quick-pickable .kind,
+.delete-hint .deletable[aria-selected="true"] .kind,
+.background-hint .background-openable[aria-selected="true"] .kind {
+  display: none;
 }
 
 footer {
