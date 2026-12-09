@@ -2,7 +2,7 @@
 // 図には翻訳の要る文字を入れず、アイコン、数字、ユーザーが登録した名前だけで表す。
 
 // Archive Stale Tabs の図に並べる、見本のタブの経過時間（時間）。
-export const SAMPLE_TAB_AGES = [1, 9, 20, 32];
+const SAMPLE_TAB_AGES = [1, 9, 20, 32];
 const MIN_AXIS_HOURS = 36;
 
 // 点線を置ける右端。軸の矢印と重ならないよう、少し手前で止める。

@@ -1,6 +1,6 @@
 // Alt+1〜9（Mac は Option+1〜9）で、表示中の候補の 1〜9 番目をそのまま実行する。
 
-export const QUICK_PICK_COUNT = 9;
+const QUICK_PICK_COUNT = 9;
 
 // 押されたキーが何番目の候補か（0 から）。Alt+数字でなければ null。
 // Mac の Option+数字は event.key が記号（¡ など）になるので、event.code で見る。

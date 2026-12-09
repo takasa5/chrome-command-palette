@@ -222,7 +222,7 @@ function commandFields(command) {
 }
 
 // 説明は表示の言語で出す。日本語の名前（ja）は、どの言語でも検索に使う。
-export function commandDescription(command, t) {
+function commandDescription(command, t) {
   return t(`command_${command.id.replaceAll("-", "_")}`);
 }
 

@@ -9,7 +9,7 @@ const WRITES = new Set(["set", "remove", "clear"]);
  * @param {any} node CallExpression
  * @returns {{ area: string, method: string } | undefined}
  */
-export function storageCall(node) {
+function storageCall(node) {
   const callee = node.callee;
   if (callee?.type !== "MemberExpression" || callee.computed) return undefined;
   const area = callee.object;

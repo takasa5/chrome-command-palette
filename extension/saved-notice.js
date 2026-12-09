@@ -1,7 +1,7 @@
 // 設定画面で保存できたことを知らせる「保存しました」の出し入れ。Chrome API と DOM に依存しない。
 
 // 「保存しました」を出しておく時間（ミリ秒）。
-export const SAVED_NOTICE_MS = 2500;
+const SAVED_NOTICE_MS = 2500;
 
 // 保存のたびに notify() を呼ぶと、show() で出し、最後の保存から duration たったら hide() で消す。
 // 出ている間に続けて保存したら、出し直さずに消すまでの時間だけ延ばす。
