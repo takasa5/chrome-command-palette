@@ -6,7 +6,7 @@ description: このリポジトリで PR を作った後に使う。PR Lens（co
 # PR のレビュー対応
 
 PR を作って auto-merge をオンにした後（CLAUDE.md の「Git」）の流れ。
-main のブランチ保護で会話の解決が必須なので、PR Lens のスレッドがすべて resolve されるまでマージされない。merge-gate の判定にかかわらず、PR Lens の指摘には対応する。
+main のブランチ保護で会話の解決が必須なので、レビューのスレッドがすべて resolve されるまでマージされない。merge-gate の判定にかかわらず、レビューの指摘には対応する。
 
 ## 1. merge-gate の判定を見る
 
@@ -17,7 +17,7 @@ gh pr checks <番号>
 gh api repos/{owner}/{repo}/issues/<番号>/comments --jq '.[] | select(.body | startswith("<!-- merge-gate -->")) | .body'
 ```
 
-* 「自動でマージしてよい」なら、CI が通り、PR Lens のスレッドがすべて resolve されると GitHub がマージする。次へ進む
+* 「自動でマージしてよい」なら、CI が通り、レビューのスレッドがすべて resolve されると GitHub がマージする。次へ進む
 * 「レビューをお願いします」なら、ユーザーに理由とともにそう伝え、次へ進む。承認はユーザーがするもので、Claude はしない（CLAUDE.md）
 
 ## 2. PR Lens のレビューを待つ
@@ -90,4 +90,4 @@ gh api repos/{owner}/{repo}/pulls/<番号>/comments/<コメントの id>/replies
 
 * 指摘ごとに、対応したか（したならコミット、しないなら理由）
 * merge-gate の承認が要ること（push でやり直しになった場合も）
-* resolve されていない PR Lens のスレッドが残っていれば、それがマージを止めていること
+* resolve されていないレビューのスレッドが残っていれば、それがマージを止めていること
