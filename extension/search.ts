@@ -8,7 +8,7 @@ import { itemUsageBonus, sortByUsage, type Usage } from "./usage.ts";
 // 文言を作る関数（i18n.ts の t）。
 export type Translate = (key: string, ...substitutions: unknown[]) => string;
 
-type ItemKind = "command" | "favorite" | "tab" | "folder" | "bookmark" | "closedTab" | "history" | "url" | "search" | "siteSearch" | "readingList" | "tabGroup";
+export type ItemKind = "command" | "favorite" | "tab" | "folder" | "bookmark" | "closedTab" | "history" | "url" | "search" | "siteSearch" | "readingList" | "tabGroup";
 
 // パレットの候補の行。kind によって持つ値が違う。
 export interface Item {

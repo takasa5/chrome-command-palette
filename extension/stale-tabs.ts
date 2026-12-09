@@ -41,6 +41,8 @@ export function findStaleTabs(
     if (tab.active || tab.audible || tab.id === keepTabId) return false;
     if (tab.pinned && !includePinned) return false;
     if (isGrouped(tab) && !includeGrouped) return false;
-    return now - Math.max(tab.lastAccessed ?? 0, leftAt[tab.id!] ?? 0) >= hours * HOUR_MS;
+    // 見た時刻が分からないタブは、放置されたか判断できないので閉じない。
+    if (tab.lastAccessed === undefined) return false;
+    return now - Math.max(tab.lastAccessed, leftAt[tab.id!] ?? 0) >= hours * HOUR_MS;
   });
 }

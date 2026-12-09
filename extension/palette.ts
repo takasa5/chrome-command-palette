@@ -1,7 +1,7 @@
-import { availableCommands as filterCommands, COMMANDS } from "./commands.ts";
+import { availableCommands as filterCommands, COMMANDS, type Context, type TabWithId } from "./commands.ts";
 import { t } from "./i18n.ts";
-import { findFavoriteTab, getFavorites } from "./favorites.ts";
-import { commandItem, flattenBookmarks, isSameOrigin, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, stripUrl, withGroupTitles, withSearchText } from "./search.ts";
+import { findFavoriteTab, getFavorites, type Favorite } from "./favorites.ts";
+import { commandItem, flattenBookmarks, isSameOrigin, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, stripUrl, withGroupTitles, withSearchText, type FlatBookmark, type Item, type ItemKind, type Scope, type SearchableTab } from "./search.ts";
 import { mergeBufferedKeys } from "./overlay.ts";
 import { backgroundKeyLabel, backgroundUrl, isBackgroundOpenKey, showsBackgroundHint } from "./background-open.ts";
 import { deletableKind, deleteKeyLabel, isUndoKey, restoreDetails, showsDeleteHint } from "./delete-result.ts";
@@ -10,12 +10,12 @@ import { isMacPlatform, quickPickIndex, quickPickLabel, showsQuickPick } from ".
 import { getEngines, siteSearchScope } from "./site-search.ts";
 import { filterSources, getSourceSettings, showsSource } from "./sources.ts";
 import { syncTheme } from "./theme.ts";
-import { USAGE_STORAGE_KEY, sortByUsage, usageKey } from "./usage.ts";
+import { USAGE_STORAGE_KEY, sortByUsage, usageKey, type Usage } from "./usage.ts";
 
 const DEBOUNCE_MS = 80;
 const RECENT_TAB_COUNT = 5;
 const BROWSER_RESULT_LIMIT = 30;
-const KIND_LABELS = {
+const KIND_LABELS: Record<ItemKind, string> = {
   command: "kindCommand",
   favorite: "kindFavorite",
   tab: "kindTab",
@@ -31,9 +31,9 @@ const KIND_LABELS = {
 };
 
 const input = document.getElementById("query") as HTMLInputElement;
-const list = document.getElementById("results");
-const toast = document.getElementById("toast");
-const breadcrumb = document.getElementById("breadcrumb");
+const list = document.getElementById("results") as HTMLElement;
+const toast = document.getElementById("toast") as HTMLElement;
+const breadcrumb = document.getElementById("breadcrumb") as HTMLElement;
 // 候補の行に出す Alt+数字の書き方を、Mac とそれ以外で変える。
 const mac = isMacPlatform((navigator as Navigator & { userAgentData?: { platform: string } }).userAgentData?.platform ?? navigator.platform);
 // タブや履歴に残るパレットの URL。ページに重ねた iframe の中でも拡張機能の ID になるよう、location ではなく runtime.id から作る。
@@ -42,10 +42,11 @@ const params = new URLSearchParams(location.search);
 // ページの上に重ねて開いたときは、新規タブではなく、そのページのタブ（hostTabId）の中の iframe で動く。
 const overlayToken = params.get("overlay");
 const overlay = overlayToken !== null;
-let hostTabId = null;
+let hostTabId: number | null = null;
 
-const ctx = {
-  self: null,
+// self は init の最初の refreshTabs で入れる。それまでは ctx を使う処理を動かさない。
+const ctx: Context = {
+  self: null as unknown as TabWithId,
   windowTabs: [],
   target: null,
   nextTarget: null,
@@ -58,7 +59,7 @@ const ctx = {
 };
 
 // 重ねたときは見ているページを残し、隣に新しいタブを開く。
-async function navigate(url) {
+async function navigate(url: string) {
   if (!overlay) return chrome.tabs.update(ctx.self.id, { url });
   await chrome.tabs.create({ url, windowId: ctx.self.windowId, index: ctx.self.index + 1 });
   await closeOverlay();
@@ -72,42 +73,42 @@ async function pageTabId() {
 }
 
 function closeOverlay() {
-  return chrome.tabs.sendMessage(hostTabId, { type: "close-palette" }, { frameId: 0 }).catch(() => {});
+  return chrome.tabs.sendMessage(hostTabId!, { type: "close-palette" }, { frameId: 0 }).catch(() => {});
 }
 
-let allTabs = [];
-let results = [];
-let selectedKey = null;
+let allTabs: (SearchableTab & TabWithId)[] = [];
+let results: Item[] = [];
+let selectedKey: string | null = null;
 let selectionMoved = false;
 let searchSeq = 0;
 let busy = false;
 // 開いているフォルダの階層。query は入る前の入力で、戻るときに復元する。
-let folderStack = [];
-let activeScope = null;
+let folderStack: { folder: FlatBookmark; query: string }[] = [];
+let activeScope: Scope | null = null;
 // キーワードを入力して Tab を押すと入れる、候補の絞り込み先。
-let scopes = [];
-let favorites = [];
+let scopes: ReturnType<typeof siteSearchScope>[] = [];
+let favorites: Favorite[] = [];
 // 設定でオフにできるコマンドの、オンかオフか（enabledBy のキーごと）。
-let commandSettings = {};
+let commandSettings: Record<string, boolean> = {};
 // 候補に出す種類の、オンかオフか（sources.ts）。
-let sourceSettings = {};
+let sourceSettings: Record<string, boolean> = {};
 // パレットで候補を選んだ記録。よく選ぶ候補を上に出すのに使う。
-let usage = {};
-const scopeIcons = new WeakMap();
+let usage: Usage = {};
+const scopeIcons = new WeakMap<Scope, HTMLElement>();
 // パレットで履歴から消した URL。消す前に始まった検索の結果に、消したページが戻ってこないようにする。
 // 消したあとにまた訪れたページは履歴に戻るので、onVisited で外す。
-const deletedUrls = new Set();
+const deletedUrls = new Set<string>();
 // パレットでブックマークから消したもの。消した順に積み、Ctrl+Z で新しいほうから元の場所に作り直す。
 // 開いているフォルダの中身は入ったときのまま使い回すので、消した ID を覚えて候補に戻さない。
-const deletedBookmarks = [];
-const deletedBookmarkIds = new Set();
+const deletedBookmarks: chrome.bookmarks.BookmarkTreeNode[] = [];
+const deletedBookmarkIds = new Set<string | undefined>();
 // 平らにしたブックマーク。打鍵ごとに読み直して正規化し直さないよう、ブックマークが変わるまで使い回す。
-let bookmarksPromise = null;
+let bookmarksPromise: Promise<FlatBookmark[]> | null = null;
 
 // パレットのタブを閉じて focusTabId のタブへ戻る。
 // ウィンドウ最後のタブなら、閉じるとウィンドウごと消えるので開いたままにする。
 // 重ねたときはタブを閉じず、パレットだけを閉じる。
-async function leave(focusTabId = ctx.target?.id) {
+async function leave(focusTabId: number | null | undefined = ctx.target?.id) {
   if (overlay) {
     if (focusTabId && focusTabId !== hostTabId) await chrome.tabs.update(focusTabId, { active: true });
     await closeOverlay();
@@ -126,8 +127,9 @@ async function leave(focusTabId = ctx.target?.id) {
   await chrome.tabs.remove(ctx.self.id);
 }
 
-function currentTab() {
-  return overlay ? chrome.tabs.get(hostTabId) : chrome.tabs.getCurrent();
+// 新しいタブで開いたときはパレット自身のタブ。拡張機能のページなので、getCurrent は必ずタブを返す。
+async function currentTab() {
+  return (overlay ? await chrome.tabs.get(hostTabId!) : await chrome.tabs.getCurrent()) as TabWithId;
 }
 
 // 重ねたときは、見ているページが操作の対象になる。
@@ -136,9 +138,9 @@ async function refreshTabs() {
   // タブグループの名前でも検索できるよう、タブに名前を持たせる。
   const [tabs, groups] = await Promise.all([chrome.tabs.query({}), chrome.tabGroups.query({})]);
   // 検索に使う欄は、打鍵ごとに正規化し直さないよう、ここで正規化しておく。
-  allTabs = withSearchText(withGroupTitles(tabs, groups).filter((tab) => !ctx.isPalette(tab)));
+  allTabs = withSearchText(withGroupTitles(tabs, groups).filter((tab) => !ctx.isPalette(tab))) as (SearchableTab & TabWithId)[];
   ctx.windowTabs = allTabs.filter((tab) => tab.windowId === ctx.self.windowId);
-  const recent = ctx.windowTabs.filter((tab) => tab.id !== ctx.self.id).sort((a, b) => b.lastAccessed - a.lastAccessed);
+  const recent = ctx.windowTabs.filter((tab) => tab.id !== ctx.self.id).sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0));
   ctx.target = overlay ? ctx.self : (recent[0] ?? null);
   ctx.nextTarget = overlay ? (recent[0] ?? null) : (recent[1] ?? null);
 }
@@ -154,7 +156,7 @@ async function refreshScopes() {
   [scopes, favorites, commandSettings, sourceSettings] = await Promise.all([
     getEngines().then((engines) => engines.map((engine) => siteSearchScope(engine, t))),
     getFavorites(),
-    chrome.storage.sync.get(settingKeys),
+    chrome.storage.sync.get(settingKeys) as Promise<Record<string, boolean>>,
     getSourceSettings(),
   ]);
   // キーワードを打ち終える前に読み込んでおき、ヒントと同時に出せるようにする。
@@ -162,12 +164,12 @@ async function refreshScopes() {
 }
 
 async function refreshUsage() {
-  const { [USAGE_STORAGE_KEY]: stored } = await chrome.storage.local.get(USAGE_STORAGE_KEY);
+  const { [USAGE_STORAGE_KEY]: stored } = (await chrome.storage.local.get(USAGE_STORAGE_KEY)) as { [USAGE_STORAGE_KEY]?: Usage };
   usage = stored ?? {};
 }
 
 // 記録の書き換えは background.ts にまとめ、別のパレットや履歴の削除と書き込みがぶつからないようにする。
-async function rememberUsage(item) {
+async function rememberUsage(item: Item) {
   const key = usageKey(item);
   if (!key) return;
   try {
@@ -182,17 +184,17 @@ function availableCommands() {
 }
 
 // 何も入力せずに Tab を押すと入る。キーワードがないので scopes には入れない。
-const commandScope = {
+const commandScope: Scope = {
   keyword: "",
   title: t("commandScopeTitle"),
   search: async (query) => rankCommands(query, availableCommands(), { t, usage }),
 };
 
-function emptyQueryResults() {
+function emptyQueryResults(): Item[] {
   const { tabs, commands } = filterSources({ tabs: otherTabs(), commands: availableCommands() }, sourceSettings);
-  const recent = tabs.sort((a, b) => b.lastAccessed - a.lastAccessed).slice(0, RECENT_TAB_COUNT);
+  const recent = tabs.sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0)).slice(0, RECENT_TAB_COUNT);
   return [
-    ...recent.map((tab) => ({ kind: "tab", key: `tab:${tab.id}`, title: tab.title || tab.url, subtitle: stripUrl(tab.url), url: tab.url, tab })),
+    ...recent.map((tab): Item => ({ kind: "tab", key: `tab:${tab.id}`, title: tab.title || tab.url || "", subtitle: stripUrl(tab.url), url: tab.url, tab })),
     ...sortByUsage(
       commands.filter((command) => command.featured).map((command) => commandItem(command, t)),
       usage,
@@ -201,14 +203,14 @@ function emptyQueryResults() {
   ];
 }
 
-function faviconUrl(pageUrl) {
+function faviconUrl(pageUrl: string) {
   const url = new URL(chrome.runtime.getURL("/_favicon/"));
   url.searchParams.set("pageUrl", pageUrl);
   url.searchParams.set("size", "32");
   return url.toString();
 }
 
-function renderFavicon(pageUrl) {
+function renderFavicon(pageUrl: string) {
   const img = document.createElement("img");
   img.className = "icon";
   img.alt = "";
@@ -216,31 +218,44 @@ function renderFavicon(pageUrl) {
   return img;
 }
 
-function renderIcon(item) {
+const KIND_ICONS: Partial<Record<ItemKind, string>> = { command: "⌘", folder: "📁", url: "↗", search: "⌕", siteSearch: "⌕", readingList: "📖", tabGroup: "▣" };
+
+function renderIcon(item: Item) {
   if (item.url && item.kind !== "url" && item.kind !== "siteSearch") return renderFavicon(item.url);
   const span = document.createElement("span");
   span.className = "icon";
-  span.textContent = { command: "⌘", folder: "📁", url: "↗", search: "⌕", siteSearch: "⌕", readingList: "📖", tabGroup: "▣" }[item.kind];
+  span.textContent = KIND_ICONS[item.kind] ?? null;
   return span;
 }
 
-function isOtherWindowTab(item) {
-  return item.kind === "tab" && item.tab.windowId !== ctx.self.windowId;
+function isOtherWindowTab(item: Item) {
+  return item.kind === "tab" && item.tab!.windowId !== ctx.self.windowId;
 }
 
-function kindLabel(item) {
+function kindLabel(item: Item) {
   if (!isOtherWindowTab(item)) return t(KIND_LABELS[item.kind]);
   if (item.key !== selectedKey) return t("kindOtherWindowTab");
-  return t("otherWindowHint", t(item.tab.pinned ? "otherWindowOpenHere" : "otherWindowMoveHere"));
+  return t("otherWindowHint", t(item.tab!.pinned ? "otherWindowOpenHere" : "otherWindowMoveHere"));
 }
 
 // 行は key ごとに要素を覚えて使い回す。描き直すたびに作ると、favicon の読み込み直しでちらつき、矢印キーでも全部作り直すことになる。
 // row.item は描いたときの候補で、クリックは row.item を見るので、古い候補で実行されない。
-let rowsByKey = new Map();
-// いま並んでいるすべての行。同じ key の行も含む（rowsByKey は key ごとに 1 つだけ）。
-let renderedRows = [];
+interface Row {
+  li: HTMLLIElement;
+  item: Item | null;
+  icon: HTMLElement | null;
+  iconSource: string | null;
+  title: HTMLElement;
+  subtitle: HTMLElement;
+  kind: HTMLElement;
+  shortcut: HTMLElement;
+}
 
-function createRow() {
+let rowsByKey = new Map<string, Row>();
+// いま並んでいるすべての行。同じ key の行も含む（rowsByKey は key ごとに 1 つだけ）。
+let renderedRows: Row[] = [];
+
+function createRow(): Row {
   const li = document.createElement("li");
   li.role = "option";
   const text = document.createElement("span");
@@ -268,18 +283,18 @@ function createRow() {
   backgroundKey.textContent = t("backgroundHint", backgroundKeyLabel(mac));
   li.append(text, kind, shortcut, deleteKey, backgroundKey);
 
-  const row = { li, item: null, icon: null, iconSource: null, title, subtitle, kind, shortcut };
+  const row: Row = { li, item: null, icon: null, iconSource: null, title, subtitle, kind, shortcut };
   li.addEventListener("click", (event) => execute(row.item, { moveHere: event.shiftKey }));
   return row;
 }
 
-function setText(element, value) {
+function setText(element: HTMLElement, value: string) {
   if (element.textContent !== value) element.textContent = value;
 }
 
 // 変わった部分だけを書き換える。文言、種類のラベル、選択の印、favicon の元（URL か種類）が変わったときだけ作り直す。
 // index は上から何番目か。Alt+数字で実行できる行に、押すキーを出す。
-function updateRow(row, item, index) {
+function updateRow(row: Row, item: Item, index: number) {
   row.item = item;
   row.li.dataset.key = item.key;
   row.li.setAttribute("aria-selected", String(item.key === selectedKey));
@@ -308,7 +323,7 @@ function updateRow(row, item, index) {
 }
 
 // 足元にメッセージを出す。notice は失敗ではない知らせで、エラーの色にしない。
-function showToast(text, { notice = false } = {}) {
+function showToast(text: string, { notice = false } = {}) {
   toast.textContent = text;
   toast.classList.toggle("notice", notice);
 }
@@ -321,7 +336,7 @@ function render() {
   results = results.filter((item) => !(item.kind === "bookmark" && deletedBookmarkIds.has(item.bookmarkId)));
   // 矢印キーで選んだ行だけを維持し、それ以外は常に最上位の候補を選ぶ。
   if (!selectionMoved || !results.some((item) => item.key === selectedKey)) selectedKey = results[0]?.key ?? null;
-  const next = new Map();
+  const next = new Map<string, Row>();
   renderedRows = results.map((item, index) => {
     // 同じ key が 2 回出ても、要素を 2 つに分けて両方を描く。
     const row = (!next.has(item.key) && rowsByKey.get(item.key)) || createRow();
@@ -336,19 +351,19 @@ function render() {
 
 // 矢印キーで選択が動いたときは、並びも候補も変わらないので、選択の印と種類のラベルだけを書き換える。
 function renderSelection() {
-  renderedRows.forEach((row, index) => updateRow(row, row.item, index));
+  renderedRows.forEach((row, index) => updateRow(row, row.item!, index));
   scrollToSelected();
 }
 
 // 文字の位置がずれないように枠を先に作り、同じ要素を使い回して読み込み直しのちらつきも防ぐ。
-function scopeIcon(scope) {
+function scopeIcon(scope: Scope) {
   if (!scopeIcons.has(scope)) {
     const slot = document.createElement("span");
     slot.className = "icon";
     scopeIcons.set(scope, slot);
-    scope.findVisitedPage().then((pageUrl) => slot.replaceChildren(pageUrl ? renderFavicon(pageUrl) : "⌕"));
+    scope.findVisitedPage!().then((pageUrl) => slot.replaceChildren(pageUrl ? renderFavicon(pageUrl) : "⌕"));
   }
-  return scopeIcons.get(scope);
+  return scopeIcons.get(scope)!;
 }
 
 function renderBreadcrumb() {
@@ -362,7 +377,7 @@ function selectedItem() {
   return results.find((item) => item.key === selectedKey);
 }
 
-function moveSelection(delta) {
+function moveSelection(delta: number) {
   if (results.length === 0) return;
   const index = results.findIndex((item) => item.key === selectedKey);
   selectedKey = results[(index + delta + results.length) % results.length].key;
@@ -387,7 +402,7 @@ async function update({ keepSelection = false } = {}) {
     return;
   }
   if (folderStack.length > 0) {
-    results = rankFolderContents(query, folderStack.at(-1).folder, { t, usage });
+    results = rankFolderContents(query, folderStack.at(-1)!.folder, { t, usage });
     render();
     return;
   }
@@ -419,46 +434,46 @@ async function update({ keepSelection = false } = {}) {
     bookmarks,
     // パレット自身も「閉じたタブ」に記録される。新しいタブで開いても redirect.ts で移るので、拡張機能の URL で記録される。
     closedTabs: recentlyClosedTabs(sessions, ctx.isPalette),
-    history: history.filter((page) => !page.url.startsWith(paletteUrl) && !deletedUrls.has(page.url)),
+    history: history.filter((page) => page.url !== undefined && !page.url.startsWith(paletteUrl) && !deletedUrls.has(page.url)),
   });
   render();
 }
 
-function scopeForInput() {
+function scopeForInput(): Scope | null {
   if (activeScope || folderStack.length > 0) return null;
   return scopes.find((scope) => scope.keyword === normalize(input.value)) ?? null;
 }
 
-function scopeForTab() {
+function scopeForTab(): Scope | null {
   if (activeScope || folderStack.length > 0) return null;
   return input.value.trim() ? scopeForInput() : commandScope;
 }
 
-function enterScope(scope) {
+function enterScope(scope: Scope) {
   activeScope = scope;
   input.value = "";
   update();
 }
 
 function exitScope() {
-  input.value = activeScope.keyword;
+  input.value = activeScope!.keyword;
   activeScope = null;
   update();
 }
 
-function enterFolder(folder) {
+function enterFolder(folder: FlatBookmark) {
   folderStack.push({ folder, query: input.value });
   input.value = "";
   update();
 }
 
 function exitFolder() {
-  input.value = folderStack.pop().query;
+  input.value = folderStack.pop()!.query;
   update();
 }
 
-async function openTab(tab) {
-  await chrome.tabs.update(tab.id, { active: true });
+async function openTab(tab: chrome.tabs.Tab) {
+  await chrome.tabs.update(tab.id!, { active: true });
   // leave で元のタブへ戻るとパレットが閉じるので、別ウィンドウへのフォーカスは先に済ませる。
   if (tab.windowId !== ctx.self.windowId) await chrome.windows.update(tab.windowId, { focused: true });
   await leave(tab.windowId === ctx.self.windowId ? tab.id : ctx.target?.id);
@@ -467,91 +482,92 @@ async function openTab(tab) {
 // パレットの位置へ移すので、パレットを閉じた後もその位置に残る。
 // ピンのタブは移動せず、このウィンドウで開く。同じオリジンのピンがあれば増やさず、そこで開く。
 // 元のピンはオリジンのトップへ戻し、同じ動画が 2 つのウィンドウで再生されないようにする。
-async function showInPinHere(tab) {
-  const pins = ctx.windowTabs.filter((other) => other.pinned && isSameOrigin(other.url, tab.url));
+async function showInPinHere(tab: chrome.tabs.Tab & { url: string }) {
+  const pins = ctx.windowTabs.filter((other) => other.pinned && other.url !== undefined && isSameOrigin(other.url, tab.url));
   const samePage = pins.find((pin) => pin.url === tab.url);
   if (samePage) return samePage;
   if (pins.length > 0) return chrome.tabs.update(pins[0].id, { url: tab.url });
   return chrome.tabs.create({ url: tab.url, windowId: ctx.self.windowId, pinned: true, active: false });
 }
 
-async function openPinnedHere(tab) {
-  const here = await showInPinHere(tab);
+async function openPinnedHere(tab: TabWithId & { url: string }) {
+  const here = (await showInPinHere(tab))!;
   const { origin } = new URL(tab.url);
   if (origin !== "null") await chrome.tabs.update(tab.id, { url: origin });
   await leave(here.id);
 }
 
-async function moveTabHere(tab) {
-  if (tab.pinned) return openPinnedHere(tab);
+async function moveTabHere(tab: TabWithId) {
+  if (tab.pinned) return openPinnedHere(tab as TabWithId & { url: string });
   // 新規タブならパレットの位置、重ねたときは見ているページの隣へ移す。
   await chrome.tabs.move(tab.id, { windowId: ctx.self.windowId, index: ctx.self.index + (overlay ? 1 : 0) });
   await leave(tab.id);
 }
 
 // 閉じたタブは元のウィンドウの位置に戻り、そのタブへ移るので、パレットは閉じるだけにする。
-async function restoreClosedTab(item) {
+async function restoreClosedTab(item: Item) {
   await chrome.sessions.restore(item.sessionId);
   await leave(null);
 }
 
-async function search(text) {
+async function search(text: string) {
   await chrome.search.query({ text, tabId: await pageTabId() });
   if (overlay) await closeOverlay();
 }
 
-function runItem(item, { moveHere }) {
+function runItem(item: Item, { moveHere }: { moveHere: boolean }) {
   switch (item.kind) {
     case "command":
-      return item.command.run(ctx);
+      // 対象のタブが要るコマンドは、対象のタブがあるときだけ候補に出る（availableCommands）。
+      return item.command!.run(ctx as Context & { target: TabWithId });
     case "favorite": {
-      const tab = findFavoriteTab(allTabs, item.favorite, ctx.self.windowId);
-      return tab ? openTab(tab) : ctx.navigate(item.url);
+      const tab = findFavoriteTab(allTabs, item.favorite!, ctx.self.windowId);
+      return tab ? openTab(tab) : ctx.navigate(item.url!);
     }
     case "tab":
-      return moveHere && isOtherWindowTab(item) ? moveTabHere(item.tab) : openTab(item.tab);
+      return moveHere && isOtherWindowTab(item) ? moveTabHere(item.tab as TabWithId) : openTab(item.tab!);
     case "closedTab":
       return restoreClosedTab(item);
     case "folder":
-      return enterFolder(item.folder);
+      return enterFolder(item.folder!);
     case "readingList":
     case "tabGroup":
-      return item.run(ctx);
+      return item.run!(ctx);
     case "search":
-      return search(item.text);
+      return search(item.text!);
     default:
-      return ctx.navigate(item.url);
+      return ctx.navigate(item.url!);
   }
 }
 
-async function execute(item, { moveHere = false } = {}) {
+async function execute(item: Item | null | undefined, { moveHere = false } = {}) {
   if (busy || !item) return;
   busy = true;
   try {
     await refreshTabs();
     // 候補を出し直す前に閉じられたタブは、エラーにせず候補から外す。
-    if (item.kind === "tab" && !allTabs.some((tab) => tab.id === item.tab.id)) {
+    if (item.kind === "tab" && !allTabs.some((tab) => tab.id === item.tab!.id)) {
       await update({ keepSelection: true });
       return;
     }
     await rememberUsage(item);
     await runItem(item, { moveHere });
   } catch (error) {
-    showToast(error.message);
+    showToast((error as Error).message);
   } finally {
     busy = false;
   }
 }
 
 // バックグラウンドで開く URL。お気に入りのサイトがもうタブで開いているなら、タブの候補と同じく開かない。
-function backgroundUrlOf(item) {
-  if (item?.kind === "favorite" && findFavoriteTab(allTabs, item.favorite, ctx.self.windowId)) return null;
+function backgroundUrlOf(item: Item) {
+  if (item.kind === "favorite" && findFavoriteTab(allTabs, item.favorite!, ctx.self.windowId)) return null;
   return backgroundUrl(item);
 }
 
 // 選んだ候補のページを、今のウィンドウの新しいタブにバックグラウンドで開く。パレットは閉じず、入力と選択もそのままにする。
 // 開けない候補（タブやコマンドなど）では何もしない。
-async function openInBackground(item) {
+async function openInBackground(item: Item | undefined) {
   if (busy || !item) return;
   busy = true;
   try {
@@ -562,35 +578,35 @@ async function openInBackground(item) {
     await chrome.tabs.create({ url, windowId: ctx.self.windowId, active: false });
     showToast(t("openedInBackground"), { notice: true });
   } catch (error) {
-    showToast(error.message);
+    showToast((error as Error).message);
   } finally {
     busy = false;
   }
 }
 
 // 履歴の候補を履歴から消す。パレットは閉じず、候補からも外して次の行を選ぶ。
-async function deleteFromHistory(item) {
+async function deleteFromHistory(item: Item) {
   try {
-    await chrome.history.deleteUrl({ url: item.url });
+    await chrome.history.deleteUrl({ url: item.url! });
   } catch (error) {
-    showToast(error.message);
+    showToast((error as Error).message);
     return;
   }
-  deletedUrls.add(item.url);
+  deletedUrls.add(item.url!);
   ({ results, selectedKey } = removeResult(results, item.key, selectedKey));
   render();
 }
 
 // ブックマークの候補をブックマークから消す。履歴と同じく、候補から外して次の行を選ぶ。
 // 元の場所と中身を覚えておき、パレットを開いている間は Ctrl+Z で作り直せるようにする。
-async function deleteBookmark(item) {
+async function deleteBookmark(item: Item) {
   try {
     // 候補はパレットを開いたときに読んだものなので、位置は消す直前のものを使う。
-    const [node] = await chrome.bookmarks.get(item.bookmarkId);
+    const [node] = await chrome.bookmarks.get(item.bookmarkId!);
     await chrome.bookmarks.remove(node.id);
     deletedBookmarks.push(node);
   } catch (error) {
-    showToast(error.message);
+    showToast((error as Error).message);
     return;
   }
   deletedBookmarkIds.add(item.bookmarkId);
@@ -601,12 +617,12 @@ async function deleteBookmark(item) {
 
 // 最後に消したブックマークを元の場所に作り直す。ID は新しくなる。
 async function restoreBookmark() {
-  const node = deletedBookmarks.pop();
+  const node = deletedBookmarks.pop()!;
   try {
-    const siblings = await chrome.bookmarks.getChildren(node.parentId);
+    const siblings = await chrome.bookmarks.getChildren(node.parentId!);
     await chrome.bookmarks.create(restoreDetails(node, siblings.length));
   } catch (error) {
-    showToast(error.message);
+    showToast((error as Error).message);
     return;
   }
   showToast(t("bookmarkRestored"), { notice: true });
@@ -628,12 +644,12 @@ async function refreshFolders() {
   update({ keepSelection: true });
 }
 
-function deleteSelected(item) {
+function deleteSelected(item: Item) {
   if (deletableKind(item) === "history") return deleteFromHistory(item);
   return deleteBookmark(item);
 }
 
-function handleKeydown(event) {
+function handleKeydown(event: KeyboardEvent) {
   // 日本語入力の確定 Enter でコマンドを実行しない。
   if (event.isComposing || event.keyCode === 229) return;
   const ctrl = event.ctrlKey && !event.metaKey;
@@ -670,7 +686,7 @@ function handleKeydown(event) {
   } else if (event.key === "Delete" && event.shiftKey && deletableKind(selectedItem())) {
     // 消せない候補では、入力欄の既定の動き（切り取りなど）のままにする。
     event.preventDefault();
-    deleteSelected(selectedItem());
+    deleteSelected(selectedItem()!);
   } else if (isUndoKey(event) && deletedBookmarks.length > 0) {
     // 戻すブックマークがないときは、入力欄の既定の動き（入力の取り消し）のままにする。
     event.preventDefault();
@@ -688,7 +704,7 @@ async function reactivate() {
 }
 
 // 同じウィンドウで別のタブへ移ったら閉じて、放置したパレットが増えないようにする。
-async function closeWhenLeft({ tabId, windowId }) {
+async function closeWhenLeft({ tabId, windowId }: { tabId: number; windowId: number }) {
   // タブが別ウィンドウへ移されていることがあるので、最新の状態で判定する。
   const self = await currentTab();
   if (windowId !== self.windowId || tabId === self.id) return;
@@ -699,7 +715,7 @@ async function closeWhenLeft({ tabId, windowId }) {
 
 // パレットを開いている間に開いたり閉じたりしたタブを、候補に反映する。
 // 読み込み中のタブは何度も変わるので、まとめて読み直す。
-let tabsChangedTimer = null;
+let tabsChangedTimer: ReturnType<typeof setTimeout> | undefined;
 function onTabsChanged() {
   clearTimeout(tabsChangedTimer);
   tabsChangedTimer = setTimeout(async () => {
@@ -723,7 +739,7 @@ function loadBookmarks() {
 
 // パレットを開いている間に変わったブックマークを、検索結果に反映する。
 // 次の検索で読み直すよう、すぐに捨てる。インポートなどでまとめて変わることがあるので、出し直しはまとめて行う。
-let bookmarksChangedTimer = null;
+let bookmarksChangedTimer: ReturnType<typeof setTimeout> | undefined;
 function onBookmarksChanged() {
   bookmarksPromise = null;
   clearTimeout(bookmarksChangedTimer);
@@ -733,7 +749,7 @@ function onBookmarksChanged() {
 }
 
 function watchBookmarks() {
-  for (const event of ["onCreated", "onRemoved", "onChanged", "onMoved", "onChildrenReordered", "onImportEnded"]) {
+  for (const event of ["onCreated", "onRemoved", "onChanged", "onMoved", "onChildrenReordered", "onImportEnded"] as const) {
     chrome.bookmarks[event].addListener(onBookmarksChanged);
   }
 }
@@ -752,7 +768,7 @@ function watchTabs() {
 // background.ts が渡した合言葉から、重ねたページのタブを受け取る。合言葉は一度しか使えない。
 async function claimHostTab() {
   const key = `overlay:${overlayToken}`;
-  const { [key]: tabId } = await chrome.storage.session.get(key);
+  const { [key]: tabId } = (await chrome.storage.session.get(key)) as Record<string, number | undefined>;
   // eslint-disable-next-line local/storage-read-write -- 合言葉ごとのキーで、書くのは開く前の background.ts だけ。読んだ値から書く値を作らないので、上書きの競合は起きない
   await chrome.storage.session.remove(key);
   return tabId ?? null;
@@ -760,7 +776,7 @@ async function claimHostTab() {
 
 // 読み込むまでに打った文字をページから受け取る。受け取ると、ページはパレットへフォーカスを移す。
 async function takeBufferedKeys() {
-  const keys = await chrome.tabs.sendMessage(hostTabId, { type: "palette-ready" }, { frameId: 0 });
+  const keys: string[] | undefined = await chrome.tabs.sendMessage(hostTabId!, { type: "palette-ready" }, { frameId: 0 });
   // ページはキーを返す前にパレットへフォーカスを移すので、返事を待つ間に打った文字が入力欄に入っていることがある。
   const { value, search, submit } = mergeBufferedKeys(keys ?? [], input.value);
   input.value = value;
@@ -783,7 +799,9 @@ async function init() {
   chrome.tabs.onActivated.addListener(closeWhenLeft);
   watchTabs();
   watchBookmarks();
-  chrome.history.onVisited.addListener(({ url }) => deletedUrls.delete(url));
+  chrome.history.onVisited.addListener(({ url }) => {
+    if (url) deletedUrls.delete(url);
+  });
   input.addEventListener("input", () => update());
   input.addEventListener("keydown", handleKeydown);
   // Alt を押している間だけ行に Alt+数字を、Shift を押している間だけ選んだ行に Shift+Delete を、

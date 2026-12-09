@@ -33,7 +33,7 @@ export interface Context {
 type TargetContext = Context & { target: TabWithId };
 
 // chrome.tabs.query などで得たタブ。id は、セッションから戻したタブなどにしかない場合を除き、必ずある。
-type TabWithId = chrome.tabs.Tab & { id: number };
+export type TabWithId = chrome.tabs.Tab & { id: number };
 
 const chromePage = (id: string, title: string, ja: string, keywords: string[], url: string, featured = false): Command => ({
   id,
