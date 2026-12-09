@@ -1,5 +1,5 @@
 {
-  // テストの型を確かめる。拡張機能（tsconfig.json）と違い、Node で動くので Node の型を使う。e2e/ はまだ含めない（型を付けたら include に足す）。
+  // テストと E2E の型を確かめる。拡張機能（tsconfig.json）と違い、Node で動くので Node の型を使う。
   // まだ JavaScript のスクリプト（scripts/、eslint-rules/）も import するので、allowJs で読む（中身の型は確かめない）。
   "extends": "./tsconfig.json",
   "compilerOptions": {
@@ -9,7 +9,7 @@
     "noEmit": true,
     "rootDir": "."
   },
-  "include": ["tests/**/*.ts"],
+  "include": ["tests/**/*.ts", "e2e/**/*.ts"],
   // 次のテストは、確かめる対象がまだ JavaScript で、JavaScript から推し量った型が合わない。対象を TypeScript にしてから外す。
   "exclude": ["tests/merge-gate.test.ts", "tests/chrome-version-rule.test.ts", "tests/storage-read-write-rule.test.ts"]
 }

@@ -1,20 +1,22 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, describe, test } from "node:test";
-import { HOST_ORIGIN, launch, pageUrl, pressToClose, pressToCloseOverlay, saveScreenshot } from "../support/browser.ts";
+import type { Page } from "playwright-core";
+import type { Browser } from "../support/browser.ts";
+import { failed, HOST_ORIGIN, launch, pageUrl, pressToClose, pressToCloseOverlay, saveScreenshot } from "../support/browser.ts";
 
 describe("例ベース", () => {
   describe("ページに重ねて開く", () => {
     const HOST = HOST_ORIGIN;
 
-    let browser;
-    let page;
+    let browser: Browser;
+    let page: Page;
     before(async () => (browser = await launch()));
     after(() => browser.close());
     afterEach(async (t) => {
-      if (!t.passed) await saveScreenshot(page, "example", t.name);
+      if (failed(t)) await saveScreenshot(page, "example", t.name);
     });
 
-    const overlayOpen = (page) => page.evaluate(() => document.querySelector("command-palette-overlay") !== null);
+    const overlayOpen = (page: Page) => page.evaluate(() => document.querySelector("command-palette-overlay") !== null);
 
     test("重ねたパレットで検索し、Enter でタブへ移る", async () => {
       // 入力しなければ直近の Beta Board が先頭に来るので、検索が効いたかで区別できる。

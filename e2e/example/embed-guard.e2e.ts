@@ -1,18 +1,20 @@
 import assert from "node:assert/strict";
 import { after, afterEach, before, describe, test } from "node:test";
-import { HOST_ORIGIN, launch, saveScreenshot } from "../support/browser.ts";
+import type { Frame, Page } from "playwright-core";
+import type { Browser } from "../support/browser.ts";
+import { failed, HOST_ORIGIN, launch, saveScreenshot } from "../support/browser.ts";
 
 describe("例ベース", () => {
   describe("他のサイトへの埋め込み", () => {
     // palette.html は重ねるために全サイトへ公開しているので、URL を知っていればどのサイトからでも iframe で埋め込める。
     // 埋め込まれたパレットが動くと、そのサイトにタブや履歴が見え、クリックを誘われて操作されるおそれがある。
 
-    let browser;
-    let page;
+    let browser: Browser;
+    let page: Page;
     before(async () => (browser = await launch()));
     after(() => browser.close());
     afterEach(async (t) => {
-      if (!t.passed) await saveScreenshot(page, "example", t.name);
+      if (failed(t)) await saveScreenshot(page, "example", t.name);
     });
 
     // サイトから読み込める palette.html の URL。use_dynamic_url により、拡張機能の ID の代わりに起動ごとに変わる値が入る。
@@ -21,7 +23,7 @@ describe("例ベース", () => {
 
     // 他のサイトのページに iframe でパレットを埋め込み、読み込みが終わったフレームを返す。
     // フレームの URL は拡張機能の ID で報告されるので、パスと引数（loaded）で探す。
-    async function embed(page, src, loaded) {
+    async function embed(page: Page, src: string, loaded: string) {
       const before = new Set(page.frames());
       await page.evaluate((src) => {
         const frame = document.createElement("iframe");
@@ -39,7 +41,7 @@ describe("例ベース", () => {
     }
 
     // 起動していれば候補が出るので、しばらく待っても出ないことを確かめる。
-    async function assertNotRunning(frame) {
+    async function assertNotRunning(frame: Frame) {
       await frame.page().waitForTimeout(1000);
       assert.equal(await frame.locator("#results li").count(), 0);
     }

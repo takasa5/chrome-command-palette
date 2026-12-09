@@ -23,9 +23,20 @@ export const ACTIONS = {
 
 export const MODES = { closed: "閉じている", newTab: "新しいタブ", overlay: "ページに重ねる" };
 
+// palette.qnt の操作名と状態。
+export type Action = keyof typeof ACTIONS;
+export interface ModelState {
+  mode: keyof typeof MODES;
+  // 入っているフォルダ。外側から順に並ぶ。
+  folders: string[];
+  // 絞り込み先。"" なら絞り込んでいない。
+  scope: string;
+  query: string;
+}
+
 // 開き方を除いた、パレットの中の状態。
-export function describeScreen({ folders, scope, query }) {
-  const parts = [];
+export function describeScreen({ folders, scope, query }: Omit<ModelState, "mode">) {
+  const parts: string[] = [];
   if (folders.length > 0) parts.push(`フォルダ ${folders.join(" / ")}`);
   if (scope === "commands") parts.push("コマンドに絞り込み");
   if (scope === "gh") parts.push("サイト内検索 gh");
@@ -34,4 +45,4 @@ export function describeScreen({ folders, scope, query }) {
   return parts.join("・");
 }
 
-export const describeState = (state) => (state.mode === "closed" ? MODES.closed : `${MODES[state.mode]}・${describeScreen(state)}`);
+export const describeState = (state: ModelState) => (state.mode === "closed" ? MODES.closed : `${MODES[state.mode]}・${describeScreen(state)}`);

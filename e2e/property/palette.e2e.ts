@@ -11,17 +11,19 @@ import { after, before, test } from "node:test";
 import fc from "fast-check";
 import { normalize } from "../../extension/search.ts";
 import { HOST_ORIGIN, launch, saveScreenshot } from "../support/browser.ts";
+import type { Browser, Palette } from "../support/browser.ts";
+import type { Page } from "playwright-core";
 
 const SITE = { keyword: "gh", name: "GitHub", url: "https://github.com/search?q=%s" };
 // 50 本で手元 10〜30 秒ほど（操作列の長さで変わる）。CI の e2e ジョブ全体を 5 分に収めつつ、シードは毎回変わるので、CI が回るたびに違う操作列を試す。
 const RUNS = Number(process.env.E2E_PROPERTY_RUNS ?? 50);
 const MAX_COMMANDS = 25;
 
-let browser;
-let host;
+let browser: Browser;
+let host: Page;
 // 今開いているパレット。新しいタブならそのページ、重ねたときは iframe と、キーを受けるページ。
-let palette = null;
-const errors = [];
+let palette: Palette | null = null;
+const errors: string[] = [];
 
 before(async () => {
   browser = await launch();
@@ -37,7 +39,7 @@ after(() => browser.close());
 
 const overlayOpen = () => host.evaluate(() => document.querySelector("command-palette-overlay") !== null);
 
-async function open(mode) {
+async function open(mode: "newTab" | "overlay") {
   if (mode === "newTab") {
     const page = await browser.openPalette();
     palette = { frame: page, page, keyboard: page.keyboard };
@@ -56,7 +58,7 @@ async function close() {
   page.keyboard.down("Escape").catch(() => {});
   await eventually(async () => {
     const tabs = await browser.sw.evaluate(() => chrome.tabs.query({}));
-    assert.equal(tabs.some((tab) => (tab.url || tab.pendingUrl).includes("palette.html")), false, "パレットのタブが残っている");
+    assert.equal(tabs.some((tab) => (tab.url || tab.pendingUrl)!.includes("palette.html")), false, "パレットのタブが残っている");
     assert.equal(await overlayOpen(), false, "重ねたパレットが残っている");
   });
   if (!page.isClosed()) await page.keyboard.up("Escape");
@@ -64,7 +66,7 @@ async function close() {
   await host.bringToFront();
 }
 
-async function eventually(check, timeout = 5000) {
+async function eventually<T>(check: () => Promise<T>, timeout = 5000): Promise<T> {
   const until = Date.now() + timeout;
   for (;;) {
     try {
@@ -78,9 +80,13 @@ async function eventually(check, timeout = 5000) {
 
 // ---- モデル ----
 // scope: none / commands / gh、query: 入力欄の文字。パレットを閉じる操作は入れないので、開き方とフォルダは持たない。
+interface Model {
+  scope: string;
+  query: string;
+}
 
 // モデルの状態から、画面に出るはずのもの。開いている間は、いつも入力欄にフォーカスがある。
-function expectedScreen({ scope, query }) {
+function expectedScreen({ scope, query }: Model) {
   let breadcrumb = "";
   if (scope === "commands") breadcrumb = "コマンド";
   else if (scope === SITE.keyword) breadcrumb = `${SITE.name} を検索`;
@@ -89,11 +95,11 @@ function expectedScreen({ scope, query }) {
 }
 
 const screen = () =>
-  palette.frame.evaluate(() => {
-    const breadcrumb = document.getElementById("breadcrumb");
+  palette!.frame.evaluate(() => {
+    const breadcrumb = document.getElementById("breadcrumb")!;
     // 絞り込みのアイコンを除いた文字だけを比べる。
     const text = [...breadcrumb.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE).map((node) => node.textContent).join("");
-    const input = document.getElementById("query");
+    const input = document.getElementById("query") as HTMLInputElement;
     const rows = document.querySelectorAll("#results li").length;
     const selected = document.querySelectorAll('#results li[aria-selected="true"]').length;
     return {
@@ -104,7 +110,7 @@ const screen = () =>
   });
 
 // どの操作の後でも成り立つこと。
-async function expectInvariants(model) {
+async function expectInvariants(model: Model) {
   await eventually(async () => {
     const { screen: actual, rows, selected } = await screen();
     assert.deepEqual(actual, expectedScreen(model));
@@ -115,25 +121,27 @@ async function expectInvariants(model) {
 }
 
 // ---- 操作 ----
+type Command = fc.AsyncCommand<Model, undefined>;
 // どれもパレットを閉じない。閉じる操作（Esc、Enter）の後の状態はグラフベースが確かめる。
 
-class Type {
-  constructor(text) {
+class Type implements Command {
+  text: string;
+  constructor(text: string) {
     this.text = text;
   }
   check = () => true;
-  async run(model) {
-    await palette.keyboard.type(this.text);
+  async run(model: Model) {
+    await palette!.keyboard.type(this.text);
     model.query += this.text;
     await expectInvariants(model);
   }
   toString = () => `type(${JSON.stringify(this.text)})`;
 }
 
-class Backspace {
+class Backspace implements Command {
   check = () => true;
-  async run(model) {
-    await palette.keyboard.press("Backspace");
+  async run(model: Model) {
+    await palette!.keyboard.press("Backspace");
     if (model.query) model.query = [...model.query].slice(0, -1).join("");
     else if (model.scope !== "none") {
       // 絞り込みから出ると、入るときのキーワードが入力欄に戻る。コマンドの絞り込みにキーワードはない。
@@ -145,10 +153,10 @@ class Backspace {
   toString = () => "Backspace";
 }
 
-class Tab {
+class Tab implements Command {
   check = () => true;
-  async run(model) {
-    await palette.keyboard.press("Tab");
+  async run(model: Model) {
+    await palette!.keyboard.press("Tab");
     if (model.scope === "none") {
       if (!model.query.trim()) model.scope = "commands";
       else if (normalize(model.query) === SITE.keyword) model.scope = SITE.keyword;
@@ -160,24 +168,25 @@ class Tab {
 }
 
 // 押しても何も変えないキー。矢印は選択を動かすだけなので、選択中がちょうど 1 つのままかを確かめる。
-class Press {
-  constructor(key) {
+class Press implements Command {
+  key: string;
+  constructor(key: string) {
     this.key = key;
   }
   check = () => true;
-  async run(model) {
-    await palette.keyboard.press(this.key);
+  async run(model: Model) {
+    await palette!.keyboard.press(this.key);
     await expectInvariants(model);
   }
   toString = () => this.key;
 }
 
 // 全選択して Delete で消す。Backspace だと、入力が空のときに絞り込みから出てしまう。
-class ClearAll {
+class ClearAll implements Command {
   check = () => true;
-  async run(model) {
-    await palette.keyboard.press("ControlOrMeta+a");
-    await palette.keyboard.press("Delete");
+  async run(model: Model) {
+    await palette!.keyboard.press("ControlOrMeta+a");
+    await palette!.keyboard.press("Delete");
     model.query = "";
     await expectInvariants(model);
   }
@@ -206,7 +215,7 @@ test("プロパティベース › キー操作の順によらず画面がモデ
     errors.length = 0;
     await open(mode);
     try {
-      const model = { scope: "none", query: "" };
+      const model: Model = { scope: "none", query: "" };
       await expectInvariants(model);
       await fc.asyncModelRun(() => ({ model, real: undefined }), cmds);
     } catch (error) {
