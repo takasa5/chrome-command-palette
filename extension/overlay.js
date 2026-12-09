@@ -12,6 +12,16 @@ export function applyBufferedKeys(keys) {
   return { text, submit: false };
 }
 
+// パレットを読み込む前にためたキー（keys）と、返事を待つ間に入力欄へ打った文字（typed）から、入力欄の中身を決める。
+// ためていたキーはそれより先に打ったものなので、前に付ける。
+// search は、検索をやり直すか。入力欄に打った文字はもう検索しているので、ためた文字がなければやり直さない。
+// やり直すと、履歴やブックマークがそろうまで候補がコマンドとタブだけに戻り、選んでいた行が消える。
+// 入力欄が空なら、まだ候補を出していないことがあるので出す。
+export function mergeBufferedKeys(keys, typed) {
+  const { text, submit } = applyBufferedKeys(keys);
+  return { value: text + typed, search: text !== "" || typed === "", submit };
+}
+
 // 開いていれば閉じる。パレットの iframe とは chrome.runtime のメッセージでやり取りし、ページからは偽装できないようにする。
 // colorScheme は iframe の color-scheme。パレットのテーマと揃える（theme.js の colorScheme）。
 export function toggleOverlay(src, colorScheme = "light dark") {

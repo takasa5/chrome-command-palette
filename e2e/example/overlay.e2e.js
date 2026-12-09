@@ -40,17 +40,20 @@ describe("例ベース", () => {
       const frame = await browser.overlayFrame(page);
       await frame.locator("#results li").first().waitFor();
 
-      const opened = browser.ctx.waitForEvent("page");
       await page.keyboard.type("release");
       await frame.locator('#results li[aria-selected="true"] .kind', { hasText: "履歴" }).waitFor();
       await pressToCloseOverlay(page, "Enter");
-      await (await opened).waitForURL(url);
 
       assert.equal(await overlayOpen(page), false);
       assert.equal(page.url(), pageUrl("Reading Page", HOST));
-      const tabs = await browser.tabs();
-      const host = tabs.findIndex((tab) => tab.url === page.url());
-      assert.equal(tabs[host + 1].url, url);
+      // 拡張機能が開いたタブは Playwright に遅れて届くことがあるので、page イベントは待たず、chrome.tabs で隣のタブを確かめる。
+      const nextTab = async () => {
+        const tabs = await browser.tabs();
+        return tabs[tabs.findIndex((tab) => tab.url === page.url()) + 1];
+      };
+      const until = Date.now() + 10000;
+      while ((await nextTab())?.url !== url && Date.now() < until) await page.waitForTimeout(50);
+      assert.equal((await nextTab())?.url, url);
     });
 
     test("タブを閉じるコマンドは重ねたページを閉じる", async () => {

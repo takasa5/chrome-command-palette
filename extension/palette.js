@@ -2,7 +2,7 @@ import { availableCommands as filterCommands, COMMANDS } from "./commands.js";
 import { t } from "./i18n.js";
 import { findFavoriteTab, getFavorites } from "./favorites.js";
 import { commandItem, flattenBookmarks, isSameOrigin, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, stripUrl, withGroupTitles, withSearchText } from "./search.js";
-import { applyBufferedKeys } from "./overlay.js";
+import { mergeBufferedKeys } from "./overlay.js";
 import { backgroundKeyLabel, backgroundUrl, isBackgroundOpenKey, showsBackgroundHint } from "./background-open.js";
 import { deletableKind, deleteKeyLabel, isUndoKey, restoreDetails, showsDeleteHint } from "./delete-result.js";
 import { isPaletteTab, paletteUrlOf } from "./palette-url.js";
@@ -761,11 +761,10 @@ async function claimHostTab() {
 // 読み込むまでに打った文字をページから受け取る。受け取ると、ページはパレットへフォーカスを移す。
 async function takeBufferedKeys() {
   const keys = await chrome.tabs.sendMessage(hostTabId, { type: "palette-ready" }, { frameId: 0 });
-  const { text, submit } = applyBufferedKeys(keys ?? []);
   // ページはキーを返す前にパレットへフォーカスを移すので、返事を待つ間に打った文字が入力欄に入っていることがある。
-  // ためていたキーはそれより先に打ったものなので、前に付ける。
-  input.value = text + input.value;
-  update();
+  const { value, search, submit } = mergeBufferedKeys(keys ?? [], input.value);
+  input.value = value;
+  if (search) update();
   if (submit) execute(selectedItem());
 }
 
