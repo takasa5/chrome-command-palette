@@ -45,7 +45,7 @@ test("コードと HTML と manifest.json が使うキーはすべて messages.j
     ...files.flatMap((file) => [...read(file).matchAll(/\bt\(\s*"([^"]+)"/g)].map((match) => match[1])),
     ...files.flatMap((file) => [...read(file).matchAll(/data-i18n(?:-[a-z-]+)?="([^"]+)"/g)].map((match) => match[1])),
     ...[...read("manifest.json").matchAll(/__MSG_(\w+)__/g)].map((match) => match[1]),
-    ...[...read("palette.ts").match(/const KIND_LABELS = \{([^}]+)\}/)[1].matchAll(/"(\w+)"/g)].map((match) => match[1]),
+    ...[...read("palette.ts").match(/const KIND_LABELS(?:: [^=]+)? = \{([^}]+)\}/)[1].matchAll(/"(\w+)"/g)].map((match) => match[1]),
   ]);
   assert.ok(used.size > 20);
   for (const key of used) assert.ok(messages[key], key);

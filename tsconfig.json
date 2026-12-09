@@ -8,7 +8,7 @@
     "rewriteRelativeImportExtensions": true,
     "erasableSyntaxOnly": true,
     "verbatimModuleSyntax": true,
-    "strict": false,
+    "strict": true,
     "skipLibCheck": true,
     "rootDir": "extension",
     "outDir": "build/extension"

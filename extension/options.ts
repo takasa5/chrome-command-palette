@@ -1,9 +1,9 @@
 import { getNewWindowPins } from "./commands.ts";
-import { defaultFavorites, formatFavorites, getFavorites, parseFavorites } from "./favorites.ts";
+import { defaultFavorites, formatFavorites, getFavorites, parseFavorites, type Favorite } from "./favorites.ts";
 import { isJapanese, t } from "./i18n.ts";
 import { favoritePreview, formatHours, siteSearchPreview, staleTabsPreview } from "./options-preview.ts";
 import { createSavedNotice } from "./saved-notice.ts";
-import { formatEngines, getEngines, parseEngines } from "./site-search.ts";
+import { formatEngines, getEngines, parseEngines, type SiteSearchEngine } from "./site-search.ts";
 import { getSourceSettings } from "./sources.ts";
 import { getStaleSettings } from "./stale-tabs.ts";
 import { getTheme, syncTheme } from "./theme.ts";
@@ -15,23 +15,23 @@ const stalePinned = document.getElementById("stale-pinned") as HTMLInputElement;
 const staleGrouped = document.getElementById("stale-grouped") as HTMLInputElement;
 const newWindowPins = document.getElementById("new-window-pins") as HTMLInputElement;
 const siteSearch = document.getElementById("site-search") as HTMLTextAreaElement;
-const siteSearchErrors = document.getElementById("site-search-errors");
+const siteSearchErrors = document.getElementById("site-search-errors") as HTMLElement;
 const favorites = document.getElementById("favorites") as HTMLTextAreaElement;
-const favoritesErrors = document.getElementById("favorites-errors");
-const resetFavorites = document.getElementById("reset-favorites");
-const staleHoursError = document.getElementById("stale-hours-error");
+const favoritesErrors = document.getElementById("favorites-errors") as HTMLElement;
+const resetFavorites = document.getElementById("reset-favorites") as HTMLElement;
+const staleHoursError = document.getElementById("stale-hours-error") as HTMLElement;
 const swatches = [...document.querySelectorAll<HTMLElement>("[data-theme-value]")];
-const stalePreview = document.querySelector<HTMLElement>(".stale-preview");
-const pinsPreview = document.querySelector(".pins-preview");
-const favoritesPreview = document.querySelector(".favorites-preview");
-const siteSearchPreviewBox = document.querySelector(".site-search-preview");
+const stalePreview = document.querySelector(".stale-preview") as HTMLElement;
+const pinsPreview = document.querySelector(".pins-preview") as HTMLElement;
+const favoritesPreview = document.querySelector(".favorites-preview") as HTMLElement;
+const siteSearchPreviewBox = document.querySelector(".site-search-preview") as HTMLElement;
 const sourceSwitches = [...document.querySelectorAll<HTMLInputElement>("#sources [data-source]")];
 const sourceRows = [...document.querySelectorAll<HTMLElement>(".sources-preview [data-source]")];
 
 // 各項目の「保存しました」。data-saved の値で引く。
 const savedNotices = Object.fromEntries(
   [...document.querySelectorAll<HTMLElement>("[data-saved]")].map((element) => [
-    element.dataset.saved,
+    element.dataset.saved!,
     createSavedNotice({
       show: () => (element.textContent = t("saved")),
       hide: () => (element.textContent = ""),
@@ -41,7 +41,7 @@ const savedNotices = Object.fromEntries(
 
 // 保存が終わってから、その項目に「保存しました」を出す。失敗したら出さず、エラーはそのまま呼んだ側に返す。
 // エラーを出す場所がない項目（テーマ、スイッチ）は、呼んだ側で catch してコンソールに出す。
-async function saved(key, write) {
+async function saved(key: string, write: Promise<unknown>) {
   await write;
   savedNotices[key].notify();
 }
@@ -61,8 +61,8 @@ function drawStaleTabs() {
   if (!valid) return;
   const { threshold, tabs } = staleTabsPreview(input.valueAsNumber);
   stalePreview.style.setProperty("--x", String(threshold));
-  stalePreview.querySelector(".stale-label span").textContent = formatHours(input.valueAsNumber);
-  stalePreview.querySelector(".stale-tabs").replaceChildren(
+  stalePreview.querySelector(".stale-label span")!.textContent = formatHours(input.valueAsNumber);
+  stalePreview.querySelector(".stale-tabs")!.replaceChildren(
     ...tabs.map(({ age, position, stale }, index) => {
       const tab = document.createElement("div");
       tab.className = stale ? "stale-tab stale" : "stale-tab";
@@ -78,8 +78,8 @@ function drawStaleTabs() {
 
 // オフにした種類の行を、図から消す。
 function drawSources() {
-  const shown = Object.fromEntries(sourceSwitches.map((checkbox) => [checkbox.dataset.source, checkbox.checked]));
-  for (const row of sourceRows) row.classList.toggle("off", !shown[row.dataset.source]);
+  const shown = Object.fromEntries(sourceSwitches.map((checkbox) => [checkbox.dataset.source!, checkbox.checked]));
+  for (const row of sourceRows) row.classList.toggle("off", !shown[row.dataset.source!]);
 }
 
 function drawPins() {
@@ -87,20 +87,22 @@ function drawPins() {
 }
 
 // 登録がないときは、図を空にせず、見本を薄く出す。
-function drawFavorites(list) {
+function drawFavorites(list: Favorite[]) {
   const preview = favoritePreview(list);
-  const shown = preview ?? favoritePreview(defaultFavorites(isJapanese()));
+  // 初期値は空でないので、見本は必ずある。
+  const shown = (preview ?? favoritePreview(defaultFavorites(isJapanese())))!;
   favoritesPreview.classList.toggle("sample", !preview);
-  favoritesPreview.querySelector(".query").textContent = shown.query;
-  favoritesPreview.querySelector(".title").textContent = shown.title;
+  favoritesPreview.querySelector(".query")!.textContent = shown.query;
+  favoritesPreview.querySelector(".title")!.textContent = shown.title;
 }
 
-function drawSiteSearch(engines) {
+function drawSiteSearch(engines: SiteSearchEngine[]) {
   const preview = siteSearchPreview(engines);
-  const shown = preview ?? siteSearchPreview(parseEngines(siteSearch.placeholder, t).engines);
+  // 入力欄の placeholder の例は正しい書式なので、見本は必ずある。
+  const shown = (preview ?? siteSearchPreview(parseEngines(siteSearch.placeholder, t).engines))!;
   siteSearchPreviewBox.classList.toggle("sample", !preview);
-  siteSearchPreviewBox.querySelector(".keyword").textContent = shown.keyword;
-  siteSearchPreviewBox.querySelector(".chip").textContent = shown.name;
+  siteSearchPreviewBox.querySelector(".keyword")!.textContent = shown.keyword;
+  siteSearchPreviewBox.querySelector(".chip")!.textContent = shown.name;
 }
 
 // 読み込みを待つ間に選ばれても保存できるよう、どの await よりも先にリスナーを付ける。
@@ -114,7 +116,7 @@ theme.addEventListener("change", () => {
 // 見本を押しても、セレクトで選んだのと同じに扱う。
 for (const swatch of swatches) {
   swatch.addEventListener("click", () => {
-    theme.value = swatch.dataset.themeValue;
+    theme.value = swatch.dataset.themeValue!;
     theme.dispatchEvent(new Event("change"));
   });
 }
@@ -132,7 +134,7 @@ stalePinned.checked = staleSettings.staleIncludePinned;
 staleGrouped.checked = staleSettings.staleIncludeGrouped;
 newWindowPins.checked = await getNewWindowPins();
 const sourceSettings = await getSourceSettings();
-for (const checkbox of sourceSwitches) checkbox.checked = sourceSettings[checkbox.dataset.source];
+for (const checkbox of sourceSwitches) checkbox.checked = sourceSettings[checkbox.dataset.source!];
 siteSearch.value = formatEngines(savedEngines);
 favorites.value = formatFavorites(await getFavorites());
 drawTheme();
@@ -155,7 +157,7 @@ for (const [checkbox, key] of [
 for (const checkbox of sourceSwitches) {
   checkbox.addEventListener("change", () => {
     drawSources();
-    saved("sources", chrome.storage.sync.set({ [checkbox.dataset.source]: checkbox.checked })).catch(console.error);
+    saved("sources", chrome.storage.sync.set({ [checkbox.dataset.source!]: checkbox.checked })).catch(console.error);
   });
 }
 
@@ -179,7 +181,7 @@ async function saveFavorites() {
     await saved("favorites", chrome.storage.sync.set({ favorites: parsed.favorites }));
     savedFavoritesJson = json;
   } catch (error) {
-    favoritesErrors.textContent = t("saveFailed", error.message);
+    favoritesErrors.textContent = t("saveFailed", (error as Error).message);
   }
 }
 
@@ -194,7 +196,7 @@ resetFavorites.addEventListener("click", async () => {
     await saved("favorites", chrome.storage.sync.remove("favorites"));
     savedFavoritesJson = JSON.stringify(defaultFavorites(isJapanese()));
   } catch (error) {
-    favoritesErrors.textContent = t("saveFailed", error.message);
+    favoritesErrors.textContent = t("saveFailed", (error as Error).message);
   }
 });
 
@@ -209,7 +211,7 @@ siteSearch.addEventListener("input", async () => {
     await saved("site-search", chrome.storage.sync.set({ siteSearchEngines: engines }));
     savedEnginesJson = json;
   } catch (error) {
-    siteSearchErrors.textContent = t("saveFailed", error.message);
+    siteSearchErrors.textContent = t("saveFailed", (error as Error).message);
   }
 });
 
@@ -225,6 +227,6 @@ input.addEventListener("input", async () => {
   try {
     await saved("stale", chrome.storage.sync.set({ staleHours: input.valueAsNumber }));
   } catch (error) {
-    staleHoursError.textContent = t("saveFailed", error.message);
+    staleHoursError.textContent = t("saveFailed", (error as Error).message);
   }
 });

@@ -5,7 +5,7 @@
 * 拡張機能は `extension/` に TypeScript で書き、`npm run build` で `build/extension/` に出したものを Chrome に読み込む。テストや開発用のスクリプトは `extension/` の外に置く
 * Chrome API に依存しない処理は純粋関数にして、`tests/` にテストを書く
 * `chrome.storage` の最初の読み出しと `onChanged` を両方使うときは、読み出しを待つ間に届いた新しい値を古い値で上書きしない
-* 「パレットかどうか」のような同じ判定は共通の関数にして使い回す。対になるコマンド（group と ungroup など）は、null の確認や除外の条件が揃っているか見比べる
+* 「パレットかどうか」のような同じ判定は共通の関数にして使い回す。対になるコマンド（group と ungroup など）は、除外の条件が揃っているか見比べる
 * Chrome の挙動（`url` と `pendingUrl` の違い、閉じたタブとして記録される URL など）を推測で書かない。ドキュメントか実際の Chromium で確かめ、決まっていない挙動よりドキュメントにある値（`chrome.runtime.id` など）を使う
 
 ## 動作確認
