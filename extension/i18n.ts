@@ -1,7 +1,7 @@
 // 画面の文言。_locales/<言語>/messages.json に置き、chrome.i18n で引く。
 // 言語はブラウザの表示言語で決まり、対応していない言語では manifest.json の default_locale（英語）になる。
 
-export function t(key, ...substitutions) {
+export function t(key: string, ...substitutions: unknown[]) {
   return chrome.i18n.getMessage(key, substitutions.map(String));
 }
 
@@ -17,6 +17,6 @@ export function isJapanese(language = chrome.i18n.getMessage("locale")) {
 export function formatMessage(entry: { message: string; placeholders?: Record<string, { content: string }> } | undefined, substitutions: string[] = []) {
   if (!entry) return "";
   const placeholders = Object.fromEntries(Object.entries(entry.placeholders ?? {}).map(([name, value]) => [name.toLowerCase(), value.content]));
-  const fill = (text) => text.replace(/\$\$|\$([1-9])/g, (match, index) => (match === "$$" ? "$" : (substitutions[index - 1] ?? "")));
+  const fill = (text: string) => text.replace(/\$\$|\$([1-9])/g, (match, index: string) => (match === "$$" ? "$" : (substitutions[Number(index) - 1] ?? "")));
   return fill(entry.message.replace(/\$([a-z0-9_@]+)\$/gi, (match, name) => placeholders[name.toLowerCase()] ?? match));
 }

@@ -11,7 +11,7 @@ export const SOURCE_SETTINGS = {
 };
 
 // rankResults に渡す候補の配列と、それを出すかを決める設定のキー。
-const SOURCE_KEYS = {
+const SOURCE_KEYS: Record<string, string> = {
   commands: "showCommands",
   tabs: "showTabs",
   bookmarks: "showBookmarks",
@@ -24,15 +24,15 @@ export function getSourceSettings() {
 }
 
 // 設定で出す種類か。値がないときは出す。
-export function showsSource(settings, source) {
+export function showsSource(settings: Record<string, boolean | undefined>, source: string) {
   return settings[SOURCE_KEYS[source]] !== false;
 }
 
 // 設定で出さない種類の候補を空にする。rankResults に渡す前に使う。
-export function filterSources(sources, settings) {
-  const filtered = { ...sources };
+export function filterSources<S extends object>(sources: S, settings: Record<string, boolean | undefined>): S {
+  const filtered = { ...sources } as Record<string, unknown>;
   for (const source of Object.keys(SOURCE_KEYS)) {
     if (source in filtered && !showsSource(settings, source)) filtered[source] = [];
   }
-  return filtered;
+  return filtered as S;
 }

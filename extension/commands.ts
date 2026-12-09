@@ -195,7 +195,7 @@ export const COMMANDS: Command[] = [
     run: thenLeave(async (ctx) => {
       const [tabs, settings, leftAt] = await Promise.all([chrome.tabs.query({}), getStaleSettings(), chrome.storage.session.get(null)]);
       const { staleHours: hours, staleIncludePinned: includePinned, staleIncludeGrouped: includeGrouped } = settings;
-      const stale = findStaleTabs(tabs, { now: Date.now(), hours, leftAt, keepTabId: ctx.target?.id, includePinned, includeGrouped });
+      const stale = findStaleTabs(tabs, { now: Date.now(), hours, leftAt: leftAt as Record<number, number>, keepTabId: ctx.target?.id, includePinned, includeGrouped });
       if (stale.length === 0) throw new Error(t("noStaleTabs", hours));
       await chrome.tabs.remove(stale.map((tab) => tab.id));
     }),
@@ -263,7 +263,7 @@ export const COMMANDS: Command[] = [
       const windowId = ctx.self.windowId;
       // 並び順を保つため、1 つずつ末尾へ移す。別のウィンドウへ移すとピンが外れるので、移してから付け直す。
       for (const move of plan.moves) {
-        if (move.groupId !== undefined) {
+        if ("groupId" in move) {
           await chrome.tabGroups.move(move.groupId, { windowId, index: -1 });
         } else {
           await chrome.tabs.move(move.tabId, { windowId, index: -1 });
@@ -544,12 +544,12 @@ export const COMMANDS: Command[] = [
     run: thenLeave(async (ctx) => {
       const win = await chrome.windows.get(ctx.self.windowId);
       const displays = await chrome.system.display.getInfo();
-      const move = nextDisplayMove(displays, win);
+      const move = nextDisplayMove(displays, win as chrome.system.display.Bounds);
       if (!move) throw new Error(t("noOtherDisplay"));
       // 最大化やフルスクリーンのままでは動かせないので、元の大きさに戻してから動かし、状態を戻す。
       const { state } = win;
       const restore = state === "maximized" || state === "fullscreen";
-      const bounds = restore ? await chrome.windows.update(win.id, { state: "normal" }) : win;
+      const bounds = (restore ? await chrome.windows.update(win.id, { state: "normal" }) : win) as chrome.system.display.Bounds;
       const from = displayOf(usableDisplays(displays), bounds);
       await chrome.windows.update(win.id, boundsOnDisplay(bounds, from, move.to));
       if (restore) await chrome.windows.update(win.id, { state });

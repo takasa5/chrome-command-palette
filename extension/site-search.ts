@@ -1,15 +1,21 @@
 // キーワード + Tab で入るサイト内検索。
 // 拡張機能の API ではブラウザのカスタム検索を読み取れないので、設定画面で登録してもらう。
 
-import { isSameOrigin, normalize } from "./search.ts";
+import { isSameOrigin, normalize, type Item, type Translate } from "./search.ts";
+
+export interface SiteSearchEngine {
+  keyword: string;
+  name: string;
+  url: string;
+}
 
 const VISITED_PAGE_LIMIT = 100;
 
-export function buildSearchUrl(template, query) {
+export function buildSearchUrl(template: string, query: string) {
   return template.replaceAll("%s", () => encodeURIComponent(query.trim()));
 }
 
-function urlError(template, t) {
+function urlError(template: string, t: Translate) {
   if (!template.includes("%s")) return t("siteSearchNoPlaceholder");
   // %s のままだと URL として読めない位置もあるので、置き換えてから確かめる。
   // javascript: などは開くとページ内でスクリプトが動くので、http と https だけを許す。
@@ -21,16 +27,16 @@ function urlError(template, t) {
 // 1 行に「キーワード 名前 URL」。名前には空白を含められる。
 // 不正な行は engines に入れず、行番号付きの理由を errors に返す。重複は先の行を残す。
 // t は文言を作る関数（i18n.ts の t）。
-export function parseEngines(text, t, reservedKeywords = []) {
-  const engines = [];
-  const errors = [];
+export function parseEngines(text: string, t: Translate, reservedKeywords: string[] = []) {
+  const engines: SiteSearchEngine[] = [];
+  const errors: string[] = [];
   const used = new Set(reservedKeywords);
   text.split("\n").forEach((line, index) => {
-    const fail = (message) => errors.push(t("lineError", index + 1, message));
+    const fail = (message: string) => errors.push(t("lineError", index + 1, message));
     if (!line.trim()) return;
     const [keyword, ...rest] = line.trim().split(/\s+/);
     if (rest.length < 2) return fail(t("siteSearchMissingFields"));
-    const url = rest.pop();
+    const url = rest.pop()!;
     const error = urlError(url, t);
     if (error) return fail(error);
     // パレットは正規化した入力と比べるので、同じ形で持つ。
@@ -42,38 +48,38 @@ export function parseEngines(text, t, reservedKeywords = []) {
   return { engines, errors };
 }
 
-export function formatEngines(engines) {
+export function formatEngines(engines: SiteSearchEngine[]) {
   return engines.map(({ keyword, name, url }) => `${keyword} ${name} ${url}`).join("\n");
 }
 
-function firstPathSegment(url) {
+function firstPathSegment(url: string) {
   return new URL(url).pathname.split("/")[1];
 }
 
 // favicon は開いたことのある URL でしか引けないので、同じサイトの訪問済みページを探す。
 // www.google.com/maps のように 1 つのオリジンに複数のサービスがあるので、パスの先頭が同じページを優先する。
-export function pickVisitedPage(pages, searchUrl) {
-  const sameOrigin = pages.filter((page) => isSameOrigin(page.url, searchUrl));
-  return (sameOrigin.find((page) => firstPathSegment(page.url) === firstPathSegment(searchUrl)) ?? sameOrigin[0])?.url ?? null;
+export function pickVisitedPage(pages: { url?: string }[], searchUrl: string) {
+  const sameOrigin = pages.filter((page) => page.url !== undefined && isSameOrigin(page.url, searchUrl));
+  return (sameOrigin.find((page) => firstPathSegment(page.url!) === firstPathSegment(searchUrl)) ?? sameOrigin[0])?.url ?? null;
 }
 
-async function findVisitedPage(url) {
+async function findVisitedPage(url: string) {
   const pages = await chrome.history.search({ text: new URL(url).hostname, startTime: 0, maxResults: VISITED_PAGE_LIMIT });
   return pickVisitedPage(pages, url);
 }
 
 export async function getEngines() {
-  const { siteSearchEngines = [] } = (await chrome.storage.sync.get("siteSearchEngines")) as { siteSearchEngines?: any[] };
+  const { siteSearchEngines = [] } = (await chrome.storage.sync.get("siteSearchEngines")) as { siteSearchEngines?: SiteSearchEngine[] };
   return siteSearchEngines;
 }
 
-export function siteSearchScope({ keyword, name, url }, t) {
+export function siteSearchScope({ keyword, name, url }: SiteSearchEngine, t: Translate) {
   return {
     keyword,
     title: t("siteSearchTitle", name),
     hint: t("siteSearchHint", name),
     findVisitedPage: () => findVisitedPage(buildSearchUrl(url, "test")),
-    search: async (query) => {
+    search: async (query: string): Promise<Item[]> => {
       if (!query.trim()) return [];
       return [{ kind: "siteSearch", key: `site-search:${keyword}`, title: t("searchFor", query.trim()), subtitle: name, url: buildSearchUrl(url, query) }];
     },
