@@ -256,12 +256,12 @@ function createRow() {
   shortcut.className = "shortcut";
   // 読み上げでは li の aria-keyshortcuts で伝えるので、文字としては読ませない。
   shortcut.ariaHidden = "true";
-  // 消せる候補を選んでいる行に、Shift を押している間だけ種類のラベルの代わりに出す。
+  // 消せる候補を選んでいる行に、Shift を押している間だけ種類のラベルの右に出す。
   const deleteKey = document.createElement("kbd");
   deleteKey.className = "delete-key";
   deleteKey.ariaHidden = "true";
   deleteKey.textContent = deleteKeyLabel(mac);
-  // バックグラウンドで開ける候補を選んでいる行に、Cmd（Mac 以外は Ctrl）を押している間だけ種類のラベルの代わりに出す。
+  // バックグラウンドで開ける候補を選んでいる行に、Cmd（Mac 以外は Ctrl）を押している間だけ種類のラベルの右に出す。
   const backgroundKey = document.createElement("kbd");
   backgroundKey.className = "background-key";
   backgroundKey.ariaHidden = "true";

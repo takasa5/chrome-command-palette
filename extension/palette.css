@@ -172,11 +172,11 @@ body {
 }
 
 .shortcut {
-  /* 番号で幅が変わって、まわりがずれないようにする。 */
+  /* 番号で幅が変わって、隣の種類のラベルがずれないようにする。 */
   font-variant-numeric: tabular-nums;
 }
 
-/* 押すキーは、修飾キーを押している間だけ種類のラベルの代わりに出す。行の右に場所を空けておかない。 */
+/* 押すキーは、修飾キーを押している間だけ種類のラベルの右に出す。行の右に場所を空けておかない。 */
 /* Alt を押している間は、Alt+数字で実行できる行に出す。 */
 .quick-pick .quick-pickable .shortcut {
   display: inline;
@@ -194,12 +194,6 @@ body {
 
 .delete-hint .deletable[aria-selected="true"] .shortcut,
 .background-hint .background-openable[aria-selected="true"] .shortcut {
-  display: none;
-}
-
-.quick-pick .quick-pickable .kind,
-.delete-hint .deletable[aria-selected="true"] .kind,
-.background-hint .background-openable[aria-selected="true"] .kind {
   display: none;
 }
 
