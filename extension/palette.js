@@ -753,6 +753,7 @@ function watchTabs() {
 async function claimHostTab() {
   const key = `overlay:${overlayToken}`;
   const { [key]: tabId } = await chrome.storage.session.get(key);
+  // eslint-disable-next-line local/storage-read-write -- 合言葉ごとのキーで、書くのは開く前の background.js だけ。読んだ値から書く値を作らないので、上書きの競合は起きない
   await chrome.storage.session.remove(key);
   return tabId ?? null;
 }
