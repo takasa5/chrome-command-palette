@@ -6,6 +6,7 @@ import { boundsOnDisplay, displayOf, nextDisplayMove, usableDisplays } from "./d
 import { findDiscardableTabs } from "./discard-tabs.ts";
 import { findDuplicateTabs } from "./duplicate-tabs.ts";
 import { planMergeWindows } from "./merge-windows.ts";
+import { moveTabToOtherWindow } from "./other-windows.ts";
 import { addToReadingList, markAsRead, readingListScope } from "./reading-list.ts";
 import { planDomainSort } from "./sort-tabs.ts";
 import { findStaleTabs, getStaleSettings } from "./stale-tabs.ts";
@@ -473,6 +474,14 @@ export const COMMANDS: Command[] = [
       await chrome.windows.create({ tabId: ctx.target.id });
       await ctx.leave(ctx.nextTarget?.id);
     },
+  },
+  {
+    id: "move-tab-to-other-window",
+    title: "Move Tab to Another Window",
+    ja: "タブを別のウィンドウへ移動",
+    keywords: ["move", "send", "window", "移動", "移す", "送る", "ウィンドウ"],
+    needsTarget: true,
+    run: moveTabToOtherWindow,
   },
   {
     id: "copy-url",
