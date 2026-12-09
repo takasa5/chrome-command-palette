@@ -4,6 +4,7 @@ import { isJapanese, t } from "./i18n.js";
 import { favoritePreview, formatHours, siteSearchPreview, staleTabsPreview } from "./options-preview.js";
 import { createSavedNotice } from "./saved-notice.js";
 import { formatEngines, getEngines, parseEngines } from "./site-search.js";
+import { getSourceSettings } from "./sources.js";
 import { getStaleSettings } from "./stale-tabs.js";
 import { getTheme, syncTheme } from "./theme.js";
 
@@ -24,6 +25,8 @@ const stalePreview = document.querySelector(".stale-preview");
 const pinsPreview = document.querySelector(".pins-preview");
 const favoritesPreview = document.querySelector(".favorites-preview");
 const siteSearchPreviewBox = document.querySelector(".site-search-preview");
+const sourceSwitches = [...document.querySelectorAll("#sources [data-source]")];
+const sourceRows = [...document.querySelectorAll(".sources-preview [data-source]")];
 
 // 各項目の「保存しました」。data-saved の値で引く。
 const savedNotices = Object.fromEntries(
@@ -71,6 +74,12 @@ function drawStaleTabs() {
       return tab;
     }),
   );
+}
+
+// オフにした種類の行を、図から消す。
+function drawSources() {
+  const shown = Object.fromEntries(sourceSwitches.map((checkbox) => [checkbox.dataset.source, checkbox.checked]));
+  for (const row of sourceRows) row.classList.toggle("off", !shown[row.dataset.source]);
 }
 
 function drawPins() {
@@ -122,11 +131,14 @@ input.value = staleSettings.staleHours;
 stalePinned.checked = staleSettings.staleIncludePinned;
 staleGrouped.checked = staleSettings.staleIncludeGrouped;
 newWindowPins.checked = await getNewWindowPins();
+const sourceSettings = await getSourceSettings();
+for (const checkbox of sourceSwitches) checkbox.checked = sourceSettings[checkbox.dataset.source];
 siteSearch.value = formatEngines(savedEngines);
 favorites.value = formatFavorites(await getFavorites());
 drawTheme();
 drawStaleTabs();
 drawPins();
+drawSources();
 drawSiteSearch(savedEngines);
 
 for (const [checkbox, key] of [
@@ -137,6 +149,13 @@ for (const [checkbox, key] of [
   checkbox.addEventListener("change", () => {
     drawStaleTabs();
     saved("stale", chrome.storage.sync.set({ [key]: checkbox.checked })).catch(console.error);
+  });
+}
+
+for (const checkbox of sourceSwitches) {
+  checkbox.addEventListener("change", () => {
+    drawSources();
+    saved("sources", chrome.storage.sync.set({ [checkbox.dataset.source]: checkbox.checked })).catch(console.error);
   });
 }
 

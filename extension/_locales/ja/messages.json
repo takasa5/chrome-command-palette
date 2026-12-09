@@ -265,6 +265,12 @@
   "staleIncludeGroupedLabel": {
     "message": "タブグループに入っているタブも閉じる"
   },
+  "sourcesLabel": {
+    "message": "パレットの候補に出すもの"
+  },
+  "sourcesNote": {
+    "message": "入力したときの候補に出す種類。お気に入りと、URL を開く・検索する候補は常に出ます。"
+  },
   "newWindowPinsLabel": {
     "message": "New Window で今のウィンドウのピンも開く"
   },
