@@ -1,9 +1,9 @@
 // テーマ（システムに合わせる / ライト / ダーク）。Chrome API に依存しない判定と、設定の読み出し、画面への反映を置く。
 
-export const THEMES = ["system", "light", "dark"];
-export const DEFAULT_THEME = "system";
+const THEMES = ["system", "light", "dark"];
+const DEFAULT_THEME = "system";
 // theme-init.js が開いた直後に読む、localStorage のキー。
-export const THEME_CACHE_KEY = "theme";
+const THEME_CACHE_KEY = "theme";
 
 export function normalizeTheme(value) {
   return THEMES.includes(value) ? value : DEFAULT_THEME;

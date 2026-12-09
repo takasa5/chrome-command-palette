@@ -6,7 +6,7 @@ export const DEFAULT_STALE_HOURS = 6;
 const HOUR_MS = 60 * 60 * 1000;
 
 // chrome.storage.sync のキーと既定値。固定したタブとグループのタブは、既定では閉じない。
-export const STALE_SETTINGS = {
+const STALE_SETTINGS = {
   staleTabsEnabled: true,
   staleHours: DEFAULT_STALE_HOURS,
   staleIncludePinned: false,

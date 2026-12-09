@@ -1,0 +1,23 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "extension/background.js",
+    "extension/palette.js",
+    "extension/options.js",
+    "extension/redirect.js",
+    "extension/theme-init.js",
+    "extension/focus.js",
+    "extension/localize.js",
+    "tests/**/*.test.js",
+    "e2e/**/*.e2e.js",
+    "e2e/graph/scripts/*.js",
+    "scripts/**/*.{js,mjs}",
+    ".github/merge-gate/*.js"
+  ],
+  "project": [
+    "**/*.{js,mjs}"
+  ],
+  "ignore": [
+    "scripts/demo/**"
+  ]
+}

@@ -57,7 +57,7 @@ export function pickVisitedPage(pages, searchUrl) {
   return (sameOrigin.find((page) => firstPathSegment(page.url) === firstPathSegment(searchUrl)) ?? sameOrigin[0])?.url ?? null;
 }
 
-export async function findVisitedPage(url) {
+async function findVisitedPage(url) {
   const pages = await chrome.history.search({ text: new URL(url).hostname, startTime: 0, maxResults: VISITED_PAGE_LIMIT });
   return pickVisitedPage(pages, url);
 }
