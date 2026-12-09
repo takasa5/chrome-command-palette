@@ -7,8 +7,20 @@ const SAVED_NOTICE_MS = 2500;
 // 出ている間に続けて保存したら、出し直さずに消すまでの時間だけ延ばす。
 // テキストエリアは入力のたびに保存するので、打っている間に表示がちらついたり、
 // スクリーンリーダーが何度も読み上げたりしないようにするため。
-export function createSavedNotice({ show, hide, duration = SAVED_NOTICE_MS, setTimer = setTimeout, clearTimer = clearTimeout }) {
-  let timer = null;
+export function createSavedNotice<Timer = ReturnType<typeof setTimeout>>({
+  show,
+  hide,
+  duration = SAVED_NOTICE_MS,
+  setTimer = setTimeout as unknown as (callback: () => void, ms: number) => Timer,
+  clearTimer = clearTimeout as unknown as (timer: Timer) => void,
+}: {
+  show: () => void;
+  hide: () => void;
+  duration?: number;
+  setTimer?: (callback: () => void, ms: number) => Timer;
+  clearTimer?: (timer: Timer) => void;
+}) {
+  let timer: Timer | null = null;
   return {
     notify() {
       if (timer === null) show();

@@ -1,7 +1,7 @@
 import { toggleOverlay } from "./overlay.ts";
 import { isPaletteTab, paletteUrlOf } from "./palette-url.ts";
 import { colorScheme, getTheme } from "./theme.ts";
-import { USAGE_STORAGE_KEY, forgetUrls, recordUsage } from "./usage.ts";
+import { USAGE_STORAGE_KEY, forgetUrls, recordUsage, type Usage } from "./usage.ts";
 
 // タブや履歴に残るパレットの URL。拡張機能の ID が入る。
 const paletteUrl = paletteUrlOf(chrome.runtime.id);
@@ -37,18 +37,18 @@ chrome.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
   const others = (await chrome.tabs.query({ windowId })).filter((tab) => tab.id !== tabId);
   if (others.length === 0) return;
   const previous = others.reduce((a, b) => (b.lastAccessed > a.lastAccessed ? b : a));
-  await chrome.storage.session.set({ [previous.id]: Date.now() });
+  await chrome.storage.session.set({ [String(previous.id)]: Date.now() });
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => chrome.storage.session.remove(String(tabId)));
 
 // パレットで選んだ記録は、ここだけで順番に書き換える。
 // パレットと履歴の削除が同時に書くと、片方の変更が古い記録で上書きされる（消したページが残るなど）ため。
-let usageWrites = Promise.resolve();
+let usageWrites: Promise<unknown> = Promise.resolve();
 
-function updateUsage(change) {
+function updateUsage(change: (usage: Usage) => Usage) {
   const write = usageWrites.then(async () => {
-    const { [USAGE_STORAGE_KEY]: usage = {} } = await chrome.storage.local.get(USAGE_STORAGE_KEY);
+    const { [USAGE_STORAGE_KEY]: usage = {} } = (await chrome.storage.local.get(USAGE_STORAGE_KEY)) as { [USAGE_STORAGE_KEY]?: Usage };
     const next = change(usage);
     if (next !== usage) await chrome.storage.local.set({ [USAGE_STORAGE_KEY]: next });
     return next;

@@ -2,7 +2,7 @@
 // toggleOverlay は background.ts が chrome.scripting でページへ送り込むので、外の変数を参照しない。
 
 // パレットを読み込む前に押したキーを、入力欄へ渡す内容に直す。
-export function applyBufferedKeys(keys) {
+export function applyBufferedKeys(keys: string[]) {
   let text = "";
   for (const key of keys) {
     if (key === "Enter") return { text, submit: true };
@@ -17,7 +17,7 @@ export function applyBufferedKeys(keys) {
 // search は、検索をやり直すか。入力欄に打った文字はもう検索しているので、ためた文字がなければやり直さない。
 // やり直すと、履歴やブックマークがそろうまで候補がコマンドとタブだけに戻り、選んでいた行が消える。
 // 入力欄が空なら、まだ候補を出していないことがあるので出す。
-export function mergeBufferedKeys(keys, typed) {
+export function mergeBufferedKeys(keys: string[], typed: string) {
   const { text, submit } = applyBufferedKeys(keys);
   return { value: text + typed, search: text !== "" || typed === "", submit };
 }
@@ -31,7 +31,7 @@ declare global {
   }
 }
 
-export function toggleOverlay(src, colorScheme = "light dark") {
+export function toggleOverlay(src: string, colorScheme = "light dark") {
   if (window.__commandPalette) {
     window.__commandPalette.close();
     return "closed";
@@ -40,7 +40,7 @@ export function toggleOverlay(src, colorScheme = "light dark") {
   const html = document.documentElement;
   const previousFocus = document.activeElement as HTMLElement | null;
   const previousOverflow = html.style.overflow;
-  const keys = [];
+  const keys: string[] = [];
   let ready = false;
 
   // ページの CSS が届かないよう、独自の要素名と閉じた Shadow DOM に入れる。
@@ -85,7 +85,7 @@ export function toggleOverlay(src, colorScheme = "light dark") {
   root.append(style, dialog);
 
   // 読み込みが終わるまでのキーはページへ渡さず、ためておいてパレットへ渡す。
-  const holdKeys = (event) => {
+  const holdKeys = (event: KeyboardEvent) => {
     if (ready) return;
     event.preventDefault();
     event.stopImmediatePropagation();
@@ -93,9 +93,9 @@ export function toggleOverlay(src, colorScheme = "light dark") {
     if (event.key === "Escape") close();
     else if (!event.metaKey && !event.ctrlKey && !event.altKey) keys.push(event.key);
   };
-  const keyEvents = ["keydown", "keypress", "keyup"];
+  const keyEvents = ["keydown", "keypress", "keyup"] as const;
 
-  const onMessage = (message, _sender, sendResponse) => {
+  const onMessage = (message: { type?: string }, _sender: chrome.runtime.MessageSender, sendResponse: (response: string[]) => void) => {
     if (message.type === "palette-ready") {
       ready = true;
       frame.focus();

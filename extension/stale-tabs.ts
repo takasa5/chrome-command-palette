@@ -19,11 +19,28 @@ export function getStaleSettings() {
 
 // lastAccessed はタブを表示し始めた時刻で、離れても更新されない。
 // 長く見ていたタブを離れた直後に閉じないよう、leftAt（タブ ID ごとの離れた時刻）も見る。
-export function findStaleTabs(tabs, { now, hours, leftAt = {}, keepTabId = null, includePinned = false, includeGrouped = false }) {
+export function findStaleTabs(
+  tabs: chrome.tabs.Tab[],
+  {
+    now,
+    hours,
+    leftAt = {},
+    keepTabId = null,
+    includePinned = false,
+    includeGrouped = false,
+  }: {
+    now: number;
+    hours: number;
+    leftAt?: Record<number, number | undefined>;
+    keepTabId?: number | null;
+    includePinned?: boolean;
+    includeGrouped?: boolean;
+  },
+) {
   return tabs.filter((tab) => {
     if (tab.active || tab.audible || tab.id === keepTabId) return false;
     if (tab.pinned && !includePinned) return false;
     if (isGrouped(tab) && !includeGrouped) return false;
-    return now - Math.max(tab.lastAccessed, leftAt[tab.id] ?? 0) >= hours * HOUR_MS;
+    return now - Math.max(tab.lastAccessed ?? 0, leftAt[tab.id!] ?? 0) >= hours * HOUR_MS;
   });
 }
