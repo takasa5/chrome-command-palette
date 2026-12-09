@@ -1,7 +1,7 @@
 // パレットの描画の速さを測る。拡張機能を読み込んだ Chromium で、候補が 30 件ほど出る状態を作り、
 // 1 文字打ったときと矢印キーを 1 回押したときに、イベントの処理と、そのあとの style・レイアウトの時間を出す。
 // 使い方: node scripts/bench/palette-render.js
-import { launch } from "../../e2e/support/browser.js";
+import { launch } from "../../e2e/support/browser.ts";
 
 const ROUNDS = 40;
 const BOOKMARK_COUNT = 25;

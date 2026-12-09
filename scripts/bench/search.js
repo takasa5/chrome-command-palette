@@ -3,7 +3,7 @@
 import { performance } from "node:perf_hooks";
 import { COMMANDS } from "../../extension/commands.ts";
 import { flattenBookmarks, rankResults } from "../../extension/search.ts";
-import { translator } from "../../tests/support/i18n.js";
+import { translator } from "../../tests/support/i18n.ts";
 
 const t = translator("ja");
 const QUERIES = ["g", "git", "github react", "ドキュメ"];
