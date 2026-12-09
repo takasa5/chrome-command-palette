@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { tabMoveIndex } from "../extension/commands.js";
+import { tabMoveIndex } from "../extension/commands.ts";
 
 // 0: 固定 P1、1: 固定 P2、2〜4: 固定していない A〜C。
 const tabs = [

@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { translator } from "./support/i18n.js";
-import { deletableKind, deleteKeyLabel, isUndoKey, restoreDetails, showsDeleteHint } from "../extension/delete-result.js";
-import { rankFolderContents, rankResults } from "../extension/search.js";
+import { deletableKind, deleteKeyLabel, isUndoKey, restoreDetails, showsDeleteHint } from "../extension/delete-result.ts";
+import { rankFolderContents, rankResults } from "../extension/search.ts";
 
 const t = translator("ja");
 

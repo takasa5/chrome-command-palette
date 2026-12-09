@@ -1,7 +1,7 @@
 // お気に入り: 1 つのタブで開いておくサイト。開いているタブがあればそこへ移り、なければ開く。
 // 名前と別名で引け、同じ当たり方のタブやブックマークより上に出る。設定画面で編集でき、未設定のうちは初期値を使う。
 
-import { isJapanese } from "./i18n.js";
+import { isJapanese } from "./i18n.ts";
 
 // Google ドキュメントなどは、個別のファイルのタブをホームの代わりにしないよう、ホームの URL にしておく。
 export const DEFAULT_FAVORITES = [
@@ -31,7 +31,7 @@ function isWebUrl(text) {
 
 // 1 行に「名前 URL 別名…」。名前には空白を含められ、最初の URL より前を名前、後ろを別名とする。
 // 不正な行は favorites に入れず、行番号付きの理由を errors に返す。同じ URL は先の行を残す。
-// t は文言を作る関数（i18n.js の t）。
+// t は文言を作る関数（i18n.ts の t）。
 export function parseFavorites(text, t) {
   const favorites = [];
   const errors = [];
@@ -56,7 +56,7 @@ export function formatFavorites(favorites) {
 }
 
 export async function getFavorites() {
-  const { favorites } = await chrome.storage.sync.get("favorites");
+  const { favorites } = (await chrome.storage.sync.get("favorites")) as { favorites?: any[] };
   return favorites ?? defaultFavorites(isJapanese());
 }
 

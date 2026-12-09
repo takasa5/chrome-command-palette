@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { translator } from "./support/i18n.js";
-import { rankResults } from "../extension/search.js";
-import { filterSources, showsSource, SOURCE_SETTINGS } from "../extension/sources.js";
+import { rankResults } from "../extension/search.ts";
+import { filterSources, showsSource, SOURCE_SETTINGS } from "../extension/sources.ts";
 
 const t = translator("ja");
 

@@ -2,7 +2,7 @@
 
 const THEMES = ["system", "light", "dark"];
 const DEFAULT_THEME = "system";
-// theme-init.js が開いた直後に読む、localStorage のキー。
+// theme-init.ts が開いた直後に読む、localStorage のキー。
 const THEME_CACHE_KEY = "theme";
 
 export function normalizeTheme(value) {
@@ -32,7 +32,7 @@ export function applyTheme(theme, root = document.documentElement) {
   else delete root.dataset.theme;
 }
 
-// 新しいタブと設定画面で使う。保存したテーマを当て、次に開いたとき theme-init.js がすぐ当てられるよう localStorage に写す。
+// 新しいタブと設定画面で使う。保存したテーマを当て、次に開いたとき theme-init.ts がすぐ当てられるよう localStorage に写す。
 // 設定を変えたら、開いている画面にもすぐ当てる。
 export async function syncTheme() {
   const set = (theme) => {

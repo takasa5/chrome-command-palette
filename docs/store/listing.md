@@ -15,7 +15,7 @@
 
 手元で確かめるときは `npm run package` で `dist/` に同じ zip を作れる。ストアに上げるのはリリースの zip にする。
 
-`npm run package` は `extension/` の中の git で管理しているファイルだけを zip に入れるので、新しいファイルを足したら先に `git add` する。manifest.json や HTML、JS が指すファイルが zip に入らないときは、zip を作らずに止まる。
+`npm run package` は先に `npm run build` で `build/extension/` を作り、その中身を zip に入れる。manifest.json や HTML、JS が指すファイルが zip に入らないときは、zip を作らずに止まる。
 
 ### GitHub のリリース
 

@@ -1,6 +1,6 @@
 // Merge All Windows で、他のウィンドウのタブをどう動かすかを決める。Chrome API に依存しない。
 
-import { isGrouped } from "./tab-groups.js";
+import { isGrouped } from "./tab-groups.ts";
 
 // ピンを比べる URL。読み込みが始まる前のタブは url が空なので、移り先の pendingUrl を使う。
 // どちらもなければ空文字を返し、重ねない（別のページどうしを同じとみなして閉じないため）。

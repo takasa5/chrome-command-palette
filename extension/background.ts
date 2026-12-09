@@ -1,7 +1,7 @@
-import { toggleOverlay } from "./overlay.js";
-import { isPaletteTab, paletteUrlOf } from "./palette-url.js";
-import { colorScheme, getTheme } from "./theme.js";
-import { USAGE_STORAGE_KEY, forgetUrls, recordUsage } from "./usage.js";
+import { toggleOverlay } from "./overlay.ts";
+import { isPaletteTab, paletteUrlOf } from "./palette-url.ts";
+import { colorScheme, getTheme } from "./theme.ts";
+import { USAGE_STORAGE_KEY, forgetUrls, recordUsage } from "./usage.ts";
 
 // タブや履歴に残るパレットの URL。拡張機能の ID が入る。
 const paletteUrl = paletteUrlOf(chrome.runtime.id);

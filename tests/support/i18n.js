@@ -1,7 +1,7 @@
 // テストで i18n.js の t の代わりに使う、_locales の messages.json から文言を作る関数。
 
 import { readFileSync } from "node:fs";
-import { formatMessage } from "../../extension/i18n.js";
+import { formatMessage } from "../../extension/i18n.ts";
 
 export function loadMessages(locale) {
   return JSON.parse(readFileSync(new URL(`../../extension/_locales/${locale}/messages.json`, import.meta.url), "utf8"));

@@ -1,6 +1,6 @@
 // 放置されたタブの判定。Chrome API に依存しない判定と、設定の読み出しを置く。
 
-import { isGrouped } from "./tab-groups.js";
+import { isGrouped } from "./tab-groups.ts";
 
 export const DEFAULT_STALE_HOURS = 6;
 const HOUR_MS = 60 * 60 * 1000;
@@ -14,7 +14,7 @@ const STALE_SETTINGS = {
 };
 
 export function getStaleSettings() {
-  return chrome.storage.sync.get(STALE_SETTINGS);
+  return chrome.storage.sync.get(STALE_SETTINGS) as Promise<typeof STALE_SETTINGS>;
 }
 
 // lastAccessed はタブを表示し始めた時刻で、離れても更新されない。

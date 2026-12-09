@@ -1,13 +1,15 @@
-// ストアに上げる zip を dist/ に作る。extension/ の中の、git で管理しているファイルだけを入れる。
+// ストアに上げる zip を dist/ に作る。npm run build で作った build/extension/ の中身を入れる（npm run package は先にビルドする）。
 import { execFileSync } from "node:child_process";
-import { mkdirSync, readFileSync, rmSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { join, relative, resolve, sep } from "node:path";
 import { findMissingFiles, isPackageName, manifestReferences, selectPackageFiles, sourceReferences } from "./package-files.js";
 
 const root = resolve(import.meta.dirname, "..", "..");
-const extension = join(root, "extension");
-const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: extension, encoding: "utf8" }).split("\0").filter(Boolean);
-const files = selectPackageFiles(tracked);
+const extension = join(root, "build", "extension");
+const built = readdirSync(extension, { recursive: true, withFileTypes: true })
+  .filter((entry) => entry.isFile())
+  .map((entry) => relative(extension, join(entry.parentPath, entry.name)).split(sep).join("/"));
+const files = selectPackageFiles(built);
 
 const manifest = JSON.parse(readFileSync(join(extension, "manifest.json"), "utf8"));
 const references = [

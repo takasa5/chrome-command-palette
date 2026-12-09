@@ -1,7 +1,7 @@
 // 検索とランキング。Chrome API に依存しない純粋関数だけを置く。
 // 候補の文言は、呼び出し側から受け取る t（キーと置き換える値から文言を返す関数）で作る。
 
-import { itemUsageBonus, sortByUsage } from "./usage.js";
+import { itemUsageBonus, sortByUsage } from "./usage.ts";
 
 const KIND_BONUS = { command: 3, favorite: 3, tab: 2, folder: 2, bookmark: 1, closedTab: 0, history: 0 };
 // 最近閉じたタブは、ほかの候補を押しのけないよう、履歴と同じく点数を下げる。
@@ -226,7 +226,7 @@ function commandDescription(command, t) {
   return t(`command_${command.id.replaceAll("-", "_")}`);
 }
 
-export function commandItem(command, t, score) {
+export function commandItem(command, t, score?: number) {
   return { kind: "command", key: `command:${command.id}`, title: command.title, subtitle: commandDescription(command, t), command, score };
 }
 
@@ -248,7 +248,7 @@ export function toUrl(input) {
 
 // chrome.sessions.getRecentlyClosed の結果から、候補にする閉じたタブを新しい順に取り出す。
 // ウィンドウごと閉じたものは含めない。同じ URL は一番新しいものだけを残す。exclude が true を返すタブ（パレット自身など）も外す。
-export function recentlyClosedTabs(sessions, exclude = () => false) {
+export function recentlyClosedTabs(sessions, exclude: (tab: chrome.tabs.Tab) => boolean = () => false) {
   const seen = new Set();
   const tabs = [];
   for (const session of sessions ?? []) {
@@ -286,7 +286,7 @@ export function removeResult(results, key, selectedKey) {
 }
 
 // 入力に対して表示する結果を、スコアの高い順に返す。
-// usage はパレットで選んだ記録（usage.js）。よく選ぶ候補ほど、同じくらい一致するほかの候補より上に出す。
+// usage はパレットで選んだ記録（usage.ts）。よく選ぶ候補ほど、同じくらい一致するほかの候補より上に出す。
 export function rankResults(query, { t, commands = [], favorites = [], tabs = [], bookmarks = [], closedTabs = [], history = [], usage = {}, now = Date.now() }) {
   const q = prepareQuery(query);
   const entries = [];

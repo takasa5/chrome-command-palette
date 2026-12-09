@@ -20,7 +20,7 @@ const SOURCE_KEYS = {
 };
 
 export function getSourceSettings() {
-  return chrome.storage.sync.get(SOURCE_SETTINGS);
+  return chrome.storage.sync.get(SOURCE_SETTINGS) as Promise<Record<string, boolean>>;
 }
 
 // 設定で出す種類か。値がないときは出す。

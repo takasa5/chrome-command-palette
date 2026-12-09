@@ -1,16 +1,16 @@
-import { availableCommands as filterCommands, COMMANDS } from "./commands.js";
-import { t } from "./i18n.js";
-import { findFavoriteTab, getFavorites } from "./favorites.js";
-import { commandItem, flattenBookmarks, isSameOrigin, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, stripUrl, withGroupTitles, withSearchText } from "./search.js";
-import { mergeBufferedKeys } from "./overlay.js";
-import { backgroundKeyLabel, backgroundUrl, isBackgroundOpenKey, showsBackgroundHint } from "./background-open.js";
-import { deletableKind, deleteKeyLabel, isUndoKey, restoreDetails, showsDeleteHint } from "./delete-result.js";
-import { isPaletteTab, paletteUrlOf } from "./palette-url.js";
-import { isMacPlatform, quickPickIndex, quickPickLabel, showsQuickPick } from "./quick-pick.js";
-import { getEngines, siteSearchScope } from "./site-search.js";
-import { filterSources, getSourceSettings, showsSource } from "./sources.js";
-import { syncTheme } from "./theme.js";
-import { USAGE_STORAGE_KEY, sortByUsage, usageKey } from "./usage.js";
+import { availableCommands as filterCommands, COMMANDS } from "./commands.ts";
+import { t } from "./i18n.ts";
+import { findFavoriteTab, getFavorites } from "./favorites.ts";
+import { commandItem, flattenBookmarks, isSameOrigin, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, stripUrl, withGroupTitles, withSearchText } from "./search.ts";
+import { mergeBufferedKeys } from "./overlay.ts";
+import { backgroundKeyLabel, backgroundUrl, isBackgroundOpenKey, showsBackgroundHint } from "./background-open.ts";
+import { deletableKind, deleteKeyLabel, isUndoKey, restoreDetails, showsDeleteHint } from "./delete-result.ts";
+import { isPaletteTab, paletteUrlOf } from "./palette-url.ts";
+import { isMacPlatform, quickPickIndex, quickPickLabel, showsQuickPick } from "./quick-pick.ts";
+import { getEngines, siteSearchScope } from "./site-search.ts";
+import { filterSources, getSourceSettings, showsSource } from "./sources.ts";
+import { syncTheme } from "./theme.ts";
+import { USAGE_STORAGE_KEY, sortByUsage, usageKey } from "./usage.ts";
 
 const DEBOUNCE_MS = 80;
 const RECENT_TAB_COUNT = 5;
@@ -30,12 +30,12 @@ const KIND_LABELS = {
   tabGroup: "kindTabGroup",
 };
 
-const input = document.getElementById("query");
+const input = document.getElementById("query") as HTMLInputElement;
 const list = document.getElementById("results");
 const toast = document.getElementById("toast");
 const breadcrumb = document.getElementById("breadcrumb");
 // 候補の行に出す Alt+数字の書き方を、Mac とそれ以外で変える。
-const mac = isMacPlatform(navigator.userAgentData?.platform ?? navigator.platform);
+const mac = isMacPlatform((navigator as Navigator & { userAgentData?: { platform: string } }).userAgentData?.platform ?? navigator.platform);
 // タブや履歴に残るパレットの URL。ページに重ねた iframe の中でも拡張機能の ID になるよう、location ではなく runtime.id から作る。
 const paletteUrl = paletteUrlOf(chrome.runtime.id);
 const params = new URLSearchParams(location.search);
@@ -89,7 +89,7 @@ let scopes = [];
 let favorites = [];
 // 設定でオフにできるコマンドの、オンかオフか（enabledBy のキーごと）。
 let commandSettings = {};
-// 候補に出す種類の、オンかオフか（sources.js）。
+// 候補に出す種類の、オンかオフか（sources.ts）。
 let sourceSettings = {};
 // パレットで候補を選んだ記録。よく選ぶ候補を上に出すのに使う。
 let usage = {};
@@ -166,7 +166,7 @@ async function refreshUsage() {
   usage = stored ?? {};
 }
 
-// 記録の書き換えは background.js にまとめ、別のパレットや履歴の削除と書き込みがぶつからないようにする。
+// 記録の書き換えは background.ts にまとめ、別のパレットや履歴の削除と書き込みがぶつからないようにする。
 async function rememberUsage(item) {
   const key = usageKey(item);
   if (!key) return;
@@ -417,7 +417,7 @@ async function update({ keepSelection = false } = {}) {
   results = rankResults(query, {
     ...sources,
     bookmarks,
-    // パレット自身も「閉じたタブ」に記録される。新しいタブで開いても redirect.js で移るので、拡張機能の URL で記録される。
+    // パレット自身も「閉じたタブ」に記録される。新しいタブで開いても redirect.ts で移るので、拡張機能の URL で記録される。
     closedTabs: recentlyClosedTabs(sessions, ctx.isPalette),
     history: history.filter((page) => !page.url.startsWith(paletteUrl) && !deletedUrls.has(page.url)),
   });
@@ -749,11 +749,11 @@ function watchTabs() {
   chrome.tabGroups.onUpdated.addListener(onTabsChanged);
 }
 
-// background.js が渡した合言葉から、重ねたページのタブを受け取る。合言葉は一度しか使えない。
+// background.ts が渡した合言葉から、重ねたページのタブを受け取る。合言葉は一度しか使えない。
 async function claimHostTab() {
   const key = `overlay:${overlayToken}`;
   const { [key]: tabId } = await chrome.storage.session.get(key);
-  // eslint-disable-next-line local/storage-read-write -- 合言葉ごとのキーで、書くのは開く前の background.js だけ。読んだ値から書く値を作らないので、上書きの競合は起きない
+  // eslint-disable-next-line local/storage-read-write -- 合言葉ごとのキーで、書くのは開く前の background.ts だけ。読んだ値から書く値を作らないので、上書きの競合は起きない
   await chrome.storage.session.remove(key);
   return tabId ?? null;
 }
@@ -769,14 +769,14 @@ async function takeBufferedKeys() {
 }
 
 async function init() {
-  // ページに重ねたときは、theme-init.js が URL のテーマを当てる。iframe の color-scheme と揃えるため、開いている間は変えない。
+  // ページに重ねたときは、theme-init.ts が URL のテーマを当てる。iframe の color-scheme と揃えるため、開いている間は変えない。
   if (!overlay) syncTheme();
   if (overlay) {
     hostTabId = await claimHostTab();
     if (!hostTabId) return;
     // パレットの外（暗くした部分）をクリックしたら閉じる。
     document.addEventListener("mousedown", (event) => {
-      if (!event.target.closest(".palette")) leave();
+      if (!(event.target as Element).closest(".palette")) leave();
     });
   }
   await Promise.all([refreshTabs(), refreshScopes(), refreshUsage()]);
@@ -789,7 +789,7 @@ async function init() {
   // Alt を押している間だけ行に Alt+数字を、Shift を押している間だけ選んだ行に Shift+Delete を、
   // Cmd（Mac 以外は Ctrl）を押している間だけ選んだ行にバックグラウンドで開くキーを出す。
   // 離したときの keyup はフォーカスが外れていると届かないので、blur でも消す。
-  for (const type of ["keydown", "keyup"]) {
+  for (const type of ["keydown", "keyup"] as const) {
     window.addEventListener(type, (event) => {
       document.body.classList.toggle("quick-pick", showsQuickPick(event));
       document.body.classList.toggle("delete-hint", showsDeleteHint(event));

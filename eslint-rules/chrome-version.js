@@ -148,6 +148,8 @@ export default {
         const scope = context.sourceCode.getScope(program);
         const builtins = scope.variables.filter((variable) => variable.defs.length === 0).flatMap((variable) => variable.references);
         for (const reference of [...scope.through, ...builtins]) {
+          // TypeScript の型の中の名前（chrome.tabs.Tab や Promise<T>）は、実行時に API を使わないので見ない
+          if (reference.isTypeReference && !reference.isValueReference) continue;
           const identifier = reference.identifier;
           const properties = [];
           let node = identifier;

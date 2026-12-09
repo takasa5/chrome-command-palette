@@ -2,8 +2,8 @@
 
 このリポジトリの構成:
 
-- `extension/`: 拡張機能の本体。ビルドせずにそのまま読み込まれる
-- `extension/commands.js`: パレットのコマンドの一覧
+- `extension/`: 拡張機能の本体。TypeScript で書き、`npm run build` で `build/extension/` に出したものを読み込む
+- `extension/commands.ts`: パレットのコマンドの一覧
 - `tests/`: Chrome API に依存しない純粋関数のテスト（`node --test`）
 - `e2e/`: 実際の Chrome に拡張機能を読み込んで画面を確かめるテスト
 - `CLAUDE.md`、`.claude/skills/`: このリポジトリで作業する Claude へのルール

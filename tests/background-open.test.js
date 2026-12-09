@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { backgroundKeyLabel, backgroundUrl, isBackgroundOpenKey, showsBackgroundHint } from "../extension/background-open.js";
+import { backgroundKeyLabel, backgroundUrl, isBackgroundOpenKey, showsBackgroundHint } from "../extension/background-open.ts";
 
 const key = (init) => ({ key: "Enter", ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...init });
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { NO_GROUP, focusAfterClosing, groupDomain, groupTabIds, groupsToSetCollapsed, listTabGroups, planDomainGroups } from "../extension/tab-groups.js";
+import { NO_GROUP, focusAfterClosing, groupDomain, groupTabIds, groupsToSetCollapsed, listTabGroups, planDomainGroups } from "../extension/tab-groups.ts";
 
 let nextIndex = 0;
 const tab = (id, url, extra = {}) => ({ id, url, index: nextIndex++, pinned: false, groupId: NO_GROUP, ...extra });

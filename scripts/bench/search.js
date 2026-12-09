@@ -1,8 +1,8 @@
 // 検索の速さを測る。ダミーのブックマーク、タブ、履歴で、ブックマークを平らにする処理と rankResults の時間を出す。
 // 使い方: node scripts/bench/search.js
 import { performance } from "node:perf_hooks";
-import { COMMANDS } from "../../extension/commands.js";
-import { flattenBookmarks, rankResults } from "../../extension/search.js";
+import { COMMANDS } from "../../extension/commands.ts";
+import { flattenBookmarks, rankResults } from "../../extension/search.ts";
 import { translator } from "../../tests/support/i18n.js";
 
 const t = translator("ja");

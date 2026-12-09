@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { otherTabIds } from "../extension/commands.js";
+import { otherTabIds } from "../extension/commands.ts";
 
 const tabs = [
   { id: 1, index: 0, pinned: true },

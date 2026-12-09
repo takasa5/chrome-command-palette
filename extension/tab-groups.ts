@@ -1,7 +1,7 @@
 // タブグループの操作。名前や色を付けるのに tabGroups 権限を使う。
 
-import { t } from "./i18n.js";
-import { normalize, scoreFields } from "./search.js";
+import { t } from "./i18n.ts";
+import { normalize, scoreFields } from "./search.ts";
 
 // chrome.tabGroups.TAB_GROUP_ID_NONE と同じ値。テストでも使えるよう、ここに持つ。
 export const NO_GROUP = -1;

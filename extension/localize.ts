@@ -2,7 +2,7 @@
 // data-i18n は中身の文字、data-i18n-placeholder などは同じ名前の属性に入れる。
 
 document.documentElement.lang = chrome.i18n.getMessage("locale");
-for (const element of document.querySelectorAll("[data-i18n]")) {
+for (const element of document.querySelectorAll<HTMLElement>("[data-i18n]")) {
   // 文言の `…` で囲んだ部分は、書式や %s のように入力するとおりの文字なので、コードの見た目で出す。
   // split で分けると、奇数番目（0 から数える）が囲んだ部分になる。innerHTML は使わず、要素を組み立てる。
   element.replaceChildren(

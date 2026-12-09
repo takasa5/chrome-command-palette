@@ -46,7 +46,9 @@ jobs:
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
-      # package.js は Node の標準モジュールしか使わないので npm ci は要らない
+      # zip は TypeScript からビルドして作るので、typescript を入れる
+      - if: steps.version.outputs.exists == 'false'
+        run: npm ci
       - if: steps.version.outputs.exists == 'false'
         run: npm run package
       # zip と同じコミットにタグを付けるため、--target にチェックアウトしたコミットを渡す

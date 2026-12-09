@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { translator } from "./support/i18n.js";
-import { DEFAULT_FAVORITES, parseFavorites } from "../extension/favorites.js";
-import { favoritePreview, formatHours, siteSearchPreview, staleTabsPreview } from "../extension/options-preview.js";
-import { rankResults } from "../extension/search.js";
-import { parseEngines } from "../extension/site-search.js";
-import { DEFAULT_STALE_HOURS } from "../extension/stale-tabs.js";
+import { DEFAULT_FAVORITES, parseFavorites } from "../extension/favorites.ts";
+import { favoritePreview, formatHours, siteSearchPreview, staleTabsPreview } from "../extension/options-preview.ts";
+import { rankResults } from "../extension/search.ts";
+import { parseEngines } from "../extension/site-search.ts";
+import { DEFAULT_STALE_HOURS } from "../extension/stale-tabs.ts";
 
 const t = translator("ja");
 

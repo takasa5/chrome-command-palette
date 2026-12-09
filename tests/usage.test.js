@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { translator } from "./support/i18n.js";
-import { COMMANDS } from "../extension/commands.js";
-import { commandItem, rankCommands, rankFolderContents, rankResults } from "../extension/search.js";
-import { MAX_USAGE_BONUS, forgetUrls, recordUsage, sortByUsage, usageBonus, usageKey } from "../extension/usage.js";
+import { COMMANDS } from "../extension/commands.ts";
+import { commandItem, rankCommands, rankFolderContents, rankResults } from "../extension/search.ts";
+import { MAX_USAGE_BONUS, forgetUrls, recordUsage, sortByUsage, usageBonus, usageKey } from "../extension/usage.ts";
 
 const t = translator("ja");
 

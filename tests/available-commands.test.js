@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { availableCommands, COMMANDS } from "../extension/commands.js";
+import { availableCommands, COMMANDS } from "../extension/commands.ts";
 
 const commands = [
   { id: "plain" },

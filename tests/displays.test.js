@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { boundsOnDisplay, displayOf, nextDisplayMove, usableDisplays } from "../extension/displays.js";
-import { COMMANDS } from "../extension/commands.js";
+import { boundsOnDisplay, displayOf, nextDisplayMove, usableDisplays } from "../extension/displays.ts";
+import { COMMANDS } from "../extension/commands.ts";
 
 const display = (id, left, top, width, height, extra = {}) => ({ id, workArea: { left, top, width, height }, ...extra });
 // 左に 1920x1040 のメイン、右に 1280x680 のサブ。

@@ -1,4 +1,4 @@
-// chrome.storage を読んでから書く処理を、background.js 以外に書かせない eslint のルール。
+// chrome.storage を読んでから書く処理を、background.ts 以外に書かせない eslint のルール。
 // 読み出しと書き込みが別のページで並んで動くと、古い値で上書きしてしまうため。
 // 同じ関数の中で chrome.storage.<area>.get と set／remove／clear の両方を呼んでいたら知らせる。
 
@@ -24,11 +24,11 @@ function storageCall(node) {
 export default {
   meta: {
     type: "problem",
-    docs: { description: "chrome.storage を読んでから書く処理は background.js にまとめる" },
+    docs: { description: "chrome.storage を読んでから書く処理は background.ts にまとめる" },
     schema: [],
     messages: {
       readWrite:
-        "chrome.storage.{{ area }} を同じ関数で読んでから書いている。読んでから書く処理は background.js の 1 か所にまとめて順番に実行する",
+        "chrome.storage.{{ area }} を同じ関数で読んでから書いている。読んでから書く処理は background.ts の 1 か所にまとめて順番に実行する",
     },
   },
   create(context) {
