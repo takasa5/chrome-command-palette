@@ -1,7 +1,7 @@
 // 検索とランキング。Chrome API に依存しない純粋関数だけを置く。
 // 候補の文言は、呼び出し側から受け取る t（キーと置き換える値から文言を返す関数）で作る。
 
-import type { Command } from "./commands.ts";
+import type { Command, Context } from "./commands.ts";
 import type { Favorite } from "./favorites.ts";
 import { itemUsageBonus, sortByUsage, type Usage } from "./usage.ts";
 
@@ -27,7 +27,17 @@ export interface Item {
   text?: string;
   score?: number;
   boost?: number;
-  run?: (ctx: any) => unknown;
+  run?: (ctx: Context) => unknown;
+}
+
+// キーワード + Tab やコマンドから入る、候補の絞り込み先。
+export interface Scope {
+  keyword: string;
+  readonly title: string;
+  hint?: string;
+  // 入力欄の左に出す favicon を引くための、訪れたことのあるページ。
+  findVisitedPage?: () => Promise<string | null>;
+  search: (query: string) => Promise<Item[]>;
 }
 
 // 検索に使う欄。weight は当たったときの点数の重み。

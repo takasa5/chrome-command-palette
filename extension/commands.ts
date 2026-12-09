@@ -9,20 +9,47 @@ import { planMergeWindows } from "./merge-windows.ts";
 import { addToReadingList, markAsRead, readingListScope } from "./reading-list.ts";
 import { planDomainSort } from "./sort-tabs.ts";
 import { findStaleTabs, getStaleSettings } from "./stale-tabs.ts";
+import type { Item, Scope } from "./search.ts";
 import { closeCurrentTabGroup, closeTabGroupScope, groupTabScope, groupTabsByDomain, isGrouped, setTabGroupsCollapsed, ungroupTab } from "./tab-groups.ts";
 
-const chromePage = (id, title, ja, keywords, url, featured = false) => ({
+// コマンドの実行に渡す、パレットの状態と操作。palette.ts が作る。
+export interface Context {
+  // パレットのタブ。ページに重ねたときは、重ねたページのタブ。
+  self: TabWithId;
+  // パレットのウィンドウのタブ。パレットのタブは入らない。
+  windowTabs: TabWithId[];
+  // パレットを開く直前に見ていたタブと、その前に見ていたタブ。
+  target: TabWithId | null;
+  nextTarget: TabWithId | null;
+  isPalette: (tab: chrome.tabs.Tab) => boolean;
+  navigate: (url: string) => Promise<unknown>;
+  pageTabId: () => Promise<number | undefined>;
+  leave: (focusTabId?: number | null) => Promise<void>;
+  openTab: (tab: chrome.tabs.Tab) => Promise<unknown>;
+  enterScope: (scope: Scope) => void;
+}
+
+// needsTarget のコマンドに渡す文脈。対象のタブがあるときだけ出すので、target は null にならない。
+type TargetContext = Context & { target: TabWithId };
+
+// chrome.tabs.query などで得たタブ。id は、セッションから戻したタブなどにしかない場合を除き、必ずある。
+type TabWithId = chrome.tabs.Tab & { id: number };
+
+const chromePage = (id: string, title: string, ja: string, keywords: string[], url: string, featured = false): Command => ({
   id,
   title,
   ja,
   keywords,
   featured,
-  run: (ctx) => ctx.navigate(url),
+  run: (ctx: Context) => ctx.navigate(url),
 });
 
 // パレットの候補に出すコマンド。enabledBy のコマンドは、設定（settings）でそのキーが false なら出さない。
 // needsGroupedTarget のコマンドは、対象のタブ（target）がグループに入っているときだけ出す。
-export function availableCommands(commands, { target = null, settings = {} }) {
+export function availableCommands(
+  commands: Command[],
+  { target = null, settings = {} }: { target?: chrome.tabs.Tab | null; settings?: Record<string, boolean | undefined> },
+) {
   return commands.filter(
     (command) =>
       (!command.needsTarget || target) &&
@@ -37,26 +64,28 @@ export async function getNewWindowPins() {
 }
 
 // パレットのあるウィンドウ以外の、閉じるウィンドウの ID。
-export function otherWindowIds(windows, selfWindowId) {
-  return windows.filter((win) => win.id !== selfWindowId).map((win) => win.id);
+export function otherWindowIds(windows: chrome.windows.Window[], selfWindowId: number) {
+  return windows.filter((win) => win.id !== selfWindowId).map((win) => win.id!);
 }
 
 // 対象のタブ（target）より左側（side が "left"）か右側（"right"）の、固定していないタブの ID。
-export function sideTabIds(windowTabs, target, side) {
-  const isSide = side === "left" ? (tab) => tab.index < target.index : (tab) => tab.index > target.index;
-  return windowTabs.filter((tab) => isSide(tab) && !tab.pinned).map((tab) => tab.id);
+export function sideTabIds(windowTabs: chrome.tabs.Tab[], target: chrome.tabs.Tab, side: "left" | "right") {
+  const isSide = side === "left" ? (tab: chrome.tabs.Tab) => tab.index < target.index : (tab: chrome.tabs.Tab) => tab.index > target.index;
+  return windowTabs.filter((tab) => isSide(tab) && !tab.pinned).map((tab) => tab.id!);
 }
 
 // 対象のタブ（target）以外の、固定していないタブの ID。
-export function otherTabIds(windowTabs, target) {
-  return windowTabs.filter((tab) => tab.id !== target.id && !tab.pinned).map((tab) => tab.id);
+export function otherTabIds(windowTabs: chrome.tabs.Tab[], target: chrome.tabs.Tab) {
+  return windowTabs.filter((tab) => tab.id !== target.id && !tab.pinned).map((tab) => tab.id!);
 }
 
 // 対象のタブ（target）を動かす先の index（chrome.tabs.move に渡す値）。動かせないときは null。
 // where は "left"（1 つ左）、"right"（1 つ右）、"start"（先頭）、"end"（末尾）。
 // 固定したタブは固定したタブの中で、それ以外はそれ以外の中で動かす。
 // windowTabs にパレットのタブは入らないので、隣のタブの index を使い、パレットを挟んでいても 1 つずつ動く。
-export function tabMoveIndex(windowTabs, target, where) {
+type MoveTo = "left" | "right" | "start" | "end";
+
+export function tabMoveIndex(windowTabs: chrome.tabs.Tab[], target: chrome.tabs.Tab, where: MoveTo) {
   const area = windowTabs.filter((tab) => tab.pinned === target.pinned).sort((a, b) => a.index - b.index);
   const at = area.findIndex((tab) => tab.id === target.id);
   if (at === -1) return null;
@@ -67,31 +96,34 @@ export function tabMoveIndex(windowTabs, target, where) {
 
 // action を実行してから、パレットを閉じて対象のタブ（ctx.target）へ戻るコマンドの run。
 // action が失敗したときは閉じず、パレットにエラーを出す。
-export const thenLeave = (action) => async (ctx) => {
-  await action(ctx);
-  await ctx.leave();
-};
+export const thenLeave =
+  <C extends Context>(action: (ctx: C) => unknown) =>
+  async (ctx: C) => {
+    await action(ctx);
+    await ctx.leave();
+  };
 
-const moveTab = (where) =>
-  thenLeave(async (ctx) => {
+const moveTab = (where: MoveTo) =>
+  thenLeave(async (ctx: TargetContext) => {
     const index = tabMoveIndex(ctx.windowTabs, ctx.target, where);
     if (index !== null) await chrome.tabs.move(ctx.target.id, { index });
   });
 
-const zoomBy = (factor) =>
-  thenLeave(async (ctx) => {
+const zoomBy = (factor: number) =>
+  thenLeave(async (ctx: TargetContext) => {
     const zoom = await chrome.tabs.getZoom(ctx.target.id);
     await chrome.tabs.setZoom(ctx.target.id, zoom * factor);
   });
 
 // パレットのウィンドウを state（"fullscreen" や "maximized"）と通常の大きさとで切り替える。
-const toggleWindowState = (state) =>
-  thenLeave(async (ctx) => {
+const toggleWindowState = (state: "fullscreen" | "maximized") =>
+  thenLeave(async (ctx: Context) => {
     const win = await chrome.windows.get(ctx.self.windowId);
-    await chrome.windows.update(win.id, { state: win.state === state ? "normal" : state });
+    await chrome.windows.update(win.id!, { state: win.state === state ? "normal" : state });
   });
 
-// パレットのコマンド。ctx はパレットが渡す実行の文脈（palette.ts の commandContext）。
+// パレットのコマンド。ctx はパレットが渡す実行の文脈（Context）。
+// needsTarget のコマンドは対象のタブがあるときだけ出すので、run は target のある文脈（TargetContext）を受け取る。
 export type Command = {
   id: string;
   title: string;
@@ -99,10 +131,10 @@ export type Command = {
   keywords: string[];
   featured?: boolean;
   enabledBy?: string;
-  needsTarget?: boolean;
-  needsGroupedTarget?: boolean;
-  run: (ctx: any) => unknown;
-};
+} & (
+  | { needsTarget: true; needsGroupedTarget?: boolean; run: (ctx: TargetContext) => unknown }
+  | { needsTarget?: false; needsGroupedTarget?: undefined; run: (ctx: Context) => unknown }
+);
 
 export const COMMANDS: Command[] = [
   {
@@ -113,10 +145,10 @@ export const COMMANDS: Command[] = [
     featured: true,
     run: thenLeave(async (ctx) => {
       const pins = (await getNewWindowPins()) ? ctx.windowTabs.filter((t) => t.pinned) : [];
-      const { id: windowId } = await chrome.windows.create();
+      const { id: windowId } = (await chrome.windows.create())!;
       // 並び順を保つため、1 つずつ開く。file: などオリジンを持たないページはそのまま開く。
       for (const pin of pins) {
-        const { origin } = new URL(pin.url);
+        const { origin } = new URL(pin.url!);
         await chrome.tabs.create({ windowId, url: origin === "null" ? pin.url : origin, pinned: true, active: false });
       }
     }),
@@ -147,7 +179,7 @@ export const COMMANDS: Command[] = [
       const closed = await chrome.sessions.getRecentlyClosed();
       const entry = closed.find((c) => !c.tab || !ctx.isPalette(c.tab));
       if (!entry) throw new Error(t("noClosedTabs"));
-      await chrome.sessions.restore((entry.tab ?? entry.window).sessionId);
+      await chrome.sessions.restore((entry.tab ?? entry.window)!.sessionId);
       await ctx.leave(null);
     },
   },
@@ -197,7 +229,7 @@ export const COMMANDS: Command[] = [
       const { staleHours: hours, staleIncludePinned: includePinned, staleIncludeGrouped: includeGrouped } = settings;
       const stale = findStaleTabs(tabs, { now: Date.now(), hours, leftAt: leftAt as Record<number, number>, keepTabId: ctx.target?.id, includePinned, includeGrouped });
       if (stale.length === 0) throw new Error(t("noStaleTabs", hours));
-      await chrome.tabs.remove(stale.map((tab) => tab.id));
+      await chrome.tabs.remove(stale.map((tab) => tab.id!));
     }),
   },
   {
@@ -209,7 +241,7 @@ export const COMMANDS: Command[] = [
       const tabs = (await chrome.tabs.query({})).filter((tab) => !ctx.isPalette(tab));
       const duplicates = findDuplicateTabs(tabs, { keepTabIds: [ctx.self.id, ctx.target?.id] });
       if (duplicates.length === 0) throw new Error(t("noDuplicateTabs"));
-      await chrome.tabs.remove(duplicates.map((tab) => tab.id));
+      await chrome.tabs.remove(duplicates.map((tab) => tab.id!));
     }),
   },
   {
@@ -314,7 +346,7 @@ export const COMMANDS: Command[] = [
     needsTarget: true,
     run: async (ctx) => {
       const tab = await chrome.tabs.duplicate(ctx.target.id);
-      await ctx.leave(tab.id);
+      await ctx.leave(tab!.id);
     },
   },
   {
@@ -448,7 +480,7 @@ export const COMMANDS: Command[] = [
     ja: "URL をコピー",
     keywords: ["link", "コピー"],
     needsTarget: true,
-    run: thenLeave((ctx) => navigator.clipboard.writeText(ctx.target.url)),
+    run: thenLeave((ctx) => navigator.clipboard.writeText(ctx.target.url ?? "")),
   },
   {
     id: "bookmark",
@@ -549,10 +581,10 @@ export const COMMANDS: Command[] = [
       // 最大化やフルスクリーンのままでは動かせないので、元の大きさに戻してから動かし、状態を戻す。
       const { state } = win;
       const restore = state === "maximized" || state === "fullscreen";
-      const bounds = (restore ? await chrome.windows.update(win.id, { state: "normal" }) : win) as chrome.system.display.Bounds;
+      const bounds = (restore ? await chrome.windows.update(win.id!, { state: "normal" }) : win) as chrome.system.display.Bounds;
       const from = displayOf(usableDisplays(displays), bounds);
-      await chrome.windows.update(win.id, boundsOnDisplay(bounds, from, move.to));
-      if (restore) await chrome.windows.update(win.id, { state });
+      await chrome.windows.update(win.id!, boundsOnDisplay(bounds, from, move.to));
+      if (restore) await chrome.windows.update(win.id!, { state });
     }),
   },
   chromePage("history", "History", "履歴", ["りれき"], "chrome://history", true),

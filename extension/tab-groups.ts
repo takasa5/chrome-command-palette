@@ -1,19 +1,20 @@
 // タブグループの操作。名前や色を付けるのに tabGroups 権限を使う。
 
 import { t } from "./i18n.ts";
-import { normalize, scoreFields } from "./search.ts";
+import type { Context } from "./commands.ts";
+import { normalize, scoreFields, type Item, type Scope } from "./search.ts";
 
 // chrome.tabGroups.TAB_GROUP_ID_NONE と同じ値。テストでも使えるよう、ここに持つ。
 export const NO_GROUP = -1;
 
 // コマンドを出すかの判定と、実行するときの確認で同じものを使う。
-export function isGrouped(tab) {
+export function isGrouped(tab: Pick<chrome.tabs.Tab, "groupId">) {
   return tab.groupId !== undefined && tab.groupId !== NO_GROUP;
 }
 
 // グループ名にするドメイン。http と https のページだけを対象にし、先頭の www. は外す。
-export function groupDomain(url) {
-  if (!URL.canParse(url ?? "")) return null;
+export function groupDomain(url: string | null | undefined) {
+  if (!url || !URL.canParse(url)) return null;
   const { protocol, hostname } = new URL(url);
   if (!/^https?:$/.test(protocol) || !hostname) return null;
   return hostname.replace(/^www\./, "");
@@ -23,16 +24,24 @@ export function groupDomain(url) {
 // 固定したタブと、すでにグループに入っているタブは動かさない。
 // 同じ名前のグループがあればそこへ入れ、なければ 2 つ以上あるドメインだけで新しいグループを作る。
 // 返す順は、ドメインのタブが最初に出てくる順。
-export function planDomainGroups(tabs, groups = []) {
-  const byDomain = new Map();
+interface DomainGroupPlan {
+  title: string;
+  // chrome.tabs.group は空の配列を受け付けない。
+  tabIds: [number, ...number[]];
+  groupId?: number;
+}
+
+export function planDomainGroups(tabs: chrome.tabs.Tab[], groups: chrome.tabGroups.TabGroup[] = []) {
+  const byDomain = new Map<string, [number, ...number[]]>();
   for (const tab of [...tabs].sort((a, b) => a.index - b.index)) {
     if (tab.pinned || isGrouped(tab)) continue;
     const domain = groupDomain(tab.pendingUrl || tab.url);
     if (!domain) continue;
-    if (!byDomain.has(domain)) byDomain.set(domain, []);
-    byDomain.get(domain).push(tab.id);
+    const tabIds = byDomain.get(domain);
+    if (tabIds) tabIds.push(tab.id!);
+    else byDomain.set(domain, [tab.id!]);
   }
-  const plans = [];
+  const plans: DomainGroupPlan[] = [];
   for (const [domain, tabIds] of byDomain) {
     const groupId = groups.find((group) => group.title === domain)?.id;
     if (groupId === undefined && tabIds.length < 2) continue;
@@ -41,7 +50,7 @@ export function planDomainGroups(tabs, groups = []) {
   return plans;
 }
 
-async function groupTab(ctx, title) {
+async function groupTab(ctx: Context, title: string) {
   if (!ctx.target) throw new Error(t("noTabToGroup"));
   if (ctx.target.pinned) throw new Error(t("cannotGroupPinnedTab"));
   const groupId = await chrome.tabs.group({ tabIds: [ctx.target.id], createProperties: { windowId: ctx.target.windowId } });
@@ -49,7 +58,7 @@ async function groupTab(ctx, title) {
   await ctx.leave();
 }
 
-export async function ungroupTab(ctx) {
+export async function ungroupTab(ctx: Context) {
   if (!ctx.target || !isGrouped(ctx.target)) throw new Error(t("tabNotInGroup"));
   await chrome.tabs.ungroup(ctx.target.id);
   await ctx.leave();
@@ -57,52 +66,58 @@ export async function ungroupTab(ctx) {
 
 // ウィンドウのグループを、タブの並びで先に出てくる順に返す。タブのないグループは出さない。
 // query があれば、グループの名前とタブのタイトルで絞り込む。
-export function listTabGroups(query, groups, tabs) {
+interface ListedTabGroup {
+  group: chrome.tabGroups.TabGroup;
+  tabIds: number[];
+  tabTitles: string[];
+}
+
+export function listTabGroups(query: string, groups: chrome.tabGroups.TabGroup[], tabs: chrome.tabs.Tab[]) {
   const sorted = [...tabs].sort((a, b) => a.index - b.index);
-  const listed = [];
+  const listed: ListedTabGroup[] = [];
   for (const tab of sorted) {
     if (!isGrouped(tab) || listed.some((entry) => entry.group.id === tab.groupId)) continue;
     const group = groups.find((g) => g.id === tab.groupId);
     if (!group) continue;
     const members = sorted.filter((other) => other.groupId === group.id);
-    listed.push({ group, tabIds: members.map((other) => other.id), tabTitles: members.map((other) => other.title ?? "") });
+    listed.push({ group, tabIds: members.map((other) => other.id!), tabTitles: members.map((other) => other.title ?? "") });
   }
   if (!normalize(query)) return listed;
   return listed.filter(({ group, tabTitles }) => scoreFields(query, [{ text: group.title ?? "" }, ...tabTitles.map((text) => ({ text, weight: 0.5 }))], { fuzzy: true }) > 0);
 }
 
 // タブを閉じたあとに移るタブ。preferredId のタブが残るならそこへ、閉じるなら残るタブのうち最後に見ていたタブへ移る。
-export function focusAfterClosing(tabs, closedIds, preferredId) {
-  const closed = new Set(closedIds);
+export function focusAfterClosing(tabs: chrome.tabs.Tab[], closedIds: number[], preferredId: number | null | undefined) {
+  const closed = new Set<number | undefined>(closedIds);
   if (preferredId !== undefined && preferredId !== null && !closed.has(preferredId)) return preferredId;
-  const rest = tabs.filter((tab) => !closed.has(tab.id)).sort((a, b) => b.lastAccessed - a.lastAccessed);
+  const rest = tabs.filter((tab) => !closed.has(tab.id)).sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0));
   return rest[0]?.id ?? null;
 }
 
 // groupId のグループに入っているタブの ID。
-export function groupTabIds(tabs, groupId) {
-  return tabs.filter((tab) => tab.groupId === groupId).map((tab) => tab.id);
+export function groupTabIds(tabs: chrome.tabs.Tab[], groupId: number) {
+  return tabs.filter((tab) => tab.groupId === groupId).map((tab) => tab.id!);
 }
 
-async function closeTabs(ctx, tabIds) {
+async function closeTabs(ctx: Context, tabIds: number[]) {
   const focusTabId = focusAfterClosing(ctx.windowTabs, tabIds, ctx.target?.id);
   await chrome.tabs.remove(tabIds);
   await ctx.leave(focusTabId);
 }
 
 // 今のタブが入っているグループのタブを、まとめて閉じる。
-export async function closeCurrentTabGroup(ctx) {
+export async function closeCurrentTabGroup(ctx: Context) {
   if (!ctx.target || !isGrouped(ctx.target)) throw new Error(t("tabNotInGroup"));
   await closeTabs(ctx, groupTabIds(ctx.windowTabs, ctx.target.groupId));
 }
 
 // コマンドから入り、パレットのウィンドウのグループを選んで閉じる。
-export const closeTabGroupScope = (windowId) => ({
+export const closeTabGroupScope = (windowId: number): Scope => ({
   keyword: "",
   get title() {
     return t("closeTabGroupTitle");
   },
-  search: async (query) => {
+  search: async (query): Promise<Item[]> => {
     const [groups, tabs] = await Promise.all([chrome.tabGroups.query({ windowId }), chrome.tabs.query({ windowId })]);
     // グループがないときだけ知らせる。絞り込んで合うものがないときは、他の絞り込みと同じく何も出さない。
     if (listTabGroups("", groups, tabs).length === 0) {
@@ -120,13 +135,13 @@ export const closeTabGroupScope = (windowId) => ({
 
 // 折りたたむ（collapsed が true）か展開する（false）グループの ID。すでにその状態のグループは除く。
 // 折りたたむときは、対象のタブ（target）が入っているグループを除く。見ていたタブが隠れて、別のタブへ切り替わらないようにするため。
-export function groupsToSetCollapsed(groups, target, collapsed) {
+export function groupsToSetCollapsed(groups: chrome.tabGroups.TabGroup[], target: chrome.tabs.Tab | null, collapsed: boolean) {
   const keepId = collapsed && target && isGrouped(target) ? target.groupId : null;
   return groups.filter((group) => Boolean(group.collapsed) !== collapsed && group.id !== keepId).map((group) => group.id);
 }
 
 // パレットのウィンドウのグループを、まとめて折りたたむか展開する。
-export const setTabGroupsCollapsed = (collapsed) => async (ctx) => {
+export const setTabGroupsCollapsed = (collapsed: boolean) => async (ctx: Context) => {
   const groups = await chrome.tabGroups.query({ windowId: ctx.self.windowId });
   const groupIds = groupsToSetCollapsed(groups, ctx.target, collapsed);
   if (groupIds.length === 0) throw new Error(t(collapsed ? "noTabGroupsToCollapse" : "noTabGroupsToExpand"));
@@ -134,7 +149,7 @@ export const setTabGroupsCollapsed = (collapsed) => async (ctx) => {
   await ctx.leave();
 };
 
-export async function groupTabsByDomain(ctx) {
+export async function groupTabsByDomain(ctx: Context) {
   const groups = await chrome.tabGroups.query({ windowId: ctx.self.windowId });
   const plans = planDomainGroups(ctx.windowTabs, groups);
   if (plans.length === 0) throw new Error(t("noTabsToGroupByDomain"));
@@ -150,12 +165,12 @@ export async function groupTabsByDomain(ctx) {
 }
 
 // コマンドから入り、入力した語を新しいグループの名前にする。空のまま Enter なら名前なしで作る。
-export const groupTabScope = {
+export const groupTabScope: Scope = {
   keyword: "",
   get title() {
     return t("groupTabTitle");
   },
-  search: async (query) => {
+  search: async (query): Promise<Item[]> => {
     const title = query.trim();
     return [
       {
