@@ -52,3 +52,7 @@ test("巻き込む設定がオンでも、しきい値に届かないタブ、�
   assert.deepEqual(ids([tab(1, 5, { pinned: true }), tab(2, 5, { groupId: 42 })], options), []);
   assert.deepEqual(ids([tab(1, 7, { pinned: true, active: true }), tab(2, 7, { groupId: 42, audible: true })], options), []);
 });
+
+test("lastAccessed がないタブは閉じない", () => {
+  assert.deepEqual(ids([tab(1, 7, { lastAccessed: undefined }), tab(2, 7)]), [2]);
+});
