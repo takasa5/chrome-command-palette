@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "build": "node scripts/build.js",
+    "build": "node scripts/build.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
     "lint": "eslint extension",
     "knip": "knip",
@@ -15,14 +15,15 @@
     "e2e:property": "npm run build && node --test --test-concurrency=1 --test-timeout=60000 \"e2e/property/*.e2e.ts\"",
     "e2e:walk": "node e2e/graph/scripts/walk.ts",
     "model": "node e2e/graph/scripts/build.ts",
-    "icons": "node scripts/store/icons.js",
-    "store-assets": "npm run build && node scripts/store/screenshots.js && node scripts/store/promo.js",
-    "package": "npm run build && node scripts/store/package.js"
+    "icons": "node scripts/store/icons.ts",
+    "store-assets": "npm run build && node scripts/store/screenshots.ts && node scripts/store/promo.ts",
+    "package": "npm run build && node scripts/store/package.ts"
   },
   "devDependencies": {
     "@informalsystems/quint": "0.34.0",
     "@mdn/browser-compat-data": "8.1.12",
     "@types/chrome": "0.3.10",
+    "@types/estree": "1.0.11",
     "@types/node": "24.19.4",
     "eslint": "10.16.0",
     "fast-check": "4.11.0",

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { readmeDifferences, readmeStructure } from "../scripts/check/readme-structure.js";
+import { readmeDifferences, readmeStructure } from "../scripts/check/readme-structure.ts";
 
 const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 

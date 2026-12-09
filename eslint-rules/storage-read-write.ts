@@ -2,25 +2,30 @@
 // 読み出しと書き込みが別のページで並んで動くと、古い値で上書きしてしまうため。
 // 同じ関数の中で chrome.storage.<area>.get と set／remove／clear の両方を呼んでいたら知らせる。
 
+import type { Rule } from "eslint";
+import type { CallExpression, Expression, Super } from "estree";
+
 const WRITES = new Set(["set", "remove", "clear"]);
 
-/**
- * chrome.storage.<area>.<method>(...) の呼び出しなら、area と method を返す。
- * @param {any} node CallExpression
- * @returns {{ area: string, method: string } | undefined}
- */
-function storageCall(node) {
-  const callee = node.callee;
-  if (callee?.type !== "MemberExpression" || callee.computed) return undefined;
-  const area = callee.object;
-  if (area?.type !== "MemberExpression" || area.computed) return undefined;
-  const storage = area.object;
-  if (storage?.type !== "MemberExpression" || storage.computed || storage.property.name !== "storage") return undefined;
-  if (storage.object?.type !== "Identifier" || storage.object.name !== "chrome") return undefined;
-  return { area: area.property.name, method: callee.property.name };
+// プロパティを . で読む式（a.b）なら、プロパティの名前を返す。
+function memberName(node: Expression | Super) {
+  return node.type === "MemberExpression" && !node.computed && node.property.type === "Identifier" ? node.property.name : undefined;
 }
 
-/** @type {import("eslint").Rule.RuleModule} */
+// chrome.storage.<area>.<method>(...) の呼び出しなら、area と method を返す。
+function storageCall(node: CallExpression): { area: string; method: string } | undefined {
+  const callee = node.callee;
+  const method = memberName(callee);
+  if (callee.type !== "MemberExpression" || method === undefined) return undefined;
+  const area = callee.object;
+  const areaName = memberName(area);
+  if (area.type !== "MemberExpression" || areaName === undefined) return undefined;
+  const storage = area.object;
+  if (storage.type !== "MemberExpression" || memberName(storage) !== "storage") return undefined;
+  if (storage.object.type !== "Identifier" || storage.object.name !== "chrome") return undefined;
+  return { area: areaName, method };
+}
+
 export default {
   meta: {
     type: "problem",
@@ -32,10 +37,10 @@ export default {
     },
   },
   create(context) {
-    const stack = [];
+    const stack: { reads: Set<string>; writes: { area: string; node: CallExpression }[] }[] = [];
     const enter = () => stack.push({ reads: new Set(), writes: [] });
     const exit = () => {
-      const { reads, writes } = stack.pop();
+      const { reads, writes } = stack.pop()!;
       for (const write of writes) {
         if (reads.has(write.area)) context.report({ node: write.node, messageId: "readWrite", data: { area: write.area } });
       }
@@ -48,10 +53,10 @@ export default {
       CallExpression(node) {
         const call = storageCall(node);
         if (!call) return;
-        const scope = stack.at(-1);
+        const scope = stack.at(-1)!;
         if (call.method === "get") scope.reads.add(call.area);
         else if (WRITES.has(call.method)) scope.writes.push({ area: call.area, node });
       },
     };
   },
-};
+} satisfies Rule.RuleModule;

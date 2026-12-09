@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { listingDifferences, listingPermissions, manifestPermissions, privacyDifferences } from "../scripts/check/permissions.js";
+import { listingDifferences, listingPermissions, manifestPermissions, privacyDifferences } from "../scripts/check/permissions.ts";
 
 const read = (file: string) => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 

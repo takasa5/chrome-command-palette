@@ -2,40 +2,44 @@
 // 対応バージョンは MDN の browser-compat-data（@mdn/browser-compat-data）から引く。
 // eslint-plugin-compat は API の一覧が古く、Chrome 110 以降に入った API（URL.parse、Set の union など）を見分けられないため、自前で引く。
 import bcd from "@mdn/browser-compat-data" with { type: "json" };
+import type { Rule, Scope } from "eslint";
+import type { Identifier, MemberExpression, Node } from "estree";
+
+// browser-compat-data の項目（__compat と、名前ごとの子の項目を持つ）。名前で自由に引くので any にする。
+type CompatNode = any;
+interface Found {
+  id: string;
+  node: CompatNode;
+}
 
 // インスタンスとして使うグローバル変数と、その型の名前
-const INSTANCES = { navigator: "Navigator", document: "Document", window: "Window", self: "Window", globalThis: "Window" };
+const INSTANCES: Record<string, string> = { navigator: "Navigator", document: "Document", window: "Window", self: "Window", globalThis: "Window" };
 
 /**
  * browser-compat-data の 1 項目から、Chrome で使えるようになったバージョンを返す。
  * フラグや接頭辞つき、一部だけの実装、削除済みは数えない。分からないときは undefined、Chrome にないときは Infinity。
- * @param {any} node browser-compat-data の項目（__compat を持つもの）
- * @returns {number | undefined}
  */
-export function chromeVersionAdded(node) {
+export function chromeVersionAdded(node: CompatNode): number | undefined {
   const support = node?.__compat?.support?.chrome;
   if (!support) return undefined;
   const statements = (Array.isArray(support) ? support : [support]).filter(
-    (s) => !s.flags && !s.prefix && !s.alternative_name && !s.partial_implementation && s.version_removed === undefined,
+    (s: CompatNode) => !s.flags && !s.prefix && !s.alternative_name && !s.partial_implementation && s.version_removed === undefined,
   );
   if (statements.length === 0) return Infinity;
-  const versions = statements.map((s) => s.version_added);
+  const versions: unknown[] = statements.map((s: CompatNode) => s.version_added);
   if (versions.some((v) => v === null || v === true)) return undefined;
-  const numbers = versions.filter((v) => typeof v === "string" && /\d/.test(v)).map((v) => Number.parseFloat(v.replace(/^≤/, "")));
+  const numbers = versions.filter((v): v is string => typeof v === "string" && /\d/.test(v)).map((v) => Number.parseFloat(v.replace(/^≤/, "")));
   return numbers.length ? Math.min(...numbers) : Infinity;
 }
 
 /**
  * グローバルの名前と、続くプロパティの名前から、browser-compat-data の項目を探す。
- * @param {string} global グローバル変数の名前（URL、Set、navigator、chrome など）
- * @param {string[]} properties 続くプロパティの名前。空ならグローバル変数そのもの
- * @param {any} data browser-compat-data
- * @returns {{ id: string, node: any } | undefined}
+ * global はグローバル変数の名前（URL、Set、navigator、chrome など）、properties は続くプロパティの名前。空ならグローバル変数そのもの。
  */
-export function findCompat(global, properties, data = bcd) {
+export function findCompat(global: string, properties: string[], data: CompatNode = bcd): Found | undefined {
   if (global === "chrome") {
     let node = data.webextensions.api;
-    const path = [];
+    const path: string[] = [];
     for (const name of properties) {
       if (!node[name]) break;
       node = node[name];
@@ -60,19 +64,22 @@ export function findCompat(global, properties, data = bcd) {
   return node ? { id: `${global}.${property}`, node } : undefined;
 }
 
+// 同じ名前のメソッドを持つもの。area は組み込み（builtin）、Web API（api）、拡張機能の API（webextensions）のどれか。
+interface Method extends Found {
+  area: "builtin" | "api" | "webextensions";
+}
+
 /**
  * 型の分からない値のメソッド（new Set().union() など）について、同じ名前のメソッドを持つ組み込み、Web API、拡張機能の API を集める。
- * @param {any} data browser-compat-data
- * @returns {Map<string, { id: string, node: any }[]>}
  */
-export function methodIndex(data = bcd) {
-  const index = new Map();
-  const add = (owners, area) => {
-    for (const [owner, members] of Object.entries(owners)) {
-      for (const [name, node] of Object.entries(members)) {
+export function methodIndex(data: CompatNode = bcd) {
+  const index = new Map<string, Method[]>();
+  const add = (owners: CompatNode, area: Method["area"]) => {
+    for (const [owner, members] of Object.entries<CompatNode>(owners)) {
+      for (const [name, node] of Object.entries<CompatNode>(members)) {
         if (name === "__compat" || name.endsWith("_static") || name === owner || !node?.__compat) continue;
         if (!index.has(name)) index.set(name, []);
-        index.get(name).push({ id: `${owner}.prototype.${name}`, node, area });
+        index.get(name)!.push({ id: `${owner}.prototype.${name}`, node, area });
       }
     }
   };
@@ -86,15 +93,12 @@ export function methodIndex(data = bcd) {
 /**
  * 型の分からない値で name というメソッドを呼んだとき、それが新しい組み込みのメソッドかを判定する。
  * 同じ名前を持つ組み込みがあり、同じ名前の組み込み、Web API、拡張機能の API がどれも minimum より新しいときだけ、そのうち最も古いものを返す。
- * @param {string} name
- * @param {number} minimum
- * @param {Map<string, { id: string, node: any, area: string }[]>} index methodIndex の結果
- * @returns {{ id: string, version: number } | undefined}
+ * index は methodIndex の結果。
  */
-export function newerMethod(name, minimum, index) {
+export function newerMethod(name: string, minimum: number, index: Map<string, Method[]>) {
   const entries = index.get(name) ?? [];
   if (!entries.some((entry) => entry.area === "builtin")) return undefined;
-  let oldest;
+  let oldest: { id: string; version: number } | undefined;
   for (const entry of entries) {
     const version = chromeVersionAdded(entry.node);
     if (version === undefined || version <= minimum) return undefined;
@@ -103,7 +107,6 @@ export function newerMethod(name, minimum, index) {
   return oldest;
 }
 
-/** @type {import("eslint").Rule.RuleModule} */
 export default {
   meta: {
     type: "problem",
@@ -115,8 +118,8 @@ export default {
     },
   },
   create(context) {
-    const { minimum } = context.options[0];
-    const check = (node, global, properties) => {
+    const { minimum } = context.options[0] as { minimum: number };
+    const check = (node: Node, global: string, properties: string[]) => {
       const found = findCompat(global, properties);
       if (!found) return;
       const version = chromeVersionAdded(found.node);
@@ -124,11 +127,11 @@ export default {
       if (version === Infinity) context.report({ node, messageId: "missing", data: { id: found.id } });
       else context.report({ node, messageId: "newer", data: { id: found.id, version: String(version), minimum: String(minimum) } });
     };
-    let index;
+    let index: Map<string, Method[]> | undefined;
     // 宣言していない名前（グローバル）か
-    const isGlobal = (node) => {
+    const isGlobal = (node: Node) => {
       if (node.type !== "Identifier") return false;
-      for (let scope = context.sourceCode.getScope(node); scope; scope = scope.upper) {
+      for (let scope: Scope.Scope | null = context.sourceCode.getScope(node); scope; scope = scope.upper) {
         const variable = scope.set.get(node.name);
         if (variable) return variable.defs.length === 0;
       }
@@ -136,7 +139,7 @@ export default {
     };
     return {
       // 型の分からない値のメソッド呼び出し。グローバルから始まるもの（URL.parse など）は Program:exit で見る
-      "CallExpression > MemberExpression.callee"(node) {
+      "CallExpression > MemberExpression.callee"(node: MemberExpression & Rule.NodeParentExtension) {
         if (node.computed || node.property.type !== "Identifier" || isGlobal(node.object)) return;
         index ??= methodIndex();
         const found = newerMethod(node.property.name, minimum, index);
@@ -149,12 +152,14 @@ export default {
         const builtins = scope.variables.filter((variable) => variable.defs.length === 0).flatMap((variable) => variable.references);
         for (const reference of [...scope.through, ...builtins]) {
           // TypeScript の型の中の名前（chrome.tabs.Tab や Promise<T>）は、実行時に API を使わないので見ない
-          if (reference.isTypeReference && !reference.isValueReference) continue;
-          const identifier = reference.identifier;
-          const properties = [];
-          let node = identifier;
+          // isTypeReference と isValueReference は、typescript-eslint のパーサーが参照に足す。
+          const { isTypeReference, isValueReference } = reference as { isTypeReference?: boolean; isValueReference?: boolean };
+          if (isTypeReference && !isValueReference) continue;
+          const identifier = reference.identifier as Identifier & Rule.NodeParentExtension;
+          const properties: string[] = [];
+          let node: Rule.Node = identifier;
           while (node.parent?.type === "MemberExpression" && node.parent.object === node && !node.parent.computed) {
-            properties.push(node.parent.property.name);
+            properties.push((node.parent.property as Identifier).name);
             node = node.parent;
           }
           if (properties.length === 0 || identifier.name !== "chrome") check(identifier, identifier.name, []);
@@ -163,4 +168,4 @@ export default {
       },
     };
   },
-};
+} satisfies Rule.RuleModule;

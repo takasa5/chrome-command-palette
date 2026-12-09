@@ -1,13 +1,13 @@
 import { describe, it } from "node:test";
 import { RuleTester } from "eslint";
-import rule from "../eslint-rules/storage-read-write.js";
+import rule from "../eslint-rules/storage-read-write.ts";
 
 RuleTester.describe = describe;
 RuleTester.it = it;
 RuleTester.itOnly = it.only;
 
 const tester = new RuleTester({ languageOptions: { ecmaVersion: "latest", sourceType: "module" } });
-const error = (area) => ({ messageId: "readWrite", data: { area } });
+const error = (area: string) => ({ messageId: "readWrite", data: { area } });
 
 tester.run("storage-read-write", rule, {
   valid: [

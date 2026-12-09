@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { networkAccess } from "../scripts/check/manifest-network.js";
+import { networkAccess } from "../scripts/check/manifest-network.ts";
 
 test("manifest.json に外部と通信できるようになる設定がない（拡張機能から外部にデータを送らない）", () => {
   const manifest = JSON.parse(readFileSync(new URL("../extension/manifest.json", import.meta.url), "utf8"));

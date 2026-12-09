@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { findMissingFiles, isPackageName, manifestReferences, selectPackageFiles, sourceReferences } from "../scripts/store/package-files.js";
+import { findMissingFiles, isPackageName, manifestReferences, selectPackageFiles, sourceReferences } from "../scripts/store/package-files.ts";
 
 test("selectPackageFiles は extension/ 直下のページとスクリプト、manifest.json、icons の PNG、_locales の文言だけを選ぶ", () => {
   const files = [

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import tseslint from "typescript-eslint";
-import chromeVersion from "./eslint-rules/chrome-version.js";
-import storageReadWrite from "./eslint-rules/storage-read-write.js";
+import chromeVersion from "./eslint-rules/chrome-version.ts";
+import storageReadWrite from "./eslint-rules/storage-read-write.ts";
 
 // 対象の Chrome のバージョンは manifest.json の minimum_chrome_version から決め、手で揃えなくて済むようにする
 const manifest = JSON.parse(readFileSync(new URL("./extension/manifest.json", import.meta.url), "utf8"));

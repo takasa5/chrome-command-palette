@@ -26,7 +26,7 @@ const base = `
   p { margin: 0; color: #b8c4e0; }
   kbd { padding: 1px 0.45em; border: 1px solid #5b6b91; border-radius: 0.33em; font: inherit; color: #f3f4f6; }`;
 
-const small = (tagline) => `<!doctype html>
+const small = (tagline: string) => `<!doctype html>
 <meta charset="utf-8">
 <style>${base}
   body { width: 440px; height: 280px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; }
@@ -41,7 +41,7 @@ ${svg}
 // screenshot-1.png（1280×800）のうち、パレットが写っている範囲。
 const PALETTE = { x: 258, y: 307, width: 766, height: 416 };
 
-const large = (tagline, shot, lang) => `<!doctype html>
+const large = (tagline: string, shot: string, lang: string) => `<!doctype html>
 <html lang="${lang}">
 <meta charset="utf-8">
 <style>${base}

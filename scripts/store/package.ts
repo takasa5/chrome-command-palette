@@ -2,7 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
-import { findMissingFiles, isPackageName, manifestReferences, selectPackageFiles, sourceReferences } from "./package-files.js";
+import { findMissingFiles, isPackageName, manifestReferences, selectPackageFiles, sourceReferences } from "./package-files.ts";
 
 const root = resolve(import.meta.dirname, "..", "..");
 const extension = join(root, "build", "extension");
