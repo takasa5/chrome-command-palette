@@ -60,7 +60,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
-      # manifest.json の minimum_chrome_version より新しい Chrome の API を使っていないか（eslint-rules/chrome-version.js）
+      # extension/ の lint。新しすぎる Chrome の API、外部への送信、storage の読み書きの場所など（eslint.config.js）
       - run: npm run lint
       # palette.md と paths.json がモデルから作り直したものと一致するか
       - run: npm run model
