@@ -268,9 +268,6 @@
   "sourcesLabel": {
     "message": "Show in palette results"
   },
-  "sourcesNote": {
-    "message": "Kinds of results to show as you type. Favorites and the open URL and search results always appear."
-  },
   "newWindowPinsLabel": {
     "message": "New Window also opens the current window's pinned tabs"
   },
