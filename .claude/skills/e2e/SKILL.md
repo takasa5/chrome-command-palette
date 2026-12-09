@@ -47,7 +47,7 @@ CI の `e2e-browser` ジョブ（Chromium と Edge で並列に流す）のそ�
 
 1. Chrome API に依存しない判断か → 単体テスト
 2. 画面の状態（開き方、フォルダ、絞り込み、入力）と、その間の移り方か → モデル（`palette.qnt`）に状態や操作を足す
-3. パレットを閉じないキーの効き方で、どの順で押しても成り立つべきことか → プロパティベース（`property/palette.e2e.js`）に操作か性質を足す
+3. パレットを閉じないキーの効き方で、どの順で押しても成り立つべきことか → プロパティベース（`property/palette.e2e.ts`）に操作か性質を足す
 4. それ以外で、ブラウザでしか確かめられず、壊れると困るものか → 例ベースで 1 本
 5. どれでもない → 足さない
 
@@ -55,21 +55,21 @@ CI の `e2e-browser` ジョブ（Chromium と Edge で並列に流す）のそ�
 
 ```
 e2e/
-  support/browser.js    共通。ブラウザの起動、テスト用ページ、キー操作、失敗時の画面の保存
+  support/browser.ts    共通。ブラウザの起動、テスト用ページ、キー操作、失敗時の画面の保存
   example/              例ベース。1 ファイルが 1 つの話題
   graph/                グラフベース
     palette.qnt         状態遷移のモデル
-    replay.e2e.js       操作列を実物で再生するテスト
+    replay.e2e.ts       操作列を実物で再生するテスト
     generated/          npm run model が作る。手で書き換えない
       palette.md        状態遷移図と遷移表。人が読むのはこれ
       paths.json        全遷移を通す操作列。CI はこれを再生する
     scripts/
-      build.js          generated/ を作る。シードを固定しているので、モデルが同じなら同じものができる
-      walk.js           乱数のシードを変えた長い操作列を作って再生する
-      traces.js         Quint を動かして操作列を取り出す
-      labels.js         操作と状態を人が読む言葉にする（図、表、テスト結果で使う）
+      build.ts          generated/ を作る。シードを固定しているので、モデルが同じなら同じものができる
+      walk.ts           乱数のシードを変えた長い操作列を作って再生する
+      traces.ts         Quint を動かして操作列を取り出す
+      labels.ts         操作と状態を人が読む言葉にする（図、表、テスト結果で使う）
   property/             プロパティベース
-    palette.e2e.js      操作、小さなモデル、確かめる性質
+    palette.e2e.ts      操作、小さなモデル、確かめる性質
   .output/<channel>/    失敗時の出力。chromium と msedge に分かれる（git に入れない。CI では artifact）
     example/            例ベースの失敗時の画面
     graph/              グラフベースの失敗時の画面（経路と何番目の操作か）
@@ -83,8 +83,8 @@ e2e/
 モデルを変えるときの手順：
 
 1. `palette.qnt` に状態や操作を足す。操作は `step` の `any` にも足す
-2. `scripts/labels.js` の `ACTIONS` に、操作の説明を足す。新しい状態が出るなら `describeScreen` も直す
-3. `replay.e2e.js` の `ACTIONS` に、実物での操作を足す。画面に新しい状態が出るなら `expectedScreen` も直す
+2. `scripts/labels.ts` の `ACTIONS` に、操作の説明を足す。新しい状態が出るなら `describeScreen` も直す
+3. `replay.e2e.ts` の `ACTIONS` に、実物での操作を足す。画面に新しい状態が出るなら `expectedScreen` も直す
 4. `npm run model` で `generated/` を作り直し、`palette.md` の図が意図どおりか読む
 5. `npm run e2e:graph` と `npm run e2e:walk` で通ることを確かめる
 
@@ -120,9 +120,9 @@ E2E は押したあとも画面がモデルの状態のまま（入力、パン�
 
 ## 落とし穴
 
-* **外へつながない**：`support/browser.js` の route が、どの URL にもタイトルだけのページを返す。拡張機能が開いたタブの最初の読み込みは route に届かないことがあるので、`--host-resolver-rules` で名前解決も止めている。外す前に、本物のサイトにつながらないか確かめる
+* **外へつながない**：`support/browser.ts` の route が、どの URL にもタイトルだけのページを返す。拡張機能が開いたタブの最初の読み込みは route に届かないことがあるので、`--host-resolver-rules` で名前解決も止めている。外す前に、本物のサイトにつながらないか確かめる
 * **Cmd+Shift+S は押せない**：ブラウザのショートカットは Playwright から押せないので、Service Worker で `chrome.commands.onCommand.dispatch` を呼ぶ。ドキュメントにない API なので、Chrome の更新で使えなくなったら、background.ts の処理を関数に切り出して呼ぶ形に変える
-* **重ねる先は host.test**：`activeTab` はショートカットを押したときしか付かず、拡張機能に `host_permissions` もない。`support/browser.js` はビルドした拡張機能（`build/extension/`）を一時フォルダへ写し、`manifest.json` に `https://host.test/*` の `host_permissions` を足して読み込む。重ねる先のページは `HOST_ORIGIN` に置く
-* **キーでタブが閉じる**：Enter や Esc でタブが閉じると、`page.keyboard.press` が失敗したり返ってこなかったりする。タブが閉じるキーは `support/browser.js` の `pressToClose` で押す。重ねたパレットを閉じるキーは `pressToCloseOverlay` で押す。パレットは keydown の処理の途中で閉じるよう頼むので、keydown の応答より先に iframe が外れると、keydown も keyup も返ってこない（CI でまれに起きる）。グラフベースでは、閉じる操作のキーは `replay.e2e.js` の `closeWith` で keydown だけを、応答を待たずに送る。閉じたかどうかは、そのあとで確かめる
+* **重ねる先は host.test**：`activeTab` はショートカットを押したときしか付かず、拡張機能に `host_permissions` もない。`support/browser.ts` はビルドした拡張機能（`build/extension/`）を一時フォルダへ写し、`manifest.json` に `https://host.test/*` の `host_permissions` を足して読み込む。重ねる先のページは `HOST_ORIGIN` に置く
+* **キーでタブが閉じる**：Enter や Esc でタブが閉じると、`page.keyboard.press` が失敗したり返ってこなかったりする。タブが閉じるキーは `support/browser.ts` の `pressToClose` で押す。重ねたパレットを閉じるキーは `pressToCloseOverlay` で押す。パレットは keydown の処理の途中で閉じるよう頼むので、keydown の応答より先に iframe が外れると、keydown も keyup も返ってこない（CI でまれに起きる）。グラフベースでは、閉じる操作のキーは `replay.e2e.ts` の `closeWith` で keydown だけを、応答を待たずに送る。閉じたかどうかは、そのあとで確かめる
 * **前のテストのタブが残る**：同じファイルのテストはブラウザを共有する。タブの名前はテストごとに変えるか、後片付けをする
 * **読み込み前に打ったキー**：重ねたパレットが読み込み終わる前のキーをためて渡す処理は、タイミング次第で通る道が変わるので E2E では確かめていない（`applyBufferedKeys` は単体テスト）

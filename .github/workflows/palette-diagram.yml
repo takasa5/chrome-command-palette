@@ -6,7 +6,7 @@ on:
   pull_request:
     paths:
       - e2e/graph/generated/palette.md
-      - e2e/graph/scripts/diagram-diff.js
+      - e2e/graph/scripts/diagram-diff.ts
       - .github/workflows/palette-diagram.yml
 
 permissions:
@@ -27,7 +27,7 @@ jobs:
       - name: 図を作る
         run: |
           git show "origin/${BASE_REF}:e2e/graph/generated/palette.md" > base.md 2>/dev/null || : > base.md
-          node e2e/graph/scripts/diagram-diff.js base.md e2e/graph/generated/palette.md > comment.md
+          node e2e/graph/scripts/diagram-diff.ts base.md e2e/graph/generated/palette.md > comment.md
         env:
           BASE_REF: ${{ github.base_ref }}
       - name: コメントする

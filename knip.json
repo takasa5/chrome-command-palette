@@ -8,9 +8,9 @@
     "extension/theme-init.ts",
     "extension/focus.ts",
     "extension/localize.ts",
-    "tests/**/*.test.js",
-    "e2e/**/*.e2e.js",
-    "e2e/graph/scripts/*.js",
+    "tests/**/*.test.ts",
+    "e2e/**/*.e2e.ts",
+    "e2e/graph/scripts/*.ts",
     "scripts/**/*.{js,mjs}",
     ".github/merge-gate/*.js"
   ],
