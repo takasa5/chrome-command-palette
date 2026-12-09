@@ -1,12 +1,12 @@
 ---
 name: pr-review
-description: このリポジトリで PR を作った後、merge-gate が「レビューをお願いします」と判定したときに使う。PR Lens（coldtea-pr-lens[bot]）のレビューを待ち、指摘ごとに対応するか決め、直したらコミットハッシュを添えて、対応しないなら理由を書いて、インラインコメントに返信する。ユーザーに「PR のコメントを読んで直して」と頼まれたときも使う。
+description: このリポジトリで PR を作った後に使う。PR Lens（coldtea-pr-lens[bot]）のレビューを待ち、指摘ごとに対応するか決め、直したらコミットハッシュを添えて、対応しないなら理由を書いて、インラインコメントに返信する。ユーザーに「PR のコメントを読んで直して」と頼まれたときも使う。
 ---
 
 # PR のレビュー対応
 
 PR を作って auto-merge をオンにした後（CLAUDE.md の「Git」）の流れ。
-merge-gate が自動でマージしてよいと判定した PR では、何もしない。
+main のブランチ保護で会話の解決が必須なので、PR Lens のスレッドがすべて resolve されるまでマージされない。merge-gate の判定にかかわらず、PR Lens の指摘には対応する。
 
 ## 1. merge-gate の判定を見る
 
@@ -17,7 +17,7 @@ gh pr checks <番号>
 gh api repos/{owner}/{repo}/issues/<番号>/comments --jq '.[] | select(.body | startswith("<!-- merge-gate -->")) | .body'
 ```
 
-* 「自動でマージしてよい」なら、この先は不要。CI が通れば GitHub がマージする
+* 「自動でマージしてよい」なら、CI が通り、PR Lens のスレッドがすべて resolve されると GitHub がマージする。次へ進む
 * 「レビューをお願いします」なら、ユーザーに理由とともにそう伝え、次へ進む。承認はユーザーがするもので、Claude はしない（CLAUDE.md）
 
 ## 2. PR Lens のレビューを待つ
@@ -82,7 +82,7 @@ gh api repos/{owner}/{repo}/pulls/<番号>/comments/<コメントの id>/replies
 
 * 返信はインラインコメントにだけ付ける。PR 全体へのコメントは足さない
 * インラインコメントのない指摘（固定コメントの中だけのもの）には返信しない
-* PR Lens は push を見て、固定コメントの指摘に「Addressed in <ハッシュ>」と自分で印を付ける。Claude は固定コメントを書き換えない
+* PR Lens は push を見て、固定コメントの指摘に「Addressed in <ハッシュ>」と自分で印を付け、スレッドを resolve する。Claude は固定コメントを書き換えず、スレッドも resolve しない
 
 ## 6. 報告する
 
@@ -90,3 +90,4 @@ gh api repos/{owner}/{repo}/pulls/<番号>/comments/<コメントの id>/replies
 
 * 指摘ごとに、対応したか（したならコミット、しないなら理由）
 * merge-gate の承認が要ること（push でやり直しになった場合も）
+* resolve されていない PR Lens のスレッドが残っていれば、それがマージを止めていること

@@ -33,7 +33,7 @@
 * `main` へ直接 push しない。ブランチを切って PR を作る
 * PR を作ったら `gh pr merge --auto --merge` で auto-merge をオンにする。CI と merge-gate（`.github/merge-gate/`）が通ると GitHub がマージする
 * merge-gate が「レビューをお願いします」と判定した PR は、ユーザーにそう伝えて承認を待つ。承認（merge-gate のコメントのチェックボックスか `/approve`）はユーザーがするもので、Claude はしない。`gh pr merge` で直接マージもしない
-* そのうえで、PR Lens のレビューを待って指摘に対応する。手順は `pr-review` スキル（[.claude/skills/pr-review/SKILL.md](.claude/skills/pr-review/SKILL.md)）に従う
+* PR Lens のスレッドがすべて resolve されるまでマージされない（ブランチ保護）。merge-gate の判定にかかわらず、PR Lens のレビューを待って指摘に対応する。resolve は PR Lens がするもので、Claude はしない。手順は `pr-review` スキル（[.claude/skills/pr-review/SKILL.md](.claude/skills/pr-review/SKILL.md)）に従う
 
 ## README
 
