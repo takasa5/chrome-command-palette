@@ -96,7 +96,9 @@ Partner Center に入力する内容と、上げるファイルをまとめる�
 
 ## Notes for certification
 
-審査する人が動かし方を分かるように、提出の画面の「Notes for certification」に入れる。
+提出の画面（右上の「Publish」で開く「Submit your extension」）の「Does a tester need credentials…」は、「No, testers can access and test all functionality…」を選ぶ。最初は「Yes」が選ばれていることがある。No にすると「Notes for certification」の欄は入力できなくなり、必須でもなくなるので、空のままでよい。
+
+審査で動かし方を聞かれたときや、Notes を入れられる画面になったときは、次の文面を使う。
 
 > No account or sign-in is needed. The extension does not send any data over the network.
 >
