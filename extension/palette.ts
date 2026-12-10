@@ -446,7 +446,7 @@ async function update({ keepSelection = false } = {}) {
   // 先に出した行は、結果が届いても消さない（同じページは rankResults が 1 つにまとめる）。
   const recent = showsHistory ? matchHistory(query, recentHistory, BROWSER_RESULT_LIMIT) : [];
   // 同じ入力の検索結果が手元にあれば、それも入れて描く。タブの変化で出し直すときに、選んだ履歴の行が消えないようにする。
-  const cached = historyCache?.query === query ? historyCache.pages : null;
+  const cached = showsHistory && historyCache?.query === query ? historyCache.pages : null;
   if (!keepSelection || !showsHistory || cached) {
     results = rankResults(query, { ...ready, history: visibleHistory([...recent, ...(cached ?? [])]) });
     render();
