@@ -4,7 +4,7 @@ import { translator } from "./support/i18n.ts";
 import { COMMANDS } from "../extension/commands.ts";
 import type { FlatBookmark, Sources } from "../extension/search.ts";
 import { fakeBookmark, fakeGroup, fakeItem, fakeTab, fakeWindow } from "./support/fakes.ts";
-import { flattenBookmarks, isSameOrigin, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, scoreFields, toUrl, withGroupTitles, withSearchText } from "../extension/search.ts";
+import { flattenBookmarks, isSameOrigin, matchHistory, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, scoreFields, toUrl, withGroupTitles, withHistorySearchText, withSearchText } from "../extension/search.ts";
 
 const t = translator("ja");
 
@@ -384,4 +384,32 @@ test("グループ名で当たったタブは、タイトルで当たったタ�
   ].map(fakeTab);
   const results = rankResults("work", { t, tabs }).filter((item) => item.kind === "tab");
   assert.deepEqual(results.map((item) => item.tab?.id), [2, 1]);
+});
+
+test("matchHistory は当たった履歴だけを、当たり方の強い順、同じなら訪問回数の多い順に返す", () => {
+  const pages = withHistorySearchText([
+    { id: "1", title: "Pull requests", url: "https://github.com/pulls", visitCount: 3 },
+    { id: "2", title: "GitHub", url: "https://github.com/", visitCount: 1 },
+    { id: "3", title: "Mail", url: "https://mail.example/", visitCount: 50 },
+    { id: "4", title: "Explore", url: "https://github.com/explore", visitCount: 9 },
+  ]);
+  assert.deepEqual(
+    matchHistory("github", pages, 10).map((page) => page.id),
+    ["2", "4", "1"],
+  );
+});
+
+test("matchHistory は limit 件までにする", () => {
+  const pages = withHistorySearchText(Array.from({ length: 5 }, (_, i) => ({ id: String(i), title: `GitHub ${i}`, url: `https://github.com/${i}`, visitCount: i })));
+  assert.deepEqual(
+    matchHistory("github", pages, 2).map((page) => page.id),
+    ["4", "3"],
+  );
+});
+
+test("先に出した履歴と検索の結果に同じページがあっても、1 行にまとめる", () => {
+  const page = { id: "h", title: "GitHub", url: "https://github.com/" };
+  const [recent] = matchHistory("github", withHistorySearchText([page]), 10);
+  const items = rankResults("github", { t, history: [recent, page] }).filter((item) => item.kind === "history");
+  assert.deepEqual(items.map((item) => item.key), ["history:h"]);
 });

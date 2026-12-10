@@ -180,6 +180,25 @@ export function withSearchText(tabs: SearchableTab[]): SearchableTab[] {
   return tabs.map((tab) => ({ ...tab, searchText: makeSearchText(tab, normalizeFields(groupFields(tab))) }));
 }
 
+// パレットを開いたときに読んでおく最近の履歴。打鍵ごとに正規化し直さないよう、検索に使う欄を持たせておく。
+export type SearchableHistory = chrome.history.HistoryItem & { searchText: SearchText };
+
+export function withHistorySearchText(pages: chrome.history.HistoryItem[]): SearchableHistory[] {
+  return pages.map((page) => ({ ...page, searchText: makeSearchText(page, []) }));
+}
+
+// 読んでおいた履歴から、入力に当たるものを、当たり方の強い順（同じなら訪問回数の多い順）に limit 件まで返す。
+// chrome.history.search を待たずに、よく見るページを先に出すため。
+export function matchHistory(query: string, pages: SearchableHistory[], limit: number) {
+  const q = prepareQuery(query);
+  return pages
+    .map((page) => ({ page, score: scoreNormalized(q, page.searchText.page) }))
+    .filter(({ score }) => score > 0)
+    .sort((a, b) => b.score - a.score || (b.page.visitCount ?? 0) - (a.page.visitCount ?? 0))
+    .slice(0, limit)
+    .map(({ page }) => page);
+}
+
 function folderFields(bookmark: Page): Field[] {
   return (bookmark.folders ?? []).map((text) => ({ text, weight: 0.8 }));
 }
