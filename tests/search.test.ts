@@ -4,7 +4,7 @@ import { translator } from "./support/i18n.ts";
 import { COMMANDS } from "../extension/commands.ts";
 import type { FlatBookmark, Sources } from "../extension/search.ts";
 import { fakeBookmark, fakeGroup, fakeItem, fakeTab, fakeWindow } from "./support/fakes.ts";
-import { flattenBookmarks, isSameOrigin, matchHistory, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, scoreFields, toUrl, withGroupTitles, withHistorySearchText, withSearchText } from "../extension/search.ts";
+import { flattenBookmarks, isSameOrigin, matchHistory, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, sameSessions, scoreFields, toUrl, withGroupTitles, withHistorySearchText, withSearchText } from "../extension/search.ts";
 
 const t = translator("ja");
 
@@ -412,4 +412,15 @@ test("先に出した履歴と検索の結果に同じページがあっても�
   const [recent] = matchHistory("github", withHistorySearchText([page]), 10);
   const items = rankResults("github", { t, history: [recent, page] }).filter((item) => item.kind === "history");
   assert.deepEqual(items.map((item) => item.key), ["history:h"]);
+});
+
+test("sameSessions は閉じたタブとウィンドウの並びが同じかを比べる", () => {
+  const tab = (sessionId: string) => ({ lastModified: 0, tab: { sessionId } as chrome.tabs.Tab });
+  const window = (sessionId: string) => ({ lastModified: 0, window: { sessionId } as chrome.windows.Window });
+  assert.equal(sameSessions([tab("1"), window("2")], [tab("1"), window("2")]), true);
+  assert.equal(sameSessions([tab("1"), window("2")], [window("2"), tab("1")]), false);
+  assert.equal(sameSessions([tab("1"), window("2")], [tab("1"), window("3")]), false);
+  assert.equal(sameSessions([tab("1")], [tab("4")]), false);
+  assert.equal(sameSessions([tab("1")], [tab("1"), tab("3")]), false);
+  assert.equal(sameSessions([], []), true);
 });
