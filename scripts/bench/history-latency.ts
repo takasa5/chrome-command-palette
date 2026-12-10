@@ -64,5 +64,5 @@ try {
     console.log(`${interval}ms 間隔で打ったとき、最後の打鍵から: ブックマーク ${result.bookmark}ms、履歴 ${result.history}ms`);
   }
 } finally {
-  await browser.ctx.close();
+  await browser.close();
 }

@@ -39,5 +39,5 @@ try {
   console.log(`描いた回数 ${result.counts.length}、ブックマークと履歴の行が減った回数 ${result.drops}`);
   console.log(`描くたびの行数: ${result.counts.join(" ")}`);
 } finally {
-  await browser.ctx.close();
+  await browser.close();
 }

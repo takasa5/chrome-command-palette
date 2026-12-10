@@ -419,6 +419,8 @@ test("sameSessions は閉じたタブとウィンドウの並びが同じかを�
   const window = (sessionId: string) => ({ lastModified: 0, window: { sessionId } as chrome.windows.Window });
   assert.equal(sameSessions([tab("1"), window("2")], [tab("1"), window("2")]), true);
   assert.equal(sameSessions([tab("1"), window("2")], [window("2"), tab("1")]), false);
+  assert.equal(sameSessions([tab("1"), window("2")], [tab("1"), window("3")]), false);
+  assert.equal(sameSessions([tab("1")], [tab("4")]), false);
   assert.equal(sameSessions([tab("1")], [tab("1"), tab("3")]), false);
   assert.equal(sameSessions([], []), true);
 });
