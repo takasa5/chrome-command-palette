@@ -19,5 +19,8 @@
   ],
   "ignore": [
     "scripts/demo/**"
+  ],
+  "ignoreBinaries": [
+    "ffmpeg"
   ]
 }

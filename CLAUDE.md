@@ -15,6 +15,8 @@
 * `npm run build` のあと、Playwright の Chrome for Testing を、`--load-extension` と `--disable-extensions-except` に `build/extension/` を指定して起動する
 * パレットは `chrome-extension://<id>/palette.html?focus` を開く
 
+見た目や表示が変わる PR には、変更前と変更後の操作を撮った GIF を本文に貼る。打鍵ごとのちらつきのような描画の退行は静止画では分からないため。見た目を変えるつもりがない変更（検索の高速化など）でも、表示のタイミングが変わるなら付ける。手順は `pr-media` スキル（[.claude/skills/pr-media/SKILL.md](.claude/skills/pr-media/SKILL.md)）に従う。
+
 ## E2E
 
 画面の主な流れは `npm run e2e` で確かめる（`e2e/`、CI でも動く）。E2E を書く、直す、足すか判断する、パレットの状態遷移モデルを変えるときは、`e2e` スキル（[.claude/skills/e2e/SKILL.md](.claude/skills/e2e/SKILL.md)）に従う。
