@@ -355,6 +355,11 @@ export function recentlyClosedTabs(sessions: chrome.sessions.Session[] | null | 
   return tabs;
 }
 
+// 読み直した「最近閉じたもの」が前と同じか。同じなら描き直さない。
+export function sameSessions(a: chrome.sessions.Session[], b: chrome.sessions.Session[]) {
+  return a.length === b.length && a.every((session, i) => session.tab?.sessionId === b[i].tab?.sessionId && session.window?.sessionId === b[i].window?.sessionId);
+}
+
 // お気に入り > 開いているタブ > ブックマーク > 最近閉じたタブ > 履歴 の順で同じ URL を 1 つにまとめる。
 function dedupeByUrl(entries: Item[]) {
   const order = ["favorite", "tab", "bookmark", "closedTab", "history"];

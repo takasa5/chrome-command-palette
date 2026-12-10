@@ -1,7 +1,7 @@
 import { availableCommands as filterCommands, COMMANDS, type Context, type TabWithId } from "./commands.ts";
 import { t } from "./i18n.ts";
 import { findFavoriteTab, getFavorites, type Favorite } from "./favorites.ts";
-import { commandItem, flattenBookmarks, isSameOrigin, matchHistory, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, stripUrl, withGroupTitles, withHistorySearchText, withSearchText, type FlatBookmark, type Item, type ItemKind, type Scope, type SearchableHistory, type SearchableTab } from "./search.ts";
+import { commandItem, flattenBookmarks, isSameOrigin, matchHistory, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, sameSessions, stripUrl, withGroupTitles, withHistorySearchText, withSearchText, type FlatBookmark, type Item, type ItemKind, type Scope, type SearchableHistory, type SearchableTab } from "./search.ts";
 import { mergeBufferedKeys } from "./overlay.ts";
 import { backgroundKeyLabel, backgroundUrl, isBackgroundOpenKey, showsBackgroundHint } from "./background-open.ts";
 import { deletableKind, deleteKeyLabel, isUndoKey, restoreDetails, showsDeleteHint } from "./delete-result.ts";
@@ -111,9 +111,12 @@ let bookmarksPromise: Promise<FlatBookmark[]> | null = null;
 // 履歴の検索は 1 本ずつ流し、古い入力の分は捨てる。
 const searchHistory = oneAtATime();
 // 最後に検索した履歴。タブの変化で同じ入力のまま出し直すときに使う。
-let historyCache: { query: string; pages: chrome.history.HistoryItem[] } | null = null;
+let historyCache: { query: string; pages: SearchableHistory[] } | null = null;
 // 開いたときに読んだ最近の履歴。読み終えるまでは空で、検索の結果だけを出す。
 let recentHistory: SearchableHistory[] = [];
+// 最後に読んだブックマークと閉じたタブ。打鍵と同時に描けるよう、読み直す間も前の値を使う。
+let loadedBookmarks: FlatBookmark[] = [];
+let recentlyClosed: chrome.sessions.Session[] = [];
 
 // パレットのタブを閉じて focusTabId のタブへ戻る。
 // ウィンドウ最後のタブなら、閉じるとウィンドウごと消えるので開いたままにする。
@@ -421,46 +424,55 @@ async function update({ keepSelection = false } = {}) {
     render();
     return;
   }
-  // コマンドとタブは同期で出し、Enter を素早く押しても待たされないようにする。
-  const sources = filterSources({ t, commands: availableCommands(), favorites, tabs: otherTabs(), usage }, sourceSettings);
-  // タブの変化で出し直すときは、ブックマークと履歴がそろうまで前の候補を残す。
-  // 先にコマンドとタブだけで描くと、矢印キーで選んだ履歴やブックマークの行が消え、選択が先頭へ戻る。
-  if (!keepSelection) {
-    results = rankResults(query, sources);
-    render();
-  }
+  // 手元にある候補（コマンド、タブ、読んでおいたブックマークと閉じたタブ、最近の履歴）は打鍵と同時に描く。
+  // 打鍵ごとにブックマークや履歴の行がいったん消えて、すぐ戻るちらつきを防ぐ。Enter を素早く押しても待たされない。
+  // 同じ入力の検索結果が手元にあれば、それも入れる。タブの変化で出し直すときに、選んだ履歴の行が消えないようにする。
+  const cached = historyCache?.query === query ? historyCache.pages : [];
+  const shown = { bookmarks: loadedBookmarks, sessions: recentlyClosed };
+  results = rankLocal(query, cached);
+  render();
 
   await new Promise((resolve) => setTimeout(resolve, DEBOUNCE_MS));
   if (seq !== searchSeq) return;
   // 設定で出さない種類は、読み出しもしない。
-  // ブックマークと閉じたタブはすぐ返るので、時間のかかる履歴を待たずに先に描く。
   const [bookmarks, sessions] = await Promise.all([
-    showsSource(sourceSettings, "bookmarks") ? loadBookmarks() : [],
-    showsSource(sourceSettings, "closedTabs") ? chrome.sessions.getRecentlyClosed() : [],
+    showsSource(sourceSettings, "bookmarks") ? loadBookmarks() : loadedBookmarks,
+    showsSource(sourceSettings, "closedTabs") ? chrome.sessions.getRecentlyClosed() : recentlyClosed,
   ]);
   if (seq !== searchSeq) return;
-  // パレット自身も「閉じたタブ」に記録される。新しいタブで開いても redirect.ts で移るので、拡張機能の URL で記録される。
-  const ready = { ...sources, bookmarks, closedTabs: recentlyClosedTabs(sessions, ctx.isPalette) };
-  const showsHistory = showsSource(sourceSettings, "history");
-  // 最近の履歴は手元で絞り込んで先に出す。古いページは chrome.history.search の結果が届いてから足す。
-  // 先に出した行は、結果が届いても消さない（同じページは rankResults が 1 つにまとめる）。
-  const recent = showsHistory ? matchHistory(query, recentHistory, BROWSER_RESULT_LIMIT) : [];
-  // 同じ入力の検索結果が手元にあれば、それも入れて描く。タブの変化で出し直すときに、選んだ履歴の行が消えないようにする。
-  const cached = showsHistory && historyCache?.query === query ? historyCache.pages : null;
-  if (!keepSelection || !showsHistory || cached) {
-    results = rankResults(query, { ...ready, history: visibleHistory([...recent, ...(cached ?? [])]) });
+  // 読み直して変わったときだけ描き直す。
+  if (bookmarks !== shown.bookmarks || !sameSessions(sessions, shown.sessions)) {
+    loadedBookmarks = bookmarks;
+    recentlyClosed = sessions;
+    results = rankLocal(query, cached);
     render();
   }
-  if (!showsHistory) return;
+  if (!showsSource(sourceSettings, "history")) return;
 
   const history = await searchHistory(
     () => chrome.history.search({ text: query.trim(), startTime: 0, maxResults: BROWSER_RESULT_LIMIT }),
     () => seq === searchSeq,
   );
   if (history === null || seq !== searchSeq) return;
-  historyCache = { query, pages: history };
-  results = rankResults(query, { ...ready, history: visibleHistory([...recent, ...history]) });
+  historyCache = { query, pages: withHistorySearchText(history) };
+  results = rankLocal(query, history);
   render();
+}
+
+// 手元にある候補で並べる。history は chrome.history.search の結果で、絞り込まずにそのまま足す。
+// 最近の履歴と、前の入力の検索結果は、手元で絞り込んで足す。打ち足したときに、前の入力で出た古いページが消えないようにする。
+// 先に出した行は、検索の結果が届いても消さない（同じページは rankResults が 1 つにまとめる）。
+function rankLocal(query: string, history: chrome.history.HistoryItem[] = []) {
+  const sources = filterSources({ t, commands: availableCommands(), favorites, tabs: otherTabs(), usage }, sourceSettings);
+  const showsHistory = showsSource(sourceSettings, "history");
+  const known = showsHistory ? matchHistory(query, [...(historyCache?.pages ?? []), ...recentHistory], BROWSER_RESULT_LIMIT) : [];
+  return rankResults(query, {
+    ...sources,
+    bookmarks: showsSource(sourceSettings, "bookmarks") ? loadedBookmarks : [],
+    // パレット自身も「閉じたタブ」に記録される。新しいタブで開いても redirect.ts で移るので、拡張機能の URL で記録される。
+    closedTabs: showsSource(sourceSettings, "closedTabs") ? recentlyClosedTabs(recentlyClosed, ctx.isPalette) : [],
+    history: showsHistory ? visibleHistory([...known, ...history]) : [],
+  });
 }
 
 // 読めなかったときは、検索の結果だけを出す。
@@ -767,6 +779,10 @@ function loadBookmarks() {
     loading.catch(() => {
       if (bookmarksPromise === loading) bookmarksPromise = null;
     });
+    // 読み終えたら、打鍵と同時に描くときにも使う。読んでいる間に変わって捨てたあとなら、古いほうは使わない。
+    loading.then((bookmarks) => {
+      if (bookmarksPromise === loading) loadedBookmarks = bookmarks;
+    }, () => {});
     bookmarksPromise = loading;
   }
   return bookmarksPromise;
@@ -834,6 +850,7 @@ async function init() {
   // 最初の 1 文字を打つまでにブックマークを読み、平らにしておく。
   if (showsSource(sourceSettings, "bookmarks")) loadBookmarks();
   if (showsSource(sourceSettings, "history")) loadRecentHistory();
+  if (showsSource(sourceSettings, "closedTabs")) chrome.sessions.getRecentlyClosed().then((sessions) => (recentlyClosed = sessions), () => {});
   chrome.tabs.onActivated.addListener(closeWhenLeft);
   watchTabs();
   watchBookmarks();
