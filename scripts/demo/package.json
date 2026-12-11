@@ -8,6 +8,6 @@
     "record:ja": "npm --prefix ../.. run build && node capture.ts ja && node compose.ts ja"
   },
   "devDependencies": {
-    "playwright-core": "1.65.1"
+    "playwright-core": "1.65.2"
   }
 }
