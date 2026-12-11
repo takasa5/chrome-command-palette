@@ -20,7 +20,7 @@
     "package": "npm run build && node scripts/store/package.ts"
   },
   "devDependencies": {
-    "@informalsystems/quint": "0.34.0",
+    "@informalsystems/quint": "0.35.0",
     "@mdn/browser-compat-data": "8.1.12",
     "@types/chrome": "0.3.10",
     "@types/estree": "1.0.11",
