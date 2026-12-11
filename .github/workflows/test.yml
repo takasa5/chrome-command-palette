@@ -100,6 +100,29 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      # 一部の runner（ubuntu-26.04 の 20261207 版の image）で /etc/apt/sources.list.d/ubuntu.sources が空になり、
+      # Ubuntu のパッケージを入れられず --with-deps が落ちる（https://github.com/actions/runner-images/issues/15501）。
+      # 空のときだけ、Ubuntu の標準のソースを書き直す。image が直ったら消してよい。
+      - name: 空になった apt の Ubuntu のソースを直す
+        run: |
+          file=/etc/apt/sources.list.d/ubuntu.sources
+          [ -s "$file" ] && exit 0
+          echo "$file が空なので書き直す"
+          . /etc/os-release
+          components="main restricted universe multiverse"
+          keyring=/usr/share/keyrings/ubuntu-archive-keyring.gpg
+          printf '%s\n' \
+            "Types: deb" \
+            "URIs: http://archive.ubuntu.com/ubuntu/" \
+            "Suites: $VERSION_CODENAME $VERSION_CODENAME-updates $VERSION_CODENAME-backports" \
+            "Components: $components" \
+            "Signed-By: $keyring" \
+            "" \
+            "Types: deb" \
+            "URIs: http://security.ubuntu.com/ubuntu/" \
+            "Suites: $VERSION_CODENAME-security" \
+            "Components: $components" \
+            "Signed-By: $keyring" | sudo tee "$file"
       - run: npx playwright-core install --with-deps ${{ matrix.channel }}
       - run: npm run e2e
         env:
