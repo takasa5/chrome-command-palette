@@ -141,14 +141,22 @@ function mark(perFile: Paths["files"], path: string) {
   if (file) file.tier = "human";
 }
 
-// dependabot が GitHub Actions を更新する PR のうち、人間が見なくてよいものを見分ける。
-// ワークフローの `uses:` と actions.lock の付け替えだけで、メジャーバージョンが変わらないなら通す。
-// それ以外の行が 1 行でも変わっていたら、人間が見る。
+// dependabot の PR のうち、人間が見なくてよいものを見分ける。
+// - GitHub Actions: ワークフローの `uses:` と actions.lock の付け替えだけ
+// - npm: 下の NPM_DIRS の devDependencies の付け替えだけ。package.json と package-lock.json の、
+//   そのパッケージの version / resolved / integrity の行しか変わっていないこと（依存の追加や削除、
+//   install スクリプトの有無の変化などが 1 行でもあれば人間が見る）
+// どちらも、メジャーバージョン（0.x ならマイナーまで）が変わらないなら通す。
 export const DEPENDABOT = "dependabot[bot]";
 const WORKFLOW = /^\.github\/workflows\/[^/]+\.ya?ml$/;
 const LOCK = ".github/workflows/actions.lock";
 const ACTION = "[A-Za-z0-9_.-]+/[A-Za-z0-9_./-]+";
 const VERSION = "v?\\d+(?:\\.\\d+){0,2}";
+// npm で自動で通してよいディレクトリ（末尾の / 付き、ルートは ""）。
+// .github/merge-gate/claude/ は secret を持って動く Claude Code なので入れない。
+export const NPM_DIRS = ["", "scripts/demo/"];
+const NPM_NAME = "(?:@[a-z0-9~-][a-z0-9._~-]*/)?[a-z0-9~-][a-z0-9._~-]*";
+const SEMVER = "\\d+\\.\\d+\\.\\d+";
 // 変わってよい行。action と version を取り出せる行は、その 2 つを返す。
 const BUMP_LINES: Record<"workflow" | "lock", RegExp[]> = {
   workflow: [new RegExp(`^\\s*(?:-\\s+)?uses:\\s*(${ACTION})@(${VERSION})\\s*$`)],
@@ -158,38 +166,133 @@ const BUMP_LINES: Record<"workflow" | "lock", RegExp[]> = {
     /^\s*commit:\s*'sha1-[0-9a-f]{40}'\s*$/,
   ],
 };
-const major = (version: string) => version.replace(/^v/, "").split(".")[0];
+// package.json と package-lock.json の devDependencies の行（"name": "1.2.3"）。
+const NPM_DEP_LINE = new RegExp(`^\\s*"(${NPM_NAME})":\\s*"(${SEMVER})",?\\s*$`);
+// package-lock.json の packages の中の、パッケージごとのキーの行と、変わってよい行。
+const NPM_LOCK_KEY = new RegExp(`^\\s*"node_modules/(${NPM_NAME})":\\s*\\{\\s*$`);
+const NPM_LOCK_VERSION = new RegExp(`^\\s*"version":\\s*"(${SEMVER})",?\\s*$`);
+const NPM_LOCK_RESOLVED = new RegExp(`^\\s*"resolved":\\s*"https://registry\\.npmjs\\.org/(${NPM_NAME})/-/([a-z0-9._~-]+)-(${SEMVER})\\.tgz",?\\s*$`);
+const NPM_LOCK_INTEGRITY = /^\s*"integrity":\s*"sha512-[A-Za-z0-9+/]+={0,2}",?\s*$/;
+// 0.x はマイナーが上がると互換が崩れることがあるので、メジャーと同じに扱う。
+const major = (version: string) => {
+  const [x, y] = version.replace(/^v/, "").split(".");
+  return x === "0" ? `0.${y}` : x;
+};
+
+type Versions = Map<string, { removed: Set<string>; added: Set<string> }>;
+function record(versions: Versions, name: string, sign: string, version: string) {
+  if (!versions.has(name)) versions.set(name, { removed: new Set(), added: new Set() });
+  versions.get(name)![sign === "+" ? "added" : "removed"].add(version);
+}
+
+// 差分の + と - の行を、直前の文脈の行（なければ ""）と一緒に返す。
+function* changedLines(patch: string) {
+  let context = "";
+  for (const line of patch.split("\n")) {
+    const sign = line[0];
+    if (sign === "+" || sign === "-") yield { sign, text: line.slice(1), context };
+    else context = sign === " " ? line.slice(1) : "";
+  }
+}
+
+// npm のファイルなら、ディレクトリ（NPM_DIRS の値）と種類を返す。
+function npmFileOf(filename: string) {
+  const match = filename.match(/^(.*?)(package|package-lock)\.json$/);
+  if (!match || !NPM_DIRS.includes(match[1])) return null;
+  return { dir: match[1], kind: match[2] === "package" ? ("package" as const) : ("lock" as const) };
+}
+
+// package.json か package-lock.json の差分から、パッケージごとのバージョンの付け替えを集める。
+// 付け替え以外の行があれば false を返す。
+function npmBumps(patch: string, kind: "package" | "lock", versions: Versions) {
+  for (const { sign, text, context } of changedLines(patch)) {
+    // version / resolved / integrity は、package-lock.json の "node_modules/<名前>": { のすぐ後の行だけ認める。
+    const entry = kind === "lock" ? context.match(NPM_LOCK_KEY)?.[1] : undefined;
+    if (entry) {
+      const version = text.match(NPM_LOCK_VERSION);
+      const resolved = text.match(NPM_LOCK_RESOLVED);
+      if (version) record(versions, entry, sign, version[1]);
+      else if (resolved && resolved[1] === entry && resolved[2] === entry.split("/").pop()) record(versions, entry, sign, resolved[3]);
+      else if (!NPM_LOCK_INTEGRITY.test(text)) return false;
+      continue;
+    }
+    const dep = text.match(NPM_DEP_LINE);
+    if (!dep) return false;
+    record(versions, dep[1], sign, dep[2]);
+  }
+  return true;
+}
+
+// 付け替えたものがメジャー更新や追加・削除なら、その説明を返す。
+function bumpConcern(versions: Versions) {
+  for (const [name, { removed, added }] of versions) {
+    if (removed.size === 0 || added.size === 0) return `${name} を足すか消している`;
+    const majors = new Set([...removed, ...added].map(major));
+    if (majors.size > 1) return `${name} のメジャーバージョンが変わる（${[...removed].join(", ")} → ${[...added].join(", ")}）`;
+  }
+  return null;
+}
 
 // author: PR の作者のログイン名。files: compare API のファイル一覧（filename, status, patch）。
+// headPackages: NPM_DIRS のディレクトリごとの、head の package.json（npm のファイルが変わるときだけ要る）。
 // dependabot の PR でなければ null。そうなら { ok, reason } を返す。
-export function dependabotBump({ author, files }: { author: string; files: PrFile[] }): Dependabot {
+export function dependabotBump({
+  author,
+  files,
+  headPackages = new Map(),
+}: {
+  author: string;
+  files: PrFile[];
+  headPackages?: Map<string, PackageJson>;
+}): Dependabot {
   if (author !== DEPENDABOT) return null;
   const ng = (reason: string) => ({ ok: false, reason: `dependabot の PR だが、${reason}` });
   if (files.length === 0) return ng("変わったファイルがない");
-  const versions = new Map<string, { removed: Set<string>; added: Set<string> }>();
+  const actions: Versions = new Map();
+  // ディレクトリごとに、package.json と package-lock.json それぞれの付け替え
+  const npm = new Map<string, Record<"package" | "lock", Versions | null>>();
   for (const f of files) {
-    const type: keyof typeof BUMP_LINES | null = f.filename === LOCK ? "lock" : WORKFLOW.test(f.filename) ? "workflow" : null;
-    if (!type) return ng(`${f.filename} は GitHub Actions の更新で変わるファイルではない`);
+    const npmFile = npmFileOf(f.filename);
+    const type = f.filename === LOCK ? "lock" : WORKFLOW.test(f.filename) ? "workflow" : npmFile ? "npm" : null;
+    if (!type) return ng(`${f.filename} は依存の更新で自動で通すファイルではない`);
     if (f.status !== "modified") return ng(`${f.filename} が ${f.status} になっている`);
     if (typeof f.patch !== "string") return ng(`${f.filename} の差分を読めない`);
-    for (const line of f.patch.split("\n")) {
-      const sign = line[0];
-      if (sign !== "+" && sign !== "-") continue;
-      const match = BUMP_LINES[type].map((r) => line.slice(1).match(r)).find(Boolean);
+    if (type === "npm") {
+      const { dir, kind } = npmFile!;
+      const versions: Versions = new Map();
+      if (!npmBumps(f.patch, kind, versions)) return ng(`${f.filename} に devDependencies の付け替え以外の変更がある`);
+      if (!npm.has(dir)) npm.set(dir, { package: null, lock: null });
+      npm.get(dir)![kind] = versions;
+      continue;
+    }
+    for (const { sign, text } of changedLines(f.patch)) {
+      const match = BUMP_LINES[type].map((r) => text.match(r)).find(Boolean);
       if (!match) return ng(`${f.filename} に \`uses:\` の付け替え以外の変更がある`);
       if (match.length < 3) continue; // ref: と commit: は、同じ塊のキーの行で確かめる
-      const [, action, version] = match;
-      if (!versions.has(action)) versions.set(action, { removed: new Set(), added: new Set() });
-      versions.get(action)![sign === "+" ? "added" : "removed"].add(version);
+      record(actions, match[1], sign, match[2]);
     }
   }
-  if (versions.size === 0) return ng("`uses:` の付け替えが見つからない");
-  for (const [action, { removed, added }] of versions) {
-    if (removed.size === 0 || added.size === 0) return ng(`${action} を足すか消している`);
-    const majors = new Set([...removed, ...added].map(major));
-    if (majors.size > 1) return ng(`${action} のメジャーバージョンが変わる（${[...removed].join(", ")} → ${[...added].join(", ")}）`);
+
+  const names: string[] = [...actions.keys()];
+  const concern = bumpConcern(actions);
+  if (concern) return ng(concern);
+  for (const [dir, { package: pkg, lock }] of npm) {
+    if (!pkg || !lock) return ng(`${dir}package.json と ${dir}package-lock.json の片方だけが変わる`);
+    const concern = bumpConcern(pkg) ?? bumpConcern(lock);
+    if (concern) return ng(concern);
+    const dev = (headPackages.get(dir)?.devDependencies ?? {}) as Record<string, unknown>;
+    for (const [name, { added }] of pkg) {
+      // package.json の付け替えは devDependencies のものだけ（dependencies は拡張機能に入りうる）
+      if (added.size !== 1 || dev[name] !== [...added][0]) return ng(`${name} は ${dir}package.json の devDependencies の更新ではない`);
+    }
+    // lockfile で付け替わるのは、package.json で付け替えたものだけ（間接的な依存が変わるなら人間が見る）
+    for (const [name, { added }] of lock) {
+      if (!pkg.has(name) || [...added].some((v) => !pkg.get(name)!.added.has(v))) return ng(`${dir}package-lock.json で ${name} も変わる`);
+    }
+    names.push(...[...pkg.keys()].map((name) => (dir ? `${name}（${dir}）` : name)));
   }
-  return { ok: true, reason: `dependabot による ${[...versions.keys()].join(", ")} のマイナー更新` };
+  if (names.length === 0) return ng("更新するバージョンが見つからない");
+  return { ok: true, reason: `dependabot による ${names.join(", ")} のマイナー更新` };
 }
 
 // LLM の答えを確かめる。形がおかしければ null を返す（人間が見ることになる）。
