@@ -5,7 +5,7 @@ import type { Item } from "./search.ts";
 // バックグラウンドで開ける候補の種類。ページの URL を開くだけのものに限る。
 // タブ（すでに開いている）、閉じたタブ（元の位置に戻して移る）、既定の検索エンジン（chrome.search で開く）、
 // コマンド、フォルダ、タブグループは開くページがないか、開き方が違うので扱わない。
-const OPENABLE_KINDS = new Set<string | undefined>(["favorite", "bookmark", "history", "url", "siteSearch", "readingList"]);
+const OPENABLE_KINDS = new Set<string | undefined>(["favorite", "bookmark", "history", "url", "siteSearch", "readingList", "deviceTab"]);
 
 // バックグラウンドで開く URL。開けない候補なら null。
 export function backgroundUrl(item: Item | null | undefined) {

@@ -545,5 +545,20 @@
   },
   "command_expand_tab_groups": {
     "message": "タブグループをすべて展開する"
+  },
+  "kindDeviceTab": {
+    "message": "他のデバイス"
+  },
+  "deviceTabsTitle": {
+    "message": "他のデバイスのタブ"
+  },
+  "deviceTabsEmpty": {
+    "message": "他のデバイスのタブはありません"
+  },
+  "deviceTabsEmptyHint": {
+    "message": "Chrome の同期をオンにすると、ほかのデバイスで開いているタブが出る"
+  },
+  "command_device_tabs": {
+    "message": "他のデバイスのタブを開く"
   }
 }
