@@ -19,6 +19,7 @@ import {
   commentBody,
   decide,
   dependabotBump,
+  NPM_DIRS,
   parseApprove,
   parseVerdict,
   shaMatches,
@@ -51,9 +52,10 @@ function output(name: string, value: string | boolean) {
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${name}=${value}\n`);
 }
 
-function packageJson(ref: string) {
+// dir: package.json のあるディレクトリ（末尾の / 付き、ルートは ""）
+function packageJson(ref: string, dir = "") {
   try {
-    return JSON.parse(raw(`repos/${repo}/contents/package.json?ref=${ref}`));
+    return JSON.parse(raw(`repos/${repo}/contents/${dir}package.json?ref=${ref}`));
   } catch {
     return null;
   }
@@ -87,7 +89,8 @@ function load() {
   const eligible = pr.user.login === owner && pr.head.repo?.full_name === repo;
   // fork からの PR は dependabot の名前でも扱わない。ファイルが多すぎて全部見えないときも扱わない。
   const sameRepo = pr.head.repo?.full_name === repo;
-  const dependabot = sameRepo && files.length < MAX_FILES ? dependabotBump({ author: pr.user.login, files }) : null;
+  const headPackages = new Map(NPM_DIRS.filter((dir) => files.some((f) => f.filename === `${dir}package.json`)).map((dir) => [dir, packageJson(sha, dir)]));
+  const dependabot = sameRepo && files.length < MAX_FILES ? dependabotBump({ author: pr.user.login, files, headPackages }) : null;
   return { event, number, pr, sha, mergeBase, paths, gateComment, approval, checkedBy, eligible, dependabot, cached: cachedVerdict(gateComment?.body, sha) };
 }
 
