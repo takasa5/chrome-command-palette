@@ -10,7 +10,7 @@ export interface DeviceTab {
 }
 
 // 候補に出す他のデバイスのタブの上限。デバイスとタブが多いときに、一覧が埋まらないようにする。
-export const DEVICE_TAB_LIMIT = 300;
+const DEVICE_TAB_LIMIT = 300;
 
 // デバイスごとに、開いているウィンドウのタブを順に取り出す。http と https のページだけを、同じ URL は 1 つにして、上限まで。
 // chrome://、拡張機能のページ、about:blank などは今のデバイスで開けない、または開く意味がないので外す。
