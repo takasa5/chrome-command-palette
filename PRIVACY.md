@@ -19,6 +19,7 @@ The extension does not send any data to the developer or to third parties. It do
 | Tab group names | Find tabs by the name of their group, name the groups you create, and find a group with the same name when grouping tabs by domain |
 | Position and size of connected displays | Move the window to the next display |
 | Recently closed tabs | Show closed tabs that match what you type, and reopen a closed tab |
+| Tabs open on your other devices | Show them as results (the device name and page), and open one on this device. Read from the data your browser syncs; nothing is sent elsewhere |
 | Results you pick in the palette | Record how often and when you last picked them, to rank them higher |
 
 ## Data it stores

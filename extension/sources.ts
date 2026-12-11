@@ -8,6 +8,7 @@ export const SOURCE_SETTINGS = {
   showBookmarks: true,
   showClosedTabs: true,
   showHistory: true,
+  showDeviceTabs: true,
 };
 
 // rankResults に渡す候補の配列と、それを出すかを決める設定のキー。
@@ -17,6 +18,7 @@ const SOURCE_KEYS: Record<string, string> = {
   bookmarks: "showBookmarks",
   closedTabs: "showClosedTabs",
   history: "showHistory",
+  deviceTabs: "showDeviceTabs",
 };
 
 export function getSourceSettings() {

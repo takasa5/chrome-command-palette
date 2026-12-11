@@ -8,7 +8,7 @@ import { itemUsageBonus, sortByUsage, type Usage } from "./usage.ts";
 // 文言を作る関数（i18n.ts の t）。
 export type Translate = (key: string, ...substitutions: unknown[]) => string;
 
-export type ItemKind = "command" | "favorite" | "tab" | "folder" | "bookmark" | "closedTab" | "history" | "url" | "search" | "siteSearch" | "readingList" | "tabGroup" | "window";
+export type ItemKind = "command" | "favorite" | "tab" | "folder" | "bookmark" | "closedTab" | "history" | "url" | "search" | "siteSearch" | "readingList" | "deviceTab" | "tabGroup" | "window";
 
 // パレットの候補の行。kind によって持つ値が違う。
 export interface Item {
@@ -70,9 +70,11 @@ interface Page {
   searchText?: SearchText;
 }
 
-const KIND_BONUS: Partial<Record<ItemKind, number>> = { command: 3, favorite: 3, tab: 2, folder: 2, bookmark: 1, closedTab: 0, history: 0 };
+const KIND_BONUS: Partial<Record<ItemKind, number>> = { command: 3, favorite: 3, tab: 2, folder: 2, bookmark: 1, closedTab: 0, deviceTab: 0, history: 0 };
 // 最近閉じたタブは、ほかの候補を押しのけないよう、履歴と同じく点数を下げる。
 const CLOSED_TAB_FACTOR = 0.9;
+// 他のデバイスのタブは、今のデバイスの候補より低めに出す。
+const DEVICE_TAB_FACTOR = 0.8;
 const SCORE_URL_ITEM = 85;
 const SCORE_API_FLOOR = 10;
 const MAX_RESULTS = 30;
@@ -360,9 +362,9 @@ export function sameSessions(a: chrome.sessions.Session[], b: chrome.sessions.Se
   return a.length === b.length && a.every((session, i) => session.tab?.sessionId === b[i].tab?.sessionId && session.window?.sessionId === b[i].window?.sessionId);
 }
 
-// お気に入り > 開いているタブ > ブックマーク > 最近閉じたタブ > 履歴 の順で同じ URL を 1 つにまとめる。
+// お気に入り > 開いているタブ > ブックマーク > 最近閉じたタブ > 他のデバイスのタブ > 履歴 の順で同じ URL を 1 つにまとめる。
 function dedupeByUrl(entries: Item[]) {
-  const order = ["favorite", "tab", "bookmark", "closedTab", "history"];
+  const order = ["favorite", "tab", "bookmark", "closedTab", "deviceTab", "history"];
   const seen = new Set<string | undefined>();
   const kept = new Set<Item>();
   for (const kind of order) {
@@ -393,12 +395,13 @@ export interface Sources {
   tabs?: SearchableTab[];
   bookmarks?: FlatBookmark[];
   closedTabs?: chrome.tabs.Tab[];
+  deviceTabs?: { deviceName: string; title: string; url: string }[];
   history?: chrome.history.HistoryItem[];
 }
 
 export function rankResults(
   query: string,
-  { t, commands = [], favorites = [], tabs = [], bookmarks = [], closedTabs = [], history = [], usage = {}, now = Date.now() }: Sources & { t: Translate; usage?: Usage; now?: number },
+  { t, commands = [], favorites = [], tabs = [], bookmarks = [], closedTabs = [], deviceTabs = [], history = [], usage = {}, now = Date.now() }: Sources & { t: Translate; usage?: Usage; now?: number },
 ) {
   const q = prepareQuery(query);
   const entries: Item[] = [];
@@ -423,6 +426,10 @@ export function rankResults(
   for (const tab of closedTabs) {
     const score = scoreNormalized(q, normalizeFields(pageFields(tab))) * CLOSED_TAB_FACTOR;
     if (score > 0) entries.push({ kind: "closedTab", key: `closedTab:${tab.sessionId}`, title: tab.title || tab.url || "", subtitle: stripUrl(tab.url), url: tab.url, sessionId: tab.sessionId, score });
+  }
+  for (const tab of deviceTabs) {
+    const score = scoreNormalized(q, normalizeFields(pageFields(tab))) * DEVICE_TAB_FACTOR;
+    if (score > 0) entries.push({ kind: "deviceTab", key: `deviceTab:${tab.url}`, title: tab.title, subtitle: `${tab.deviceName} · ${stripUrl(tab.url)}`, url: tab.url, score });
   }
   for (const page of history) {
     const score = Math.max(scoreNormalized(q, normalizeFields(pageFields(page))), SCORE_API_FLOOR) * 0.9;

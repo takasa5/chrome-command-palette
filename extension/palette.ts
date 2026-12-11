@@ -2,6 +2,7 @@ import { availableCommands as filterCommands, COMMANDS, type Context, type TabWi
 import { t } from "./i18n.ts";
 import { findFavoriteTab, getFavorites, type Favorite } from "./favorites.ts";
 import { commandItem, flattenBookmarks, isSameOrigin, matchHistory, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, sameSessions, stripUrl, withGroupTitles, withHistorySearchText, withSearchText, type FlatBookmark, type Item, type ItemKind, type Scope, type SearchableHistory, type SearchableTab } from "./search.ts";
+import { loadDeviceTabs, sameDeviceTabs, type DeviceTab } from "./device-tabs.ts";
 import { mergeBufferedKeys } from "./overlay.ts";
 import { backgroundKeyLabel, backgroundUrl, isBackgroundOpenKey, showsBackgroundHint } from "./background-open.ts";
 import { deletableKind, deleteKeyLabel, isUndoKey, restoreDetails, showsDeleteHint } from "./delete-result.ts";
@@ -30,6 +31,7 @@ const KIND_LABELS: Record<ItemKind, string> = {
   search: "kindSearch",
   siteSearch: "kindSiteSearch",
   readingList: "kindReadingList",
+  deviceTab: "kindDeviceTab",
   tabGroup: "kindTabGroup",
   window: "kindWindow",
 };
@@ -117,6 +119,7 @@ let recentHistory: SearchableHistory[] = [];
 // 最後に読んだブックマークと閉じたタブ。打鍵と同時に描けるよう、読み直す間も前の値を使う。
 let loadedBookmarks: FlatBookmark[] = [];
 let recentlyClosed: chrome.sessions.Session[] = [];
+let deviceTabs: DeviceTab[] = [];
 
 // パレットのタブを閉じて focusTabId のタブへ戻る。
 // ウィンドウ最後のタブなら、閉じるとウィンドウごと消えるので開いたままにする。
@@ -231,7 +234,7 @@ function renderFavicon(pageUrl: string) {
   return img;
 }
 
-const KIND_ICONS: Partial<Record<ItemKind, string>> = { command: "⌘", folder: "📁", url: "↗", search: "⌕", siteSearch: "⌕", readingList: "📖", tabGroup: "▣", window: "▢" };
+const KIND_ICONS: Partial<Record<ItemKind, string>> = { command: "⌘", folder: "📁", url: "↗", search: "⌕", siteSearch: "⌕", readingList: "📖", deviceTab: "📱", tabGroup: "▣", window: "▢" };
 
 function renderIcon(item: Item) {
   if (item.url && item.kind !== "url" && item.kind !== "siteSearch") return renderFavicon(item.url);
@@ -428,22 +431,24 @@ async function update({ keepSelection = false } = {}) {
   // 打鍵ごとにブックマークや履歴の行がいったん消えて、すぐ戻るちらつきを防ぐ。Enter を素早く押しても待たされない。
   // 同じ入力の検索結果が手元にあれば、それも入れる。タブの変化で出し直すときに、選んだ履歴の行が消えないようにする。
   const cached = historyCache?.query === query ? historyCache.pages : [];
-  const shown = { bookmarks: loadedBookmarks, sessions: recentlyClosed };
+  const shown = { bookmarks: loadedBookmarks, sessions: recentlyClosed, deviceTabs };
   results = rankLocal(query, cached);
   render();
 
   await new Promise((resolve) => setTimeout(resolve, DEBOUNCE_MS));
   if (seq !== searchSeq) return;
   // 設定で出さない種類は、読み出しもしない。
-  const [bookmarks, sessions] = await Promise.all([
+  const [bookmarks, sessions, devices] = await Promise.all([
     showsSource(sourceSettings, "bookmarks") ? loadBookmarks() : loadedBookmarks,
     showsSource(sourceSettings, "closedTabs") ? chrome.sessions.getRecentlyClosed() : recentlyClosed,
+    showsSource(sourceSettings, "deviceTabs") ? loadDeviceTabs().catch(() => deviceTabs) : deviceTabs,
   ]);
   if (seq !== searchSeq) return;
   // 読み直して変わったときだけ描き直す。
-  if (bookmarks !== shown.bookmarks || !sameSessions(sessions, shown.sessions)) {
+  if (bookmarks !== shown.bookmarks || !sameSessions(sessions, shown.sessions) || !sameDeviceTabs(devices, shown.deviceTabs)) {
     loadedBookmarks = bookmarks;
     recentlyClosed = sessions;
+    deviceTabs = devices;
     results = rankLocal(query, cached);
     render();
   }
@@ -471,6 +476,7 @@ function rankLocal(query: string, history: chrome.history.HistoryItem[] = []) {
     bookmarks: showsSource(sourceSettings, "bookmarks") ? loadedBookmarks : [],
     // パレット自身も「閉じたタブ」に記録される。新しいタブで開いても redirect.ts で移るので、拡張機能の URL で記録される。
     closedTabs: showsSource(sourceSettings, "closedTabs") ? recentlyClosedTabs(recentlyClosed, ctx.isPalette) : [],
+    deviceTabs: showsSource(sourceSettings, "deviceTabs") ? deviceTabs : [],
     history: showsHistory ? visibleHistory([...known, ...history]) : [],
   });
 }
@@ -577,6 +583,7 @@ function runItem(item: Item, { moveHere }: { moveHere: boolean }) {
     case "folder":
       return enterFolder(item.folder!);
     case "readingList":
+    case "deviceTab":
     case "tabGroup":
     case "window":
       return item.run!(ctx);
@@ -851,6 +858,7 @@ async function init() {
   if (showsSource(sourceSettings, "bookmarks")) loadBookmarks();
   if (showsSource(sourceSettings, "history")) loadRecentHistory();
   if (showsSource(sourceSettings, "closedTabs")) chrome.sessions.getRecentlyClosed().then((sessions) => (recentlyClosed = sessions), () => {});
+  if (showsSource(sourceSettings, "deviceTabs")) loadDeviceTabs().then((tabs) => (deviceTabs = tabs), () => {});
   chrome.tabs.onActivated.addListener(closeWhenLeft);
   watchTabs();
   watchBookmarks();
