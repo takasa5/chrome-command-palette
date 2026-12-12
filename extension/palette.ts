@@ -582,8 +582,10 @@ function runItem(item: Item, { moveHere }: { moveHere: boolean }) {
       return restoreClosedTab(item);
     case "folder":
       return enterFolder(item.folder!);
-    case "readingList":
     case "deviceTab":
+      // 検索結果の行（rankResults）には run がなく、専用のスコープの行にだけある。
+      return item.run ? item.run(ctx) : ctx.navigate(item.url!);
+    case "readingList":
     case "tabGroup":
     case "window":
       return item.run!(ctx);
