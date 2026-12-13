@@ -1,4 +1,4 @@
-// search.ts の点数と URL の判定の境目を確かめる。ミューテーションテスト（npm run mutation）で生き残った変異から足した
+// search.ts の点数と URL の判定の境目を確かめる
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import { translator } from "./support/i18n.ts";
