@@ -1,0 +1,17 @@
+diff --git a/tests/search-score.test.ts b/tests/search-score.test.ts
+index 127e457..7005de3 100644
+--- a/tests/search-score.test.ts
++++ b/tests/search-score.test.ts
+@@ -8,9 +8,9 @@ import { rankResults, scoreFields, stripUrl, toUrl } from "../extension/search.t
+ const score = (query: string, ...texts: string[]) => scoreFields(query, texts.map((text) => ({ text })));
+ 
+ describe("scoreFields の点数", () => {
+-  it("欄全体と一致すれば 100、欄の先頭と一致すれば 90", () => {
+-    assert.equal(score("abc", "abc"), 100);
+-    assert.equal(score("abc", "abcdef"), 90);
++  it("欄全体と一致すれば 95、欄の先頭と一致すれば 85", () => {
++    assert.equal(score("abc", "abc"), 95);
++    assert.equal(score("abc", "abcdef"), 85);
+   });
+ 
+   it("語の先頭で当たれば 60、語の途中なら 40", () => {

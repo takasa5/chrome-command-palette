@@ -13,6 +13,7 @@
     "e2e/graph/scripts/*.ts",
     "scripts/**/*.ts",
     ".github/merge-gate/*.ts",
+    ".github/merge-gate/eval/run.ts",
     "mutator.config.ts"
   ],
   "project": [
