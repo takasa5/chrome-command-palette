@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { translator } from "./support/i18n.ts";
 import { deletableKind, deleteKeyLabel, isUndoKey, restoreDetails, showsDeleteHint } from "../extension/delete-result.ts";
 import type { FlatBookmark } from "../extension/search.ts";

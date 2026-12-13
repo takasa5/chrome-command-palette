@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { translator } from "./support/i18n.ts";
 import { COMMANDS } from "../extension/commands.ts";
 import type { FlatBookmark, Sources } from "../extension/search.ts";

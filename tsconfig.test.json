@@ -6,5 +6,5 @@
     "noEmit": true,
     "rootDir": "."
   },
-  "include": ["tests/**/*.ts", "e2e/**/*.ts", "scripts/**/*.ts", "eslint-rules/**/*.ts", "eslint.config.ts", ".github/merge-gate/*.ts"]
+  "include": ["tests/**/*.ts", "e2e/**/*.ts", "scripts/**/*.ts", "eslint-rules/**/*.ts", "eslint.config.ts", "vitest.config.ts", "mutator.config.ts", ".github/merge-gate/*.ts"]
 }

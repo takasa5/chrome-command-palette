@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { MARKER, commentBody, parseDiagram, renderDiff } from "../e2e/graph/scripts/diagram-diff.ts";
 
 const diagram = (body: string) => `# 状態遷移\n\n\`\`\`mermaid\n${body}\n\`\`\`\n\n| 表 |\n`;

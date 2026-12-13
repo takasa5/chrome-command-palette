@@ -4,7 +4,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "test": "node --test",
+    "test": "vitest run",
     "build": "node scripts/build.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
     "lint": "eslint extension",
@@ -17,11 +17,13 @@
     "model": "node e2e/graph/scripts/build.ts",
     "icons": "node scripts/store/icons.ts",
     "store-assets": "npm run build && node scripts/store/screenshots.ts && node scripts/store/promo.ts",
-    "package": "npm run build && node scripts/store/package.ts"
+    "package": "npm run build && node scripts/store/package.ts",
+    "mutation": "mutator"
   },
   "devDependencies": {
     "@informalsystems/quint": "0.35.0",
     "@mdn/browser-compat-data": "8.1.12",
+    "@mizchi/mutator": "0.5.8",
     "@types/chrome": "0.3.10",
     "@types/estree": "1.0.11",
     "@types/node": "26.6.11",
@@ -30,6 +32,7 @@
     "knip": "6.54.0",
     "playwright-core": "1.65.2",
     "typescript": "6.0.3",
-    "typescript-eslint": "8.75.0"
+    "typescript-eslint": "8.75.0",
+    "vitest": "5.1.2"
   }
 }

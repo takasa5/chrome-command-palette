@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { describe, it, test } from "node:test";
+import { describe, it, test } from "vitest";
 import { RuleTester } from "eslint";
 import tseslint from "typescript-eslint";
 import rule, { chromeVersionAdded, findCompat, methodIndex, newerMethod } from "../eslint-rules/chrome-version.ts";

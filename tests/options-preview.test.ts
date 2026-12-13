@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { translator } from "./support/i18n.ts";
 import { DEFAULT_FAVORITES, parseFavorites } from "../extension/favorites.ts";
 import { favoritePreview, formatHours, siteSearchPreview, staleTabsPreview } from "../extension/options-preview.ts";

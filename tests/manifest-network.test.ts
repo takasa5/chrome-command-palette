@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { test } from "node:test";
+import { test } from "vitest";
 import { networkAccess } from "../scripts/check/manifest-network.ts";
 
 test("manifest.json に外部と通信できるようになる設定がない（拡張機能から外部にデータを送らない）", () => {

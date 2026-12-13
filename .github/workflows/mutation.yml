@@ -1,0 +1,50 @@
+name: mutation
+
+# tests/ のテストにミューテーションテスト（mutator）をかけ、テストが捕まえられない変更が残っていないか測る。
+# 週 1 回と手動では全部の変異を試す（10 分ほど）。
+# PR では変えたところの変異だけを試し、生き残った変異を差分に警告の注釈で出す。必須チェックではなく、失敗にもしない。
+on:
+  pull_request:
+    paths:
+      - "extension/**"
+      - "tests/**"
+      - "mutator.config.ts"
+      - "vitest.config.ts"
+      - ".github/workflows/mutation.yml"
+  schedule:
+    # 毎週月曜 3:00（JST）
+    - cron: "0 18 * * 0"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mutation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          # PR で base との差分を取るため、履歴を全部取る
+          fetch-depth: 0
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      - if: github.event_name == 'pull_request'
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: npm run mutation -- --since "$BASE"
+      - if: github.event_name != 'pull_request'
+        run: npm run mutation
+      # 生き残った変異は index.html で、ファイルごとにどこを変えても通ったか見られる（表示に unpkg から部品を読み込む）。
+      # mutation.json は Stryker と同じ形式
+      - uses: actions/upload-artifact@v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: mutation-report
+          path: .mutator/report/
+          include-hidden-files: true

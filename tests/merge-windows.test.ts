@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { planMergeWindows } from "../extension/merge-windows.ts";
 import { fakeTab, fakeWindow } from "./support/fakes.ts";
 

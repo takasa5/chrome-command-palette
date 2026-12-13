@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { fakeGroup, fakeTab } from "./support/fakes.ts";
 import { NO_GROUP, focusAfterClosing, groupDomain, groupTabIds, groupsToSetCollapsed, listTabGroups, planDomainGroups } from "../extension/tab-groups.ts";
 

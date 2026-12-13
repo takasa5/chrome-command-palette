@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { planDomainSort } from "../extension/sort-tabs.ts";
 import { NO_GROUP } from "../extension/tab-groups.ts";
 import { fakeTab } from "./support/fakes.ts";
