@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { applyBufferedKeys, mergeBufferedKeys } from "../extension/overlay.ts";
 
 test("文字キーをつなげる", () => {

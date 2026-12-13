@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { createSavedNotice } from "../extension/saved-notice.ts";
 
 // 時計を手で進める setTimeout の代わり。

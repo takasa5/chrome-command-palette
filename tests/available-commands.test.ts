@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import type { Command } from "../extension/commands.ts";
 import { availableCommands, COMMANDS } from "../extension/commands.ts";
 import { fakeTab } from "./support/fakes.ts";

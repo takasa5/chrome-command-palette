@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { findStaleTabs } from "../extension/stale-tabs.ts";
 import { fakeTab } from "./support/fakes.ts";
 

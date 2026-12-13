@@ -12,7 +12,8 @@
     "e2e/**/*.e2e.ts",
     "e2e/graph/scripts/*.ts",
     "scripts/**/*.ts",
-    ".github/merge-gate/*.ts"
+    ".github/merge-gate/*.ts",
+    "mutator.config.ts"
   ],
   "project": [
     "**/*.{js,mjs,ts}"

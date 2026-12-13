@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { translator } from "./support/i18n.ts";
 import { buildSearchUrl, formatEngines, parseEngines, pickVisitedPage, siteSearchScope } from "../extension/site-search.ts";
 

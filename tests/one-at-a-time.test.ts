@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { oneAtATime } from "../extension/one-at-a-time.ts";
 
 // resolve を外から呼べる Promise。

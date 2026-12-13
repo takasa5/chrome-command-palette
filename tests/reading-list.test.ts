@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { canAddToReadingList, rankReadingList } from "../extension/reading-list.ts";
 
 test("canAddToReadingList は http と https のページだけを受け付ける", () => {

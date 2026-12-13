@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { COMMANDS } from "../extension/commands.ts";
 import type { Scope } from "../extension/search.ts";
 import { listMoveTargetWindows, moveTargetSubtitle, sameKindOtherWindows } from "../extension/other-windows.ts";

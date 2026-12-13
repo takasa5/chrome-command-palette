@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test } from "vitest";
 import { translator } from "./support/i18n.ts";
 import { deviceTabs, sameDeviceTabs } from "../extension/device-tabs.ts";
 import { rankResults } from "../extension/search.ts";
