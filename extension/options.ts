@@ -46,6 +46,18 @@ async function saved(key: string, write: Promise<unknown>) {
   savedNotices[key].notify();
 }
 
+// エラーを出す場所がある項目の保存。失敗したら errorElement に理由を出す。保存できたかを返す。
+// write が同期で投げたときも同じく扱うよう、関数で受け取って try の中で呼ぶ。
+async function savedOrShowError(key: string, write: () => Promise<unknown>, errorElement: HTMLElement) {
+  try {
+    await saved(key, write());
+    return true;
+  } catch (error) {
+    errorElement.textContent = t("saveFailed", (error as Error).message);
+    return false;
+  }
+}
+
 // 各項目の右の図を、今の設定に合わせて描き直す。保存とは別に、入力のたびに呼ぶ。
 function drawTheme() {
   for (const swatch of swatches) swatch.setAttribute("aria-pressed", String(swatch.dataset.themeValue === theme.value));
@@ -177,11 +189,8 @@ async function saveFavorites() {
   drawFavorites(parsed.favorites);
   const json = JSON.stringify(parsed.favorites);
   if (json === savedFavoritesJson) return;
-  try {
-    await saved("favorites", chrome.storage.sync.set({ favorites: parsed.favorites }));
+  if (await savedOrShowError("favorites", () => chrome.storage.sync.set({ favorites: parsed.favorites }), favoritesErrors)) {
     savedFavoritesJson = json;
-  } catch (error) {
-    favoritesErrors.textContent = t("saveFailed", (error as Error).message);
   }
 }
 
@@ -192,11 +201,8 @@ resetFavorites.addEventListener("click", async () => {
   favoritesErrors.textContent = "";
   drawFavorites(defaultFavorites(isJapanese()));
   // 初期値が変わったときに追いつけるよう、保存した一覧を消して初期値に任せる。
-  try {
-    await saved("favorites", chrome.storage.sync.remove("favorites"));
+  if (await savedOrShowError("favorites", () => chrome.storage.sync.remove("favorites"), favoritesErrors)) {
     savedFavoritesJson = JSON.stringify(defaultFavorites(isJapanese()));
-  } catch (error) {
-    favoritesErrors.textContent = t("saveFailed", (error as Error).message);
   }
 });
 
@@ -207,11 +213,8 @@ siteSearch.addEventListener("input", async () => {
   // storage.sync は書き込み回数に上限があるので、登録内容が変わったときだけ保存する。
   const json = JSON.stringify(engines);
   if (json === savedEnginesJson) return;
-  try {
-    await saved("site-search", chrome.storage.sync.set({ siteSearchEngines: engines }));
+  if (await savedOrShowError("site-search", () => chrome.storage.sync.set({ siteSearchEngines: engines }), siteSearchErrors)) {
     savedEnginesJson = json;
-  } catch (error) {
-    siteSearchErrors.textContent = t("saveFailed", (error as Error).message);
   }
 });
 
@@ -224,9 +227,5 @@ input.addEventListener("input", async () => {
   }
   staleHoursError.textContent = "";
   drawStaleTabs();
-  try {
-    await saved("stale", chrome.storage.sync.set({ staleHours: input.valueAsNumber }));
-  } catch (error) {
-    staleHoursError.textContent = t("saveFailed", (error as Error).message);
-  }
+  await savedOrShowError("stale", () => chrome.storage.sync.set({ staleHours: input.valueAsNumber }), staleHoursError);
 });
