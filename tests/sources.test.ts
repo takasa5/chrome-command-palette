@@ -21,7 +21,7 @@ const sources = {
 };
 
 test("既定ではすべての種類を出す", () => {
-  for (const source of ["commands", "tabs", "bookmarks", "closedTabs", "history"]) {
+  for (const source of ["commands", "tabs", "bookmarks", "closedTabs", "history", "deviceTabs"]) {
     assert.equal(showsSource(SOURCE_SETTINGS, source), true, source);
     assert.equal(showsSource({}, source), true, source);
   }

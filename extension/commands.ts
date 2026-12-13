@@ -7,6 +7,7 @@ import { findDiscardableTabs } from "./discard-tabs.ts";
 import { findDuplicateTabs } from "./duplicate-tabs.ts";
 import { planMergeWindows } from "./merge-windows.ts";
 import { moveTabToOtherWindow } from "./other-windows.ts";
+import { deviceTabsScope } from "./device-tabs.ts";
 import { addToReadingList, markAsRead, readingListScope } from "./reading-list.ts";
 import { planDomainSort } from "./sort-tabs.ts";
 import { findStaleTabs, getStaleSettings } from "./stale-tabs.ts";
@@ -526,6 +527,13 @@ export const COMMANDS: Command[] = [
     ja: "リーディングリスト",
     keywords: ["read later", "あとで読む"],
     run: (ctx) => ctx.enterScope(readingListScope),
+  },
+  {
+    id: "device-tabs",
+    title: "Open tabs on other devices",
+    ja: "他のデバイスのタブを開く",
+    keywords: ["synced tabs", "phone", "mobile", "スマホ", "同期", "他のデバイス"],
+    run: (ctx) => ctx.enterScope(deviceTabsScope),
   },
   {
     id: "zoom-in",

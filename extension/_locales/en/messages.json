@@ -545,5 +545,20 @@
   },
   "command_expand_tab_groups": {
     "message": "Expand every collapsed tab group in this window"
+  },
+  "kindDeviceTab": {
+    "message": "Other Device"
+  },
+  "deviceTabsTitle": {
+    "message": "Tabs on other devices"
+  },
+  "deviceTabsEmpty": {
+    "message": "No tabs on other devices"
+  },
+  "deviceTabsEmptyHint": {
+    "message": "Turn on sync in Chrome to see tabs open on your other devices"
+  },
+  "command_device_tabs": {
+    "message": "Open tabs on your other devices"
   }
 }
