@@ -17,11 +17,13 @@
     "model": "node e2e/graph/scripts/build.ts",
     "icons": "node scripts/store/icons.ts",
     "store-assets": "npm run build && node scripts/store/screenshots.ts && node scripts/store/promo.ts",
-    "package": "npm run build && node scripts/store/package.ts"
+    "package": "npm run build && node scripts/store/package.ts",
+    "mutation": "node scripts/mutation/run.ts"
   },
   "devDependencies": {
     "@informalsystems/quint": "0.35.0",
     "@mdn/browser-compat-data": "8.1.12",
+    "@stryker-mutator/core": "10.1.1",
     "@types/chrome": "0.3.10",
     "@types/estree": "1.0.11",
     "@types/node": "26.6.11",
