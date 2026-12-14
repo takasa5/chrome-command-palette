@@ -163,3 +163,18 @@ test("一覧を出している間に他のウィンドウが閉じられたら�
     [["window:none", "noOtherWindows"]],
   );
 });
+
+test("移し先のアクティブなタブは、最後に見ていたタブでなくてもそれを出す", () => {
+  const windows = [win(1, []), win(2, [tab(21, 0, "Active", { active: true, lastAccessed: 100 }), tab(22, 1, "Recent", { lastAccessed: 200 })])];
+  assert.equal(listMoveTargetWindows("", windows, 1, isPalette)[0].title, "Active");
+});
+
+test("移し先にアクティブなタブがなければ、見ていた時刻のあるタブを優先する", () => {
+  const windows = [win(1, []), win(2, [tab(21, 0, "Unknown", { lastAccessed: undefined }), tab(22, 1, "Seen", { lastAccessed: 5 })])];
+  assert.equal(listMoveTargetWindows("", windows, 1, isPalette)[0].title, "Seen");
+});
+
+test("移し先はタブのタイトルのあいまいな一致でも絞り込む", () => {
+  const windows = [win(1, []), win(2, [tab(21, 0, "Docs")]), win(3, [tab(31, 0, "Mail")])];
+  assert.deepEqual(listMoveTargetWindows("dcs", windows, 1, isPalette).map((w) => w.windowId), [2]);
+});

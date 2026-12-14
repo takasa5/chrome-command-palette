@@ -134,3 +134,35 @@ test("変えるグループがなければ空の配列を返す", () => {
   assert.deepEqual(groupsToSetCollapsed([fakeGroup({ id: 1, collapsed: false })], tab(10, "https://a.example/", { groupId: 1 }), true), []);
   assert.deepEqual(groupsToSetCollapsed([fakeGroup({ id: 1, collapsed: false })], null, false), []);
 });
+
+test("groupDomain はスキームの名前と www. を前方一致で見る", () => {
+  assert.equal(groupDomain("xhttps://a.example/"), null);
+  assert.equal(groupDomain("https://awww.example.com/"), "awww.example.com");
+});
+
+test("listTabGroups はタブの並びを index で決め、渡した配列は並べ替えない", () => {
+  const tabs = [
+    tab(1, "https://a.example/", { index: 1, groupId: 10, title: "A" }),
+    tab(2, "https://b.example/", { index: 0, groupId: 20, title: "B" }),
+  ];
+  const listed = listTabGroups("", [group(10, "work"), group(20, "news")], tabs);
+  assert.deepEqual(listed.map(({ group }) => group.id), [20, 10]);
+  assert.deepEqual(tabs.map((tab) => tab.id), [1, 2]);
+});
+
+test("listTabGroups はタイトルのないタブを空のタイトルとして返す", () => {
+  const listed = listTabGroups("", [group(10, "work")], [tab(1, "https://a.example/", { index: 0, groupId: 10, title: undefined })]);
+  assert.deepEqual(listed[0].tabTitles, [""]);
+});
+
+test("listTabGroups はあいまいな一致でも絞り込む", () => {
+  const tabs = [tab(1, "https://a.example/", { index: 0, groupId: 20, title: "Headlines" })];
+  assert.deepEqual(listTabGroups("hdln", [group(20, "news")], tabs).map(({ group }) => group.id), [20]);
+});
+
+test("focusAfterClosing は移る先の指定がなければ最後に見ていたタブを選び、見ていた時刻のないタブは後に回す", () => {
+  const tabs = [{ id: 1 }, { id: 2, lastAccessed: 5 }].map(fakeTab);
+  assert.equal(focusAfterClosing(tabs, [9], undefined), 2);
+  // 指定したタブが残るなら、最後に見ていたタブでなくてもそこへ移る
+  assert.equal(focusAfterClosing(tabs, [9], 1), 1);
+});

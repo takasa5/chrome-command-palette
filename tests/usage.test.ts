@@ -19,6 +19,8 @@ test("usageKey は同じページをタブ、ブックマーク、履歴で同�
   assert.equal(usageKey(fakeItem({ kind: "bookmark", url })), `url:${url}`);
   assert.equal(usageKey(fakeItem({ kind: "history", url })), `url:${url}`);
   assert.equal(usageKey(fakeItem({ kind: "closedTab", url })), `url:${url}`);
+  assert.equal(usageKey(fakeItem({ kind: "favorite", url })), `url:${url}`);
+  assert.equal(usageKey(fakeItem({ kind: "url", url })), `url:${url}`);
   assert.equal(usageKey(commandItem(COMMANDS[0], t)), `command:${COMMANDS[0].id}`);
   assert.equal(usageKey(fakeItem({ kind: "folder", folder: { id: "7" } as FlatBookmark })), "folder:7");
 });
@@ -28,6 +30,8 @@ test("usageKey は検索やサイト内検索、リーディングリストを�
   assert.equal(usageKey(fakeItem({ kind: "siteSearch", url: "https://example.com/?q=foo" })), null);
   assert.equal(usageKey(fakeItem({ kind: "readingList", url: "https://example.com/" })), null);
   assert.equal(usageKey(undefined), null);
+  // URL のない候補も記録しない
+  assert.equal(usageKey(fakeItem({ kind: "tab" })), null);
 });
 
 test("usageBonus は回数が多いほど大きく、上限を超えない", () => {

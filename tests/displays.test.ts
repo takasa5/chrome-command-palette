@@ -56,6 +56,37 @@ test("移した先の workArea からはみ出さない", () => {
   });
 });
 
+test("左端が同じディスプレイは上から並べる", () => {
+  const upper = display("upper", 0, -1080, 1920, 1040);
+  const lower = display("lower", 0, 0, 1920, 1040);
+  assert.deepEqual(usableDisplays([lower, upper]).map((d) => d.id), ["upper", "lower"]);
+  assert.deepEqual(usableDisplays([upper, lower]).map((d) => d.id), ["upper", "lower"]);
+});
+
+test("上下に並んだディスプレイでも、重なる面積が大きいほうにいるとみなす", () => {
+  const upper = display("upper", 0, 0, 1920, 1040);
+  const lower = display("lower", 0, 1040, 1920, 1040);
+  assert.equal(displayOf([upper, lower], { left: 0, top: 900, width: 800, height: 600 }), lower);
+  assert.equal(displayOf([upper, lower], { left: 0, top: 700, width: 800, height: 600 }), upper);
+});
+
+test("重なりは幅と高さを掛けた面積で比べる", () => {
+  // 左は 100x700、右は 200x200 だけ重なる
+  const left = display("left", 0, 0, 1000, 1000);
+  const right = display("right", 1000, 500, 1000, 1000);
+  assert.equal(displayOf([left, right], { left: 900, top: 0, width: 300, height: 700 }), left);
+});
+
+test("原点にないディスプレイからも、workArea の中での位置を保って移す", () => {
+  const lowered = display("lowered", 1920, 200, 1280, 680);
+  assert.deepEqual(boundsOnDisplay({ left: 2240, top: 370, width: 640, height: 340 }, lowered, main), {
+    left: 480,
+    top: 260,
+    width: 960,
+    height: 520,
+  });
+});
+
 const command = COMMANDS.find((c) => c.id === "move-to-next-display")!;
 
 // テストのウィンドウ。normal は、最大化を解いたときに戻る大きさ。
@@ -100,4 +131,10 @@ test("Move Window to Next Display は最大化を解いて動かし、最大化�
 
 test("Move Window to Next Display はディスプレイが 1 つならエラーにして動かさない", async () => {
   await assert.rejects(run({ id: 1, state: "normal", left: 0, top: 0, width: 800, height: 600 }, [main]), /noOtherDisplay/);
+});
+
+test("Move Window to Next Display はフルスクリーンも解いて動かし、フルスクリーンに戻す", async () => {
+  const win = { id: 1, state: "fullscreen", ...main.workArea, normal: { left: 480, top: 260, width: 960, height: 520 } };
+  const { updates } = await run(win, [main, sub]);
+  assert.deepEqual(updates, [{ state: "normal" }, { left: 2240, top: 170, width: 640, height: 340 }, { state: "fullscreen" }]);
 });

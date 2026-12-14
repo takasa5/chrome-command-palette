@@ -93,3 +93,17 @@ test("読み込み前で url が空のピンは pendingUrl で比べ、どちら
     { tabId: 23, pinned: true },
   ]);
 });
+
+test("今のウィンドウが一覧の先頭になくても、今のウィンドウのピンとだけ比べる", () => {
+  const windows = [win(2, [tab(21, 0, "https://mail.test/", { pinned: true })]), win(1, [tab(11, 0, "https://a.test/")])];
+  const plan = planMergeWindows(windows, 1, isPalette);
+  assert.deepEqual(plan.moves, [{ tabId: 21, pinned: true }]);
+  assert.deepEqual(plan.close, []);
+});
+
+test("今のウィンドウの固定していないタブと同じ URL のピンは、閉じずに移す", () => {
+  const windows = [win(1, [tab(11, 0, "https://mail.test/")]), win(2, [tab(21, 0, "https://mail.test/", { pinned: true })])];
+  const plan = planMergeWindows(windows, 1, isPalette);
+  assert.deepEqual(plan.moves, [{ tabId: 21, pinned: true }]);
+  assert.deepEqual(plan.close, []);
+});

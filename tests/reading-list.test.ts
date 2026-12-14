@@ -27,3 +27,12 @@ test("rankReadingList はタイトルと URL で絞り込む", () => {
   assert.deepEqual(rankReadingList("old", entries).map((entry) => entry.title), ["Old unread"]);
   assert.deepEqual(rankReadingList("b.example", entries).map((entry) => entry.title), ["New read"]);
 });
+
+test("canAddToReadingList はスキームが先頭にあるものだけを、大文字小文字を問わず受け付ける", () => {
+  assert.equal(canAddToReadingList("HTTPS://EXAMPLE.COM/"), true);
+  assert.equal(canAddToReadingList("view-source:https://example.com/"), false);
+});
+
+test("rankReadingList はあいまいな一致でも絞り込む", () => {
+  assert.deepEqual(rankReadingList("nwunr", entries).map((entry) => entry.title), ["New unread"]);
+});

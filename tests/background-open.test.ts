@@ -7,7 +7,7 @@ import { backgroundKeyLabel, backgroundUrl, isBackgroundOpenKey, showsBackground
 const key = (init: Partial<KeyboardEvent>) => ({ key: "Enter", ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, ...init });
 
 test("backgroundUrl はページを開くだけの候補の URL を返す", () => {
-  for (const kind of ["favorite", "bookmark", "history", "url", "siteSearch", "readingList"] as ItemKind[]) {
+  for (const kind of ["favorite", "bookmark", "history", "url", "siteSearch", "readingList", "deviceTab"] as ItemKind[]) {
     assert.equal(backgroundUrl(fakeItem({ kind, url: "https://a.example/" })), "https://a.example/", kind);
   }
 });
