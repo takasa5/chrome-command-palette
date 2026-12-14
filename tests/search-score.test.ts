@@ -106,3 +106,15 @@ describe("rankResults の URL の項目", () => {
     assert.deepEqual(titles, ["example.com", t("openUrl", "https://example.com"), t("searchFor", "example.com")]);
   });
 });
+
+describe("rankResults の同点の並び", () => {
+  it("点数が同じ履歴は、訪れた回数の多いほうを上に出す", () => {
+    const t = translator("ja");
+    const history = [
+      { id: "1", title: "foo a", url: "https://a.test/", visitCount: 1 },
+      { id: "2", title: "foo b", url: "https://b.test/", visitCount: 5 },
+    ];
+    const urls = rankResults("foo", { t, history }).map((item) => item.url);
+    assert.deepEqual(urls.slice(0, 2), ["https://b.test/", "https://a.test/"]);
+  });
+});

@@ -52,3 +52,12 @@ test("quickPickLabel は Mac で ⌥、それ以外で Alt+ を付け、10 番�
   assert.equal(quickPickLabel(9, true), "");
   assert.equal(quickPickLabel(-1, false), "");
 });
+
+test("quickPickIndex は Digit で始まり数字 1 文字で終わるキーだけを見る", () => {
+  assert.equal(quickPickIndex(key("XDigit1", { altKey: true })), null);
+  assert.equal(quickPickIndex(key("Digit1X", { altKey: true })), null);
+});
+
+test("isMacPlatform は先頭が mac のときだけ Mac とみなす", () => {
+  assert.equal(isMacPlatform("Linux mac"), false);
+});

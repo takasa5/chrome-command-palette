@@ -55,3 +55,8 @@ test("windowTabs が index の順に並んでいなくても位置で判断す�
   assert.equal(tabMoveIndex(shuffled, b, "left"), 2);
   assert.equal(tabMoveIndex(shuffled, b, "right"), 4);
 });
+
+test("ウィンドウのタブにない対象は動かさない", () => {
+  const other = fakeTab({ id: 99, index: 9, pinned: false });
+  assert.equal(tabMoveIndex(tabs, other, "right"), null);
+});

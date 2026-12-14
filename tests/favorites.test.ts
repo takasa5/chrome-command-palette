@@ -106,3 +106,14 @@ test("アカウントの番号だけを置き換える", () => {
   assert.equal(withoutAccountNumber("https://example.com/u/name/"), "https://example.com/u/name/");
   assert.equal(withoutAccountNumber("https://example.com/menu/1/"), "https://example.com/menu/1/");
 });
+
+test("http の URL も読み、スキームが http や https で始まるだけのものは URL とみなさない", () => {
+  const { favorites, errors } = parseFavorites("Intra http://intra.test/\nOdd xhttps://odd.test/", t);
+  assert.deepEqual(favorites, [{ title: "Intra", url: "http://intra.test/", keywords: [] }]);
+  assert.deepEqual(errors, ["2 行目: http:// か https:// で始まる URL を入れてください"]);
+});
+
+test("アカウントの番号は、パスの区切りか末尾まで数字のときだけ、すべて置き換える", () => {
+  assert.equal(withoutAccountNumber("https://example.com/u/12x/"), "https://example.com/u/12x/");
+  assert.equal(withoutAccountNumber("https://example.com/u/0/a/u/1/"), "https://example.com/u/*/a/u/*/");
+});

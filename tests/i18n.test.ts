@@ -25,6 +25,8 @@ test("isJapanese は ja と ja-JP を日本語とみなす", () => {
   assert.equal(isJapanese("ja-JP"), true);
   assert.equal(isJapanese("en-US"), false);
   assert.equal(isJapanese("jv"), false);
+  assert.equal(isJapanese("JA"), true);
+  assert.equal(isJapanese("en-ja"), false);
 });
 
 test("messages.json の locale は置いたフォルダの言語と一致する", () => {

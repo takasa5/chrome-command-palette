@@ -63,3 +63,17 @@ test("今のデバイスで開いている同じ URL は、他のデバイスの
   const results = rankResults("notes", { t, tabs: [fakeTab({ id: 1, windowId: 1, title: "Release notes", url: "https://remote.example/notes" })], deviceTabs: remote });
   assert.ok(!results.some((r) => r.kind === "deviceTab"));
 });
+
+test("http と https はスキームが先頭にあるものだけを、大文字小文字を問わず残す", () => {
+  const tabs = deviceTabs([device("Pixel", "HTTPS://A.EXAMPLE/", "view-source:https://b.example/")]);
+  assert.deepEqual(tabs.map((tab) => tab.url), ["HTTPS://A.EXAMPLE/"]);
+});
+
+test("URL、タイトル、デバイス名のどれかが変われば同じとみなさない", () => {
+  const first = { deviceName: "Pixel", title: "A", url: "https://a.example/" };
+  const second = { deviceName: "Pixel", title: "B", url: "https://b.example/" };
+  const a = [first, second];
+  assert.ok(!sameDeviceTabs(a, [first, { ...second, url: "https://c.example/" }]));
+  assert.ok(!sameDeviceTabs(a, [first, { ...second, title: "C" }]));
+  assert.ok(!sameDeviceTabs(a, [first, { ...second, deviceName: "Mac" }]));
+});
