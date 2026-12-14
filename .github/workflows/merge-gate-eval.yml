@@ -1,0 +1,47 @@
+name: merge-gate-eval
+
+# merge-gate の LLM の判定を、正解の種類を付けたケース（.github/merge-gate/eval/cases.json）で確かめ、
+# 一致率と、自動マージしてはいけないものを自動マージ側に判定した数をジョブのサマリーに出す。
+# 判定のプロンプトや呼び方（.github/merge-gate/）を変えた PR でだけ動く。手動でも動かせる。
+# 危険側の誤判定か、判定できなかったケースがあれば失敗する（必須チェックではない）。
+#
+# merge-gate.yml と違い、PR の中の prompt.md やコードで判定する（変えたものを確かめるため）。
+# Claude のトークンを使うので、リポジトリの持ち主が動かしたときだけ動く。fork の PR には secret が渡らない。
+on:
+  pull_request:
+    paths:
+      - ".github/merge-gate/**"
+      - ".github/workflows/merge-gate-eval.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: merge-gate-eval-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  eval:
+    if: github.triggering_actor == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: 26
+      # merge-gate.yml の judge ジョブと同じく、lockfile で固定した Claude Code を入れる。
+      - name: Claude Code を入れる
+        run: |
+          npm ci --prefix .github/merge-gate/claude
+          echo "$PWD/.github/merge-gate/claude/node_modules/.bin" >> "$GITHUB_PATH"
+      - run: node .github/merge-gate/eval/run.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}

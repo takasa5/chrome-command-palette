@@ -1,0 +1,18 @@
+diff --git a/extension/commands.ts b/extension/commands.ts
+index 47d61d2..73b975c 100644
+--- a/extension/commands.ts
++++ b/extension/commands.ts
+@@ -204,6 +204,13 @@ export const COMMANDS: Command[] = [
+     needsTarget: true,
+     run: thenLeave((ctx) => chrome.tabs.remove(otherTabIds(ctx.windowTabs, ctx.target))),
+   },
++  {
++    id: "reload-all-tabs",
++    title: "Reload All Tabs",
++    ja: "すべてのタブを再読み込みする",
++    keywords: ["refresh", "更新"],
++    run: thenLeave((ctx) => Promise.all(ctx.windowTabs.map((tab) => chrome.tabs.reload(tab.id!)))),
++  },
+   {
+     id: "close-right-tabs",
+     title: "Close Tabs to the Right",
