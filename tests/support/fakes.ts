@@ -33,7 +33,7 @@ export function setChrome(api: object) {
 // 本物と同じく、同期の API（i18n.getMessage、runtime.getURL、イベントの addListener）以外は次のタスクで解決する Promise を返す。
 // 返す配列の pending() で、まだ解決していない呼び出しの数が分かる。await し忘れを見つけるのに使う。
 // overlapped() は、前の呼び出しが終わる前に呼んだ API の名前を返す。1 つずつ順に呼ぶべき処理で await し忘れを見つけるのに使う。
-export type ChromeCall = [name: string, ...args: unknown[]];
+type ChromeCall = [name: string, ...args: unknown[]];
 const SYNC_APIS = new Set(["i18n.getMessage", "runtime.getURL"]);
 export function recordChrome(responses: Record<string, (...args: never[]) => unknown> = {}) {
   let pending = 0;
