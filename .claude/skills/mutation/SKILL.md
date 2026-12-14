@@ -14,7 +14,7 @@ CI では PR で変えたところの変異だけ、週 1 回は全部を試す�
 Node 24 以上が要る。
 
 ```bash
-npm run mutation                                         # 全部（3 分ほど）
+npm run mutation                                         # 全部
 npx mutator --include extension/search.ts                # ファイルを絞る
 npx mutator --since origin/main                          # CI の PR と同じく、変えたところだけ
 npx mutator --reporter agent --include extension/x.ts    # 生き残った変異をキーと場所つきの JSON で出す
