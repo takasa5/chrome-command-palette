@@ -71,6 +71,10 @@
     "reason": "1 文字の語は indexOf で当たらなければ部分列としても当たらない",
     "where": "extension/search.ts:114:19 token.length >= 2 -> true"
   },
+  "28hbwnbet42": {
+    "reason": "where は型で 4 つの値に限られるので to が undefined になることはない",
+    "where": "extension/commands.ts:96:7 to === undefined -> false"
+  },
   "2anxn33ru40": {
     "reason": "件数が上限以下なら、並べ替えて上限まで残しても全部残る",
     "where": "extension/usage.ts:48:7 keys.length <= maxEntries -> keys.length < maxEntries"

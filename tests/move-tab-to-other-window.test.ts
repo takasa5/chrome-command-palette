@@ -113,26 +113,29 @@ async function run(windows: chrome.windows.Window[], target: Partial<chrome.tabs
   });
   await moveCommand.run(ctx);
   const calls = () => recorded.filter(([name]) => name !== "windows.getAll");
-  return { calls, ctx, state, left };
+  return { calls, ctx, state, left, overlapped: recorded.overlapped };
 }
 
 test("移し先が 1 つなら一覧を出さずに末尾へ移し、移し先を前面に出して、元のウィンドウでは隣のタブへ戻る", async () => {
-  const { calls, state, left } = await run([win(1, [tab(11, 0, "Target")]), win(2, [tab(21, 0, "Other")])], { id: 11, pinned: false });
+  const { calls, state, left, overlapped } = await run([win(1, [tab(11, 0, "Target")]), win(2, [tab(21, 0, "Other")])], { id: 11, pinned: false });
   assert.deepEqual(calls(), [
     ["tabs.move", 11, { windowId: 2, index: -1 }],
     ["tabs.update", 11, { active: true }],
     ["windows.update", 2, { focused: true }],
   ]);
+  // 移す、選ぶ、前面に出すを 1 つずつ終えてから閉じる
+  assert.deepEqual(overlapped(), []);
   assert.deepEqual(left, [12]);
   assert.equal(state.scope, undefined);
 });
 
 test("固定したタブは移したあとに固定し直す", async () => {
-  const { calls } = await run([win(1, []), win(2, [tab(21, 0, "Other")])], { id: 11, pinned: true });
+  const { calls, overlapped } = await run([win(1, []), win(2, [tab(21, 0, "Other")])], { id: 11, pinned: true });
   assert.deepEqual(calls().slice(0, 2), [
     ["tabs.move", 11, { windowId: 2, index: -1 }],
     ["tabs.update", 11, { pinned: true }],
   ]);
+  assert.deepEqual(overlapped(), []);
 });
 
 test("移し先がなければエラーにし、パレットを閉じない", async () => {

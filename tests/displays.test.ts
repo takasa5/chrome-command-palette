@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { boundsOnDisplay, displayOf, nextDisplayMove, usableDisplays } from "../extension/displays.ts";
 import { COMMANDS } from "../extension/commands.ts";
-import { fakeContext, setChrome } from "./support/fakes.ts";
+import { fakeContext, recordChrome, recordLeave, setChrome } from "./support/fakes.ts";
 
 const display = (id: string, left: number, top: number, width: number, height: number, extra: { mirroringSourceId?: string; isEnabled?: boolean } = {}) => ({ id, workArea: { left, top, width, height }, ...extra });
 // 左に 1920x1040 のメイン、右に 1280x680 のサブ。
@@ -137,4 +137,17 @@ test("Move Window to Next Display はフルスクリーンも解いて動かし�
   const win = { id: 1, state: "fullscreen", ...main.workArea, normal: { left: 480, top: 260, width: 960, height: 520 } };
   const { updates } = await run(win, [main, sub]);
   assert.deepEqual(updates, [{ state: "normal" }, { left: 2240, top: 170, width: 640, height: 340 }, { state: "fullscreen" }]);
+});
+
+test("Move Window to Next Display は大きさを戻す、動かす、最大化し直すを 1 つずつ終えてからパレットを閉じる", async () => {
+  const maximized = { id: 1, state: "maximized", ...main.workArea };
+  const calls = recordChrome({
+    "windows.get": () => maximized,
+    "system.display.getInfo": () => [main, sub],
+    "windows.update": (_: number, props: chrome.windows.UpdateInfo) => (props.state === "normal" ? { id: 1, state: "normal", left: 480, top: 260, width: 960, height: 520 } : {}),
+  });
+  const { left, leave } = recordLeave(calls);
+  await command.run(fakeContext({ self: { windowId: 1 }, leave }));
+  assert.deepEqual(calls.overlapped(), []);
+  assert.deepEqual(left, [undefined]);
 });
