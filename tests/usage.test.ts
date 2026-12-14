@@ -6,7 +6,7 @@ import type { Command } from "../extension/commands.ts";
 import type { FlatBookmark } from "../extension/search.ts";
 import { fakeBookmark, fakeItem, fakeTab } from "./support/fakes.ts";
 import { commandItem, rankCommands, rankFolderContents, rankResults } from "../extension/search.ts";
-import { MAX_USAGE_BONUS, forgetUrls, recordUsage, sortByUsage, usageBonus, usageKey } from "../extension/usage.ts";
+import { MAX_USAGE_BONUS, USAGE_STORAGE_KEY, forgetUrls, recordUsage, sortByUsage, usageBonus, usageKey } from "../extension/usage.ts";
 
 const t = translator("ja");
 
@@ -78,6 +78,8 @@ test("forgetUrls は履歴から消したページの記録を消す", () => {
   const usage = { "url:a": { count: 1, lastUsed: NOW }, "url:b": { count: 1, lastUsed: NOW }, "command:reload": { count: 1, lastUsed: NOW } };
   assert.deepEqual(Object.keys(forgetUrls(usage, { allHistory: false, urls: ["a"] })), ["url:b", "command:reload"]);
   assert.deepEqual(Object.keys(forgetUrls(usage, { allHistory: true, urls: [] })), ["command:reload"]);
+  // 何も指定しなければ何も消さない
+  assert.deepEqual(forgetUrls(usage, {}), usage);
 });
 
 test("よく選ぶページが、同じくらい一致するほかの候補より上に出る", () => {
@@ -140,4 +142,9 @@ test("sortByUsage は記録のない候補の順番を保つ", () => {
   const items = ["a", "b", "c"].map((id) => fakeItem({ kind: "command", command: { id } as Command }));
   const usage = { "command:c": { count: 1, lastUsed: NOW } };
   assert.deepEqual(sortByUsage(items, usage, NOW).map((item) => item.command?.id), ["c", "a", "b"]);
+});
+
+test("選んだ記録を保存するキーは前の版と同じにする", () => {
+  // 変えると、更新したときにそれまでの記録を読めなくなる
+  assert.equal(USAGE_STORAGE_KEY, "usage");
 });

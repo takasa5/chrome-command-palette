@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
+import { recordChrome } from "./support/fakes.ts";
 import { translator } from "./support/i18n.ts";
 import { buildSearchUrl, formatEngines, parseEngines, pickVisitedPage, siteSearchScope } from "../extension/site-search.ts";
 
@@ -38,9 +39,17 @@ test("parseEngines は %s のない URL を保存しない", () => {
 });
 
 test("parseEngines は http と https 以外の URL を保存しない", () => {
-  for (const url of ["javascript:alert(%s)", "chrome://%s", "github.com/search?q=%s"]) {
+  for (const url of ["javascript:alert(%s)", "chrome://%s", "github.com/search?q=%s", "xhttps://github.com/search?q=%s"]) {
     assert.deepEqual(parseEngines(`gh GitHub ${url}`, t), { engines: [], errors: ["1 行目: URL は http:// か https:// で始めてください"] });
   }
+});
+
+test("parseEngines は http の URL と、検索語を入れて初めて URL になるテンプレートを保存する", () => {
+  assert.deepEqual(parseEngines("a A http://a.example/?q=%s\nb B https://%s", t).engines.map((engine) => engine.url), ["http://a.example/?q=%s", "https://%s"]);
+});
+
+test("parseEngines は空白だけの行を飛ばす", () => {
+  assert.deepEqual(parseEngines("  \ngh GitHub https://github.com/search?q=%s", t), { engines: [GITHUB], errors: [] });
 });
 
 test("parseEngines は重複したキーワードの先の行を残す", () => {
@@ -64,6 +73,11 @@ test("pickVisitedPage はパスの先頭が同じページを優先する", () =
   assert.equal(pickVisitedPage(pages, "https://www.google.com/maps/search/test"), "https://www.google.com/maps/place/b");
 });
 
+test("pickVisitedPage はパスの先頭を区切りまで比べる", () => {
+  const pages = [{ url: "https://www.google.com/mail/u/0/" }, { url: "https://www.google.com/maps/place/x" }];
+  assert.equal(pickVisitedPage(pages, "https://www.google.com/maps/search/test"), "https://www.google.com/maps/place/x");
+});
+
 test("pickVisitedPage はなければ同じオリジンのページを返す", () => {
   assert.equal(pickVisitedPage([{ url: "https://github.com/foo" }], "https://github.com/search?q=test"), "https://github.com/foo");
 });
@@ -77,8 +91,18 @@ test("siteSearchScope は入力が空なら候補を出さない", async () => {
 });
 
 test("siteSearchScope は検索結果の URL を持つ候補を返す", async () => {
-  const [item] = await siteSearchScope(GITHUB, t).search("foo bar");
+  const [item] = await siteSearchScope(GITHUB, t).search(" foo bar ");
   assert.equal(item.kind, "siteSearch");
+  assert.equal(item.key, "site-search:gh");
   assert.equal(item.title, "「foo bar」を検索");
   assert.equal(item.url, "https://github.com/search?q=foo%20bar");
+});
+
+test("siteSearchScope は検索エンジンの名前を見出しにし、同じサイトの開いたことのあるページを探す", async () => {
+  const calls = recordChrome({ "history.search": () => [{ url: "https://github.com/settings" }] });
+  const scope = siteSearchScope(GITHUB, t);
+  assert.equal(scope.title, t("siteSearchTitle", "GitHub"));
+  assert.notEqual(scope.title, t("siteSearchTitle", ""));
+  assert.equal(await scope.findVisitedPage(), "https://github.com/settings");
+  assert.deepEqual(calls, [["history.search", { text: "github.com", startTime: 0, maxResults: 100 }]]);
 });

@@ -1,0 +1,150 @@
+{
+  "12yygt0z9xw": {
+    "reason": "URL の protocol は必ず : で終わり、: を 1 つしか含まないので $ の有無で結果は変わらない",
+    "where": "extension/site-search.ts:23:30 /^https?:$/ -> /^https?:/"
+  },
+  "151oryrqz0f": {
+    "reason": "空の URL は直後の url && で比べないので、集合に入っても結果は変わらない",
+    "where": "extension/merge-windows.ts:32:15 url -> true"
+  },
+  "15ikx2pfcbj": {
+    "reason": "?? の既定値は、どの文字列でも続く判定に当たらないので結果は変わらない",
+    "where": "extension/quick-pick.ts:24:35 \"\" -> \"Stryker was here!\""
+  },
+  "176gqizx0cg": {
+    "reason": "探すのはホスト名だけで、検索語を空にしてもホスト名は変わらない",
+    "where": "extension/site-search.ts:81:64 \"test\" -> \"\""
+  },
+  "178w3u5mlm8": {
+    "reason": "候補は優先する種類の順に並んでいるので、種類を見ずに先のものを残しても結果は変わらない",
+    "where": "extension/search.ts:372:11 entry.kind !== kind -> false"
+  },
+  "17eyl6vuemk": {
+    "reason": "sessions のない端末は API が返さない。既定値の配列の中身は次の window で使わないので結果は変わらない",
+    "where": "extension/device-tabs.ts:21:46 [] -> [\"Stryker was here!\"]"
+  },
+  "18kr9zw29p7": {
+    "reason": "isWordStart は first > 0 の位置からしか呼ばれず、index は 0 にならない",
+    "where": "extension/search.ts:92:10 index === 0 -> false"
+  },
+  "1ak1iu4fxba": {
+    "reason": "空の URL は直後の url && で比べないので、集合に入っても結果は変わらない",
+    "where": "extension/merge-windows.ts:19:30 (self?.tabs ?? []).filter((tab) => tab.pinned).map(pinUrl).… -> (self?.tabs ?? []).filter((tab) => tab.pinned).map(pinUrl)"
+  },
+  "1hpjup62t0v": {
+    "reason": "同じドメインどうしは次の比較で 1 を返し、V8 の安定ソートでは今の順のまま残る",
+    "where": "extension/sort-tabs.ts:19:9 a.domain === b.domain -> false"
+  },
+  "1klhcc5iav": {
+    "reason": "URL の protocol は必ず : で終わり、: を 1 つしか含まないので $ の有無で結果は変わらない",
+    "where": "extension/favorites.ts:36:32 /^https?:$/ -> /^https?:/"
+  },
+  "1nhsz2fq29s": {
+    "reason": "空の text では indexOf も isSubsequence も当たらず、どちらでも 0 を返す（速さのための早期 return）",
+    "where": "extension/search.ts:105:7 !text -> false"
+  },
+  "1q2jpkgecju": {
+    "reason": "?? の既定値は、どの文字列でも続く判定に当たらないので結果は変わらない",
+    "where": "extension/quick-pick.ts:12:47 \"\" -> \"Stryker was here!\""
+  },
+  "1y5wzk2kqpb": {
+    "reason": "同じドメインは直前の行で 0 を返しているので、< と <= は同じ",
+    "where": "extension/sort-tabs.ts:22:12 a.domain < b.domain -> a.domain <= b.domain"
+  },
+  "238vedsefuy": {
+    "reason": "first === 0 は直前の行で 80 を返して抜けているので、first >= 0 と first > 0 は同じ",
+    "where": "extension/search.ts:108:7 first > 0 -> first >= 0"
+  },
+  "248fmnaso6y": {
+    "reason": "件数が上限以下なら、並べ替えて上限まで残しても全部残る",
+    "where": "extension/usage.ts:48:7 keys.length <= maxEntries -> false"
+  },
+  "24xvtz33ii3": {
+    "reason": "比べる関数が正の値を返すと V8 のソートは今の順を保つので、足しても結果は変わらない",
+    "where": "extension/usage.ts:64:42 a.index - b.index -> a.index + b.index"
+  },
+  "26z0mwi4zod": {
+    "reason": "extra が空なら [...page, ...extra] は page と同じ点数になる（1 回だけ数えるための分岐）",
+    "where": "extension/search.ts:245:17 extra.length > 0 -> extra.length >= 0"
+  },
+  "28acj5ze8dx": {
+    "reason": "1 文字の語は indexOf で当たらなければ部分列としても当たらない",
+    "where": "extension/search.ts:114:19 token.length >= 2 -> true"
+  },
+  "28hbwnbet42": {
+    "reason": "where は型で 4 つの値に限られるので to が undefined になることはない",
+    "where": "extension/commands.ts:96:7 to === undefined -> false"
+  },
+  "2anxn33ru40": {
+    "reason": "件数が上限以下なら、並べ替えて上限まで残しても全部残る",
+    "where": "extension/usage.ts:48:7 keys.length <= maxEntries -> keys.length < maxEntries"
+  },
+  "3bpxeo5vvz": {
+    "reason": "extra が空なら [...page, ...extra] は page と同じ点数になる（1 回だけ数えるための分岐）",
+    "where": "extension/search.ts:245:17 extra.length > 0 -> true"
+  },
+  "5d2pwfjuxc": {
+    "reason": "分けたあとに filter(Boolean) で空の語を除くので、trim と \\s+ の有無で結果は変わらない",
+    "where": "extension/favorites.ts:48:38 /\\s+/ -> /\\s/"
+  },
+  "5mvr0rs5t2": {
+    "reason": "URL の protocol は必ず : で終わり、: を 1 つしか含まないので $ の有無で結果は変わらない",
+    "where": "extension/tab-groups.ts:19:8 /^https?:$/ -> /^https?:/"
+  },
+  "848g3qchy9": {
+    "reason": "別名のないコマンドの既定値。中身は検索語がその文字列のときしか当たらないので結果は変わらない",
+    "where": "extension/search.ts:317:29 [] -> [\"Stryker was here!\"]"
+  },
+  "86eoszz758": {
+    "reason": "?? の既定値は、どの文字列でも続く判定に当たらないので結果は変わらない",
+    "where": "extension/reading-list.ts:7:38 \"\" -> \"Stryker was here!\""
+  },
+  "cv072cjqw2": {
+    "reason": "既定値の配列の中身は正規化したキーワードと一致しないので結果は変わらない",
+    "where": "extension/site-search.ts:30:87 [] -> [\"Stryker was here!\"]"
+  },
+  "d90qoqxui2": {
+    "reason": "?? の既定値は、どの文字列でも続く判定に当たらないので結果は変わらない",
+    "where": "extension/palette-url.ts:11:40 \"\" -> \"Stryker was here!\""
+  },
+  "izb0xnfo2w": {
+    "reason": "1 つだけのグループは、先頭を残すと重複が残らない（速さのための continue）",
+    "where": "extension/duplicate-tabs.ts:31:9 group.length < 2 -> false"
+  },
+  "j1fo1bchta": {
+    "reason": "ブックマークの行は URL のあるリンクにしか作らないので、URL もないときの既定値には届かない",
+    "where": "extension/search.ts:260:103 \"\" -> \"Stryker was here!\""
+  },
+  "jvath44xnk": {
+    "reason": "フォルダを持たない候補の既定値。中身は検索語がその文字列のときしか当たらないので結果は変わらない",
+    "where": "extension/search.ts:205:31 [] -> [\"Stryker was here!\"]"
+  },
+  "lt1ywase3o": {
+    "reason": "片方の印を空にしても、シークレットと通常のキーは区別できる",
+    "where": "extension/duplicate-tabs.ts:9:29 \"incognito\" -> \"\""
+  },
+  "q04iwge1hh": {
+    "reason": "folders は常に渡すので、空のオブジェクトにしても同じ空のフォルダ名になる",
+    "where": "extension/search.ts:215:52 { folders } -> {}"
+  },
+  "s76dqzbv4m": {
+    "reason": "lastAccessed がなければ Math.max が NaN になり、続く比較も false になる",
+    "where": "extension/stale-tabs.ts:45:9 tab.lastAccessed === undefined -> false"
+  },
+  "sk65v0mizw": {
+    "reason": "分けたあとに filter(Boolean) で空の語を除くので、trim と \\s+ の有無で結果は変わらない",
+    "where": "extension/favorites.ts:48:20 line.trim() -> line"
+  },
+  "x1ry2isyf3": {
+    "reason": "既定値の配列の中身は url: で始まる記録のキーと一致しないので結果は変わらない",
+    "where": "extension/usage.ts:54:71 [] -> [\"Stryker was here!\"]"
+  },
+  "xdubo092de": {
+    "reason": "閉じたタブは recentlyClosedTabs が URL のあるものだけにするので、URL もないときの既定値には届かない",
+    "where": "extension/search.ts:428:120 \"\" -> \"Stryker was here!\""
+  },
+  "yqv20dqqpu": {
+    "reason": "片方の印を空にしても、シークレットと通常のキーは区別できる",
+    "where": "extension/duplicate-tabs.ts:9:43 \"normal\" -> \"\""
+  }
+}

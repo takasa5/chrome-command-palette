@@ -21,6 +21,10 @@
 
 画面の主な流れは `npm run e2e` で確かめる（`e2e/`、CI でも動く）。E2E を書く、直す、足すか判断する、パレットの状態遷移モデルを変えるときは、`e2e` スキル（[.claude/skills/e2e/SKILL.md](.claude/skills/e2e/SKILL.md)）に従う。
 
+## ミューテーションテスト
+
+`npm run mutation`（CI の `mutation` ジョブ、main の必須チェック）で、単体テストがコードの変更に気づけるかを測る。スコアが 99% を下回ると失敗し、マージされない。失敗したとき、生き残った変異を減らすとき、計測から外すものを変えるときは、`mutation` スキル（[.claude/skills/mutation/SKILL.md](.claude/skills/mutation/SKILL.md)）に従う。
+
 ## デモ GIF
 
 `docs/demo.gif`（英語）と `docs/demo.ja.gif`（日本語）は `scripts/demo` で `npm install` のあと `npm run record` で作り直せる。片方だけなら `npm run record:en` か `npm run record:ja`。Playwright の Chromium と ffmpeg が必要。

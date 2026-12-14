@@ -58,3 +58,11 @@ test("オフにした種類と同じ URL の候補は、ほかの種類として
   ).map((item) => item.kind);
   assert.deepEqual(kinds, ["history", "search"]);
 });
+
+test("それぞれの種類の設定で、その種類の候補だけを空にする", () => {
+  const all = { commands: [1], tabs: [2], bookmarks: [3], closedTabs: [4], history: [5], deviceTabs: [6] };
+  for (const [source, key] of Object.entries({ commands: "showCommands", tabs: "showTabs", bookmarks: "showBookmarks", closedTabs: "showClosedTabs", history: "showHistory", deviceTabs: "showDeviceTabs" })) {
+    const filtered = filterSources(all, { [key]: false }) as Record<string, number[]>;
+    assert.deepEqual(Object.keys(filtered).filter((name) => filtered[name].length === 0), [source]);
+  }
+});
