@@ -2,6 +2,20 @@
 // 外した変異は Ignored として数え、スコアの分母に入れない。
 import { defineIgnorer, definePlugin, type AstNode } from "@mizchi/mutator";
 
+// 名前で丸ごと外す宣言と、その理由。拡張機能のコードには mutator のコメントを書かず、ここにまとめる
+const IGNORED_DECLARATIONS: Record<string, string> = {
+  DEFAULT_FAVORITES: "お気に入りの初期値（データ）",
+  STALE_SETTINGS: "古いタブの設定の既定値（データ）",
+  chromePage: "Chrome のページを開くコマンドの作り方（データ）",
+  toggleOverlay: "ページに重ねる DOM とメッセージの処理（e2e/example/overlay.e2e.ts とグラフベースの E2E で確かめる）",
+};
+
+// const NAME = ... と function NAME() {...} の名前
+function declaredName(node: AstNode): string | undefined {
+  if ((node.type === "VariableDeclarator" || node.type === "FunctionDeclaration") && node.id?.type === "Identifier") return node.id.name as string;
+  return undefined;
+}
+
 // コマンドの表示名、キーワード、一覧での出し方。書き写すだけのテストになるので単体テストでは守らない
 const COMMAND_DATA_KEYS = new Set(["title", "ja", "keywords", "featured", "needsTarget"]);
 
@@ -40,6 +54,8 @@ export function isApiOnlyRun(value: AstNode | undefined): boolean {
 
 // 計測から外す理由。外さないなら undefined
 export function ignoreReason(node: AstNode, parent: AstNode | undefined): string | undefined {
+  const declared = declaredName(node);
+  if (declared && Object.hasOwn(IGNORED_DECLARATIONS, declared)) return IGNORED_DECLARATIONS[declared];
   if (node.type === "CallExpression" && node.callee.type === "Identifier" && node.callee.name === "chromePage") {
     return "Chrome のページを開くコマンドの定義（データ）";
   }

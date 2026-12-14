@@ -6,14 +6,12 @@ export const DEFAULT_STALE_HOURS = 6;
 const HOUR_MS = 60 * 60 * 1000;
 
 // chrome.storage.sync のキーと既定値。固定したタブとグループのタブは、既定では閉じない。
-// mutator-disable: 設定の既定値のデータ
 const STALE_SETTINGS = {
   staleTabsEnabled: true,
   staleHours: DEFAULT_STALE_HOURS,
   staleIncludePinned: false,
   staleIncludeGrouped: false,
 };
-// mutator-enable
 
 export function getStaleSettings() {
   return chrome.storage.sync.get(STALE_SETTINGS) as Promise<typeof STALE_SETTINGS>;

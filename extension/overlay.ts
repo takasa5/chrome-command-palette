@@ -31,7 +31,6 @@ declare global {
   }
 }
 
-// mutator-disable: ページに重ねる DOM とメッセージの処理。e2e/example/overlay.e2e.ts とグラフベースの E2E で確かめる
 export function toggleOverlay(src: string, colorScheme = "light dark") {
   if (window.__commandPalette) {
     window.__commandPalette.close();
@@ -132,4 +131,3 @@ export function toggleOverlay(src: string, colorScheme = "light dark") {
   window.__commandPalette = { close };
   return "opened";
 }
-// mutator-enable

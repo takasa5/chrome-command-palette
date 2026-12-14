@@ -57,3 +57,19 @@ describe("ignoreReason", () => {
     assert.equal(ignoreReason(call(id("other")), undefined), undefined);
   });
 });
+
+describe("名前で外す宣言", () => {
+  it("初期値のデータと、E2E で確かめる DOM の処理を名前で外す", () => {
+    const declarator = (name: string) => node("VariableDeclarator", { id: id(name) });
+    assert.ok(ignoreReason(declarator("DEFAULT_FAVORITES"), undefined));
+    assert.ok(ignoreReason(declarator("STALE_SETTINGS"), undefined));
+    assert.ok(ignoreReason(declarator("chromePage"), undefined));
+    assert.ok(ignoreReason(node("FunctionDeclaration", { id: id("toggleOverlay") }), undefined));
+  });
+
+  it("ほかの宣言や、Object のプロパティと同じ名前は外さない", () => {
+    assert.equal(ignoreReason(node("VariableDeclarator", { id: id("favorites") }), undefined), undefined);
+    assert.equal(ignoreReason(node("FunctionDeclaration", { id: id("applyBufferedKeys") }), undefined), undefined);
+    assert.equal(ignoreReason(node("VariableDeclarator", { id: id("toString") }), undefined), undefined);
+  });
+});
