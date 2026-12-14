@@ -18,6 +18,8 @@ test("formatMessage は名前付きの置き換えと $1、$$ を Chrome と同�
   const entry = { message: "$LINE$ 行目: $Message$ ($$5)", placeholders: { line: { content: "$1" }, message: { content: "$2" } } };
   assert.equal(formatMessage(entry, ["3", "$1 です"]), "3 行目: $1 です ($5)");
   assert.equal(formatMessage(undefined, []), "");
+  // 置き換える値を渡さなければ $1 は空にし、$$ は $ にする
+  assert.equal(formatMessage({ message: "$1円 $$" }), "円 $");
 });
 
 test("isJapanese は ja と ja-JP を日本語とみなす", () => {

@@ -73,3 +73,13 @@ test("並べ替えるタブが 2 つ未満なら null を返す", () => {
   ]);
   assert.equal(planDomainSort(tabs), null);
 });
+
+test("渡された配列の順ではなくタブの位置の順を今の順とし、渡した配列は変えない", () => {
+  const tabs = tabsOf([
+    [1, "https://a.example/1"],
+    [2, "https://a.example/2"],
+    [3, "https://b.example/"],
+  ]).reverse();
+  assert.deepEqual(planDomainSort(tabs)?.tabIds, [1, 2, 3]);
+  assert.deepEqual(tabs.map((tab) => tab.id), [3, 2, 1]);
+});

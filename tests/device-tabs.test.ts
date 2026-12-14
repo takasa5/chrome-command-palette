@@ -36,6 +36,10 @@ test("同じかどうかを順番も含めて比べる", () => {
   assert.ok(sameDeviceTabs(a, [...a]));
   assert.ok(!sameDeviceTabs(a, [a[1], a[0]]));
   assert.ok(!sameDeviceTabs(a, a.slice(1)));
+  assert.ok(!sameDeviceTabs(a.slice(0, 1), a));
+  // タイトルや端末の名前だけが変わっても描き直す
+  assert.ok(!sameDeviceTabs(a, [{ ...a[0], title: "changed" }, a[1]]));
+  assert.ok(!sameDeviceTabs(a, [{ ...a[0], deviceName: "iPhone" }, a[1]]));
 });
 
 const remote = [{ deviceName: "Pixel", title: "Release notes", url: "https://remote.example/notes" }];

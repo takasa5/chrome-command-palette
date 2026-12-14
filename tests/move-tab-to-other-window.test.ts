@@ -3,7 +3,7 @@ import { test } from "vitest";
 import { COMMANDS } from "../extension/commands.ts";
 import type { Scope } from "../extension/search.ts";
 import { listMoveTargetWindows, moveTargetSubtitle, sameKindOtherWindows } from "../extension/other-windows.ts";
-import { fakeContext, fakeTab, fakeWindow, setChrome } from "./support/fakes.ts";
+import { fakeContext, fakeTab, fakeWindow, recordChrome, recordLeave } from "./support/fakes.ts";
 import { translator } from "./support/i18n.ts";
 
 const PALETTE = "chrome-extension://abc/palette.html";
@@ -23,6 +23,11 @@ test("sameKindOtherWindows はパレットのウィンドウ以外で、シー�
     [4],
   );
   assert.deepEqual(sameKindOtherWindows([win(1, [])], 1), []);
+  // パレットのウィンドウが分からなければ、シークレットでないウィンドウを返す
+  assert.deepEqual(
+    sameKindOtherWindows(windows, undefined).map((w) => w.id),
+    [1, 2],
+  );
 });
 
 test("移し先はアクティブなタブのタイトルと URL、タブの並び順のタイトルを持つ", () => {
@@ -71,6 +76,11 @@ test("パレットのタブしかないウィンドウも移し先に出し、�
   assert.deepEqual(listMoveTargetWindows("", windows, 1, isPalette), [{ windowId: 2, title: "", url: "", tabTitles: [] }]);
 });
 
+test("タイトルも URL もないタブは、タブのタイトルを空にする", () => {
+  const windows = [win(1, []), win(2, [fakeTab({ id: 21, index: 0, active: true, url: undefined, title: undefined })])];
+  assert.deepEqual(listMoveTargetWindows("", windows, 1, isPalette)[0].tabTitles, [""]);
+});
+
 test("移し先のサブタイトルはタブ数とタブのタイトルを並べる", () => {
   assert.equal(moveTargetSubtitle({ tabTitles: ["Mail", "Docs"] }, translator("ja")), "2 個のタブ · Mail · Docs");
   assert.equal(moveTargetSubtitle({ tabTitles: [] }, translator("en")), `${translator("en")("tabGroupTabCount", "0")}`);
@@ -79,50 +89,47 @@ test("移し先のサブタイトルはタブ数とタブのタイトルを並�
 const moveCommand = COMMANDS.find((command) => command.id === "move-tab-to-other-window")!;
 
 // 偽の chrome で Move Tab to Another Window を動かし、呼んだ API と、パレットを閉じたか、一覧に入ったかを返す。
+// ウィンドウを読んだ呼び出しは calls に入れず、reads に数える。
 async function run(windows: chrome.windows.Window[], target: Partial<chrome.tabs.Tab>) {
-  const calls: unknown[][] = [];
-  const state: { left?: number | null; scope?: Scope; reads: number } = { reads: 0 };
-  setChrome({
-    i18n: { getMessage: (key: string) => key },
-    windows: {
-      getAll: async () => (state.reads++, windows),
-      update: async (id: number, props: object) => calls.push(["windows.update", id, props]),
-    },
-    tabs: {
-      move: async (id: number, props: object) => calls.push(["tabs.move", id, props]),
-      update: async (id: number, props: object) => calls.push(["tabs.update", id, props]),
+  const state: { scope?: Scope; reads: number } = { reads: 0 };
+  const recorded = recordChrome({
+    "windows.getAll": (props: object) => {
+      // 移し先はタブ込みの通常のウィンドウから選ぶ。ポップアップや DevTools へは移さない。
+      assert.deepEqual(props, { populate: true, windowTypes: ["normal"] });
+      state.reads++;
+      return windows;
     },
   });
+  const { left, leave } = recordLeave(recorded);
   const ctx = fakeContext({
     self: { id: 100, windowId: 1 },
     target,
     nextTarget: { id: 12 },
     isPalette,
-    leave: async (focusTabId) => {
-      state.left = focusTabId;
-    },
+    leave,
     enterScope: (scope) => {
       state.scope = scope;
     },
   });
   await moveCommand.run(ctx);
-  return { calls, ctx, state };
+  const calls = () => recorded.filter(([name]) => name !== "windows.getAll");
+  return { calls, ctx, state, left };
 }
 
 test("移し先が 1 つなら一覧を出さずに末尾へ移し、移し先を前面に出して、元のウィンドウでは隣のタブへ戻る", async () => {
-  const { calls, state } = await run([win(1, [tab(11, 0, "Target")]), win(2, [tab(21, 0, "Other")])], { id: 11, pinned: false });
-  assert.deepEqual(calls, [
+  const { calls, state, left } = await run([win(1, [tab(11, 0, "Target")]), win(2, [tab(21, 0, "Other")])], { id: 11, pinned: false });
+  assert.deepEqual(calls(), [
     ["tabs.move", 11, { windowId: 2, index: -1 }],
     ["tabs.update", 11, { active: true }],
     ["windows.update", 2, { focused: true }],
   ]);
-  assert.equal(state.left, 12);
+  assert.deepEqual(left, [12]);
   assert.equal(state.scope, undefined);
 });
 
 test("固定したタブは移したあとに固定し直す", async () => {
   const { calls } = await run([win(1, []), win(2, [tab(21, 0, "Other")])], { id: 11, pinned: true });
-  assert.deepEqual(calls.slice(0, 2), [
+  assert.deepEqual(calls().slice(0, 2), [
     ["tabs.move", 11, { windowId: 2, index: -1 }],
     ["tabs.update", 11, { pinned: true }],
   ]);
@@ -132,11 +139,15 @@ test("移し先がなければエラーにし、パレットを閉じない", as
   await assert.rejects(run([win(1, []), win(3, [tab(31, 0, "Secret")], { incognito: true })], { id: 11 }), { message: "noOtherWindows" });
 });
 
+test("対象のタブがなければエラーにする", async () => {
+  await assert.rejects(run([win(1, []), win(2, [tab(21, 0, "Other")])], undefined as never), { message: "noTabToMove" });
+});
+
 test("移し先が 2 つ以上なら一覧に入り、選んだウィンドウへ移す", async () => {
   const windows = [win(1, []), win(2, [tab(21, 0, "Mail", { active: true })]), win(3, [tab(31, 0, "Docs", { active: true })])];
-  const { calls, ctx, state } = await run(windows, { id: 11, pinned: false });
-  assert.deepEqual(calls, []);
-  assert.equal(state.left, undefined);
+  const { calls, ctx, state, left } = await run(windows, { id: 11, pinned: false });
+  assert.deepEqual(calls(), []);
+  assert.deepEqual(left, []);
   state.reads = 0;
   const items = await state.scope!.search("");
   // 打鍵ごとに呼ばれるので、ウィンドウは 1 回だけ読む。
@@ -149,8 +160,8 @@ test("移し先が 2 つ以上なら一覧に入り、選んだウィンドウ�
     ],
   );
   await items[1].run!(ctx);
-  assert.deepEqual(calls[0], ["tabs.move", 11, { windowId: 2, index: -1 }]);
-  assert.equal(state.left, 12);
+  assert.deepEqual(calls()[0], ["tabs.move", 11, { windowId: 2, index: -1 }]);
+  assert.deepEqual(left, [12]);
 });
 
 test("一覧を出している間に他のウィンドウが閉じられたら、そう知らせる行を出す", async () => {
@@ -159,9 +170,25 @@ test("一覧を出している間に他のウィンドウが閉じられたら�
   windows.splice(1);
   const items = await state.scope!.search("");
   assert.deepEqual(
-    items.map((item) => [item.key, item.title]),
-    [["window:none", "noOtherWindows"]],
+    items.map((item) => [item.key, item.title, item.subtitle]),
+    [["window:none", "noOtherWindows", ""]],
   );
+  // 選んでも何もしない
+  items[0].run!(fakeContext({}));
+});
+
+test("一覧の行は、名前のないウィンドウに代わりの名前を付け、サブタイトルにタブ数を出す", async () => {
+  const windows = [win(1, []), win(2, [fakeTab({ id: 21, index: 0, url: PALETTE, title: "Palette", active: true })]), win(3, [tab(31, 0, "Docs")])];
+  const { state } = await run(windows, { id: 11 });
+  const items = await state.scope!.search("");
+  assert.deepEqual(
+    items.map((item) => [item.key, item.title, item.subtitle, item.url]),
+    [
+      ["window:3", "Docs", "tabGroupTabCount(1) · Docs", "https://docs.test/"],
+      ["window:2", "unnamedWindow", "tabGroupTabCount(0)", undefined],
+    ],
+  );
+  assert.equal(state.scope!.title, "moveTabToWindowTitle");
 });
 
 test("移し先のアクティブなタブは、最後に見ていたタブでなくてもそれを出す", () => {

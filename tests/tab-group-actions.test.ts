@@ -143,6 +143,14 @@ describe("ドメインでまとめる（groupTabsByDomain）", () => {
     assert.deepEqual(left, [undefined]);
   });
 
+  it("作ったグループに名前を付け終えてからパレットを閉じる", async () => {
+    const calls = recordChrome({ "tabGroups.query": () => [], "tabs.group": () => 7 });
+    const { ctx, left } = context(calls, { windowTabs: [tab(1, "https://a.test/x"), tab(2, "https://a.test/y")] });
+    await groupTabsByDomain(ctx);
+    assert.deepEqual(calls.at(-1), ["tabGroups.update", 7, { title: "a.test" }]);
+    assert.deepEqual(left, [undefined]);
+  });
+
   it("まとめるタブがなければ知らせる", async () => {
     const calls = recordChrome({ "tabGroups.query": () => [] });
     await assert.rejects(groupTabsByDomain(context(calls, { windowTabs: [tab(1, "https://a.test/")] }).ctx), /noTabsToGroupByDomain/);

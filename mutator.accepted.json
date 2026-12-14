@@ -11,6 +11,14 @@
     "reason": "?? の既定値は、どの文字列でも続く判定に当たらないので結果は変わらない",
     "where": "extension/quick-pick.ts:24:35 \"\" -> \"Stryker was here!\""
   },
+  "176gqizx0cg": {
+    "reason": "探すのはホスト名だけで、検索語を空にしてもホスト名は変わらない",
+    "where": "extension/site-search.ts:81:64 \"test\" -> \"\""
+  },
+  "17eyl6vuemk": {
+    "reason": "sessions のない端末は API が返さない。既定値の配列の中身は次の window で使わないので結果は変わらない",
+    "where": "extension/device-tabs.ts:21:46 [] -> [\"Stryker was here!\"]"
+  },
   "18kr9zw29p7": {
     "reason": "isWordStart は first > 0 の位置からしか呼ばれず、index は 0 にならない",
     "where": "extension/search.ts:92:10 index === 0 -> false"
@@ -18,6 +26,10 @@
   "1ak1iu4fxba": {
     "reason": "空の URL は直後の url && で比べないので、集合に入っても結果は変わらない",
     "where": "extension/merge-windows.ts:19:30 (self?.tabs ?? []).filter((tab) => tab.pinned).map(pinUrl).… -> (self?.tabs ?? []).filter((tab) => tab.pinned).map(pinUrl)"
+  },
+  "1hpjup62t0v": {
+    "reason": "同じドメインどうしは次の比較で 1 を返し、V8 の安定ソートでは今の順のまま残る",
+    "where": "extension/sort-tabs.ts:19:9 a.domain === b.domain -> false"
   },
   "1klhcc5iav": {
     "reason": "URL の protocol は必ず : で終わり、: を 1 つしか含まないので $ の有無で結果は変わらない",
@@ -42,6 +54,10 @@
   "248fmnaso6y": {
     "reason": "件数が上限以下なら、並べ替えて上限まで残しても全部残る",
     "where": "extension/usage.ts:48:7 keys.length <= maxEntries -> false"
+  },
+  "24xvtz33ii3": {
+    "reason": "比べる関数が正の値を返すと V8 のソートは今の順を保つので、足しても結果は変わらない",
+    "where": "extension/usage.ts:64:42 a.index - b.index -> a.index + b.index"
   },
   "26z0mwi4zod": {
     "reason": "extra が空なら [...page, ...extra] は page と同じ点数になる（1 回だけ数えるための分岐）",
@@ -71,6 +87,10 @@
     "reason": "?? の既定値は、どの文字列でも続く判定に当たらないので結果は変わらない",
     "where": "extension/reading-list.ts:7:38 \"\" -> \"Stryker was here!\""
   },
+  "cv072cjqw2": {
+    "reason": "既定値の配列の中身は正規化したキーワードと一致しないので結果は変わらない",
+    "where": "extension/site-search.ts:30:87 [] -> [\"Stryker was here!\"]"
+  },
   "d90qoqxui2": {
     "reason": "?? の既定値は、どの文字列でも続く判定に当たらないので結果は変わらない",
     "where": "extension/palette-url.ts:11:40 \"\" -> \"Stryker was here!\""
@@ -90,6 +110,10 @@
   "sk65v0mizw": {
     "reason": "分けたあとに filter(Boolean) で空の語を除くので、trim と \\s+ の有無で結果は変わらない",
     "where": "extension/favorites.ts:48:20 line.trim() -> line"
+  },
+  "x1ry2isyf3": {
+    "reason": "既定値の配列の中身は url: で始まる記録のキーと一致しないので結果は変わらない",
+    "where": "extension/usage.ts:54:71 [] -> [\"Stryker was here!\"]"
   },
   "yqv20dqqpu": {
     "reason": "片方の印を空にしても、シークレットと通常のキーは区別できる",
