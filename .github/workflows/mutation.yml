@@ -9,6 +9,8 @@ on:
       - "extension/**"
       - "tests/**"
       - "mutator.config.ts"
+      - "mutator.accepted.json"
+      - "scripts/mutation/**"
       - "vitest.config.ts"
       - ".github/workflows/mutation.yml"
   schedule:
