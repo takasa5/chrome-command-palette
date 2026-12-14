@@ -10,4 +10,5 @@ const tests = readdirSync("tests", { recursive: true, encoding: "utf8" })
 export default defineConfig({
   include: mutationTargets(tests),
   reporters: ["text", "html", "json"],
+  plugins: ["./scripts/mutation/ignore.ts"],
 });
