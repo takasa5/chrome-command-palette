@@ -23,7 +23,7 @@
 
 ## ミューテーションテスト
 
-`npm run mutation`（CI の `mutation` ジョブ）で、単体テストがコードの変更に気づけるかを測る。スコアが 99% を下回ると失敗する。失敗したとき、生き残った変異を減らすとき、計測から外すものを変えるときは、`mutation` スキル（[.claude/skills/mutation/SKILL.md](.claude/skills/mutation/SKILL.md)）に従う。
+`npm run mutation`（CI の `mutation` ジョブ、main の必須チェック）で、単体テストがコードの変更に気づけるかを測る。スコアが 99% を下回ると失敗し、マージされない。失敗したとき、生き残った変異を減らすとき、計測から外すものを変えるときは、`mutation` スキル（[.claude/skills/mutation/SKILL.md](.claude/skills/mutation/SKILL.md)）に従う。
 
 ## デモ GIF
 

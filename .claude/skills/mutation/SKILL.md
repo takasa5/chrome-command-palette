@@ -7,7 +7,7 @@ description: このリポジトリでミューテーションテスト（npm run
 
 `tests/` の単体テストに mizchi/mutator をかける。`extension/` のコードを 1 か所ずつ壊し（変異）、テストが落ちるかを見る。
 スコアは「壊したうち、テストが気づいた割合」で、99% を下回ると失敗する（`mutator.config.ts` の `thresholds.break`）。
-CI では PR で変えたところの変異だけ、週 1 回は全部を試す（`.github/workflows/mutation.yml`）。
+CI では PR で変えたところの変異だけ、週 1 回は全部を試す（`.github/workflows/mutation.yml`）。main の必須チェックなので、失敗した PR はマージされない。
 
 ## 動かす
 

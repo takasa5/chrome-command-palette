@@ -5,14 +5,6 @@ name: mutation
 # スコアが 99% を下回ると失敗にする（mutator.config.ts の thresholds.break）。直し方は .claude/skills/mutation/SKILL.md
 on:
   pull_request:
-    paths:
-      - "extension/**"
-      - "tests/**"
-      - "mutator.config.ts"
-      - "mutator.accepted.json"
-      - "scripts/mutation/**"
-      - "vitest.config.ts"
-      - ".github/workflows/mutation.yml"
   schedule:
     # 毎週月曜 3:00（JST）
     - cron: "0 18 * * 0"
@@ -21,8 +13,39 @@ on:
 permissions:
   contents: read
 
+# mutation は main の必須チェックなので、paths でワークフローごと止めるとチェックが来ずにマージできなくなる。
+# test.yml と同じく、ワークフローは毎回動かし、関係ないファイルしか変えていない PR では job を skip する。skip した job は必須チェックを満たす。
+# changes が失敗したときは出力が空になるので、skip せずに動かす。
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      pull-requests: read
+    outputs:
+      mutation: ${{ steps.filter.outputs.mutation }}
+    steps:
+      - id: filter
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          # 週 1 回と手動は常に動かす
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            echo "mutation=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          gh api "repos/${REPO}/pulls/${PR}/files" --paginate --jq '.[].filename' > files.txt
+          cat files.txt
+          # 変異させるコード、テスト、計測の設定と、それを動かすパッケージ
+          related='^(extension/|tests/|scripts/mutation/|mutator\.config\.ts$|mutator\.accepted\.json$|vitest\.config\.ts$|package(-lock)?\.json$|\.github/workflows/mutation\.yml$)'
+          if grep -Eq "$related" files.txt; then mutation=true; else mutation=false; fi
+          echo "mutation=$mutation" | tee -a "$GITHUB_OUTPUT"
+
   mutation:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.mutation != 'false' }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
