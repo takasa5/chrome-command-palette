@@ -37,6 +37,7 @@ type TargetContext = Context & { target: TabWithId };
 // chrome.tabs.query などで得たタブ。id は、セッションから戻したタブなどにしかない場合を除き、必ずある。
 export type TabWithId = chrome.tabs.Tab & { id: number };
 
+// mutator-disable-next-line BooleanLiteral: 一覧に出すかの既定値（データ）
 const chromePage = (id: string, title: string, ja: string, keywords: string[], url: string, featured = false): Command => ({
   id,
   title,

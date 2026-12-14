@@ -11,6 +11,7 @@ export interface Favorite {
 }
 
 // Google ドキュメントなどは、個別のファイルのタブをホームの代わりにしないよう、ホームの URL にしておく。
+// mutator-disable: 初期値のデータ。書き写すだけのテストになるので計測しない
 export const DEFAULT_FAVORITES: Favorite[] = [
   { title: "Gmail", url: "https://mail.google.com/", keywords: ["mail", "メール"] },
   { title: "Google Calendar", url: "https://calendar.google.com/", keywords: ["calendar", "gcal", "カレンダー", "予定"] },
@@ -23,6 +24,7 @@ export const DEFAULT_FAVORITES: Favorite[] = [
   { title: "Google Photos", url: "https://photos.google.com/", keywords: ["photos", "フォト", "写真"] },
   { title: "Google Translate", url: "https://translate.google.com/", keywords: ["translate", "翻訳", "ほんやく"] },
 ];
+// mutator-enable
 
 // 日本語の別名は、日本語の環境でだけ初期値に入れる。ほかの言語の設定画面に日本語が並ばないようにする。
 const JAPANESE = /[\u3040-\u30ff\u3400-\u9fff]/;
