@@ -5,6 +5,7 @@ import { COMMANDS } from "../extension/commands.ts";
 import type { FlatBookmark, Sources } from "../extension/search.ts";
 import { fakeBookmark, fakeGroup, fakeItem, fakeTab, fakeWindow } from "./support/fakes.ts";
 import { flattenBookmarks, isSameOrigin, matchHistory, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, sameSessions, scoreFields, toUrl, withGroupTitles, withHistorySearchText, withSearchText } from "../extension/search.ts";
+import { ofKind } from "./support/items.ts";
 
 const t = translator("ja");
 
@@ -24,7 +25,7 @@ test("直感的な単語でコマンドが先頭に来る", () => {
     ["履歴", "history"],
     ["nw", "new-window"],
   ]) {
-    assert.equal(top(query).command?.id, id, query);
+    assert.equal(ofKind(top(query), "command").command.id, id, query);
   }
 });
 
@@ -197,7 +198,7 @@ test("isSameOrigin は読み込み前の空の URL で失敗しない", () => {
 });
 
 test("rankCommands は入力が空なら全コマンドを返す", () => {
-  assert.deepEqual(rankCommands(" ", COMMANDS, { t }).map((item) => item.command), COMMANDS);
+  assert.deepEqual(rankCommands(" ", COMMANDS, { t }).map((item) => ofKind(item, "command").command), COMMANDS);
 });
 
 test("rankCommands はコマンドだけを返し、Web 検索や URL の候補を足さない", () => {

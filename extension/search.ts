@@ -8,26 +8,42 @@ import { itemUsageBonus, sortByUsage, type Usage } from "./usage.ts";
 // 文言を作る関数（i18n.ts の t）。
 export type Translate = (key: string, ...substitutions: unknown[]) => string;
 
-export type ItemKind = "command" | "favorite" | "tab" | "folder" | "bookmark" | "closedTab" | "history" | "url" | "search" | "siteSearch" | "readingList" | "deviceTab" | "tabGroup" | "window";
-
 // パレットの候補の行。kind によって持つ値が違う。
-export interface Item {
-  kind: ItemKind;
+// 値を ! で決めつけずに読めるよう、kind ごとに必ずある値を型に書く。
+interface ItemBase {
   key: string;
   title: string;
   subtitle: string;
+  // 開く先。持たない kind もあるので、どの行からも読めるようにしておく（持つ kind では string に絞られる）。
   url?: string;
-  tab?: chrome.tabs.Tab;
-  bookmarkId?: string;
-  folder?: FlatBookmark;
-  command?: Command;
-  favorite?: Favorite;
-  sessionId?: string;
-  visitCount?: number;
-  text?: string;
   score?: number;
   boost?: number;
-  run?: (ctx: Context) => unknown;
+  // 履歴の訪問回数。同じ点数の候補を並べるときに使う。
+  visitCount?: number;
+}
+
+// 選ぶと run を呼ぶ行。コマンドから入るスコープ（リーディングリスト、端末のタブなど）の行と、一覧が空のときの案内の行。
+export type RunItem = ItemBase & { kind: "readingList" | "deviceTab" | "tabGroup" | "window"; run: (ctx: Context) => unknown };
+
+export type Item =
+  | (ItemBase & { kind: "command"; command: Command })
+  | (ItemBase & { kind: "favorite"; url: string; favorite: Favorite })
+  | (ItemBase & { kind: "tab"; tab: chrome.tabs.Tab })
+  | (ItemBase & { kind: "folder"; folder: FlatBookmark })
+  | (ItemBase & { kind: "bookmark"; url: string; bookmarkId: string })
+  | (ItemBase & { kind: "closedTab"; url: string; sessionId: string })
+  | (ItemBase & { kind: "history"; url: string })
+  // 検索結果の端末のタブの行（rankResults）。スコープの行（RunItem）と違い、run を持たず url を開く。
+  | (ItemBase & { kind: "url" | "siteSearch" | "deviceTab"; url: string })
+  | (ItemBase & { kind: "search"; text: string })
+  | RunItem;
+
+export type ItemKind = Item["kind"];
+export type ItemOf<K extends ItemKind> = Extract<Item, { kind: K }>;
+
+// url を持つものだけに絞る。filter に渡すと、そのあとは url が string として読める。
+function hasUrl<T extends { url?: string }>(value: T): value is T & { url: string } {
+  return Boolean(value.url);
 }
 
 // キーワード + Tab やコマンドから入る、候補の絞り込み先。
@@ -247,13 +263,13 @@ function pageAndExtraScores(query: Query, item: Page) {
 }
 
 // タブグループの名前でも引けるようにする。グループ名で当たった候補は、理由が分かるようにグループ名を併記する。
-function tabItem(query: Query, tab: SearchableTab): Item {
+function tabItem(query: Query, tab: SearchableTab): Item & { score: number } {
   const { pageScore, score } = pageAndExtraScores(query, tab);
   const subtitle = score > pageScore ? `${tab.groupTitle} · ${stripUrl(tab.url)}` : stripUrl(tab.url);
   return { kind: "tab", key: `tab:${tab.id}`, title: tab.title || tab.url || "", subtitle, url: tab.url, tab, score };
 }
 
-function bookmarkItem(query: Query, bookmark: FlatBookmark): Item {
+function bookmarkItem(query: Query, bookmark: FlatBookmark & { url: string }): Item & { score: number } {
   const { pageScore, score } = pageAndExtraScores(query, bookmark);
   // フォルダ名で当たった候補は、理由が分かるようにフォルダを併記する。
   const subtitle = score > pageScore ? `${bookmark.folders.join(" / ")} · ${stripUrl(bookmark.url)}` : stripUrl(bookmark.url);
@@ -270,7 +286,7 @@ export function linkCountLabel(count: number, t: Translate) {
   return count === 1 ? t("folderLinkCountOne") : t("folderLinkCount", count);
 }
 
-function folderItem(folder: FlatBookmark, score: number, t: Translate): Item {
+function folderItem(folder: FlatBookmark, score: number, t: Translate): Item & { score: number } {
   const subtitle = [...folder.folders.slice(-1), linkCountLabel(countLinks(folder), t)].join(" · ");
   return { kind: "folder", key: `folder:${folder.id}`, title: folder.title, subtitle, folder, score };
 }
@@ -301,12 +317,12 @@ export function rankFolderContents(
     const direct = nodes.filter((node) => node.folders.length === 0);
     return [
       ...direct.filter((node) => !node.url).map((node) => folderItem(node, 0, t)),
-      ...direct.filter((node) => node.url).map((node) => bookmarkItem(q, node)),
+      ...direct.filter(hasUrl).map((node) => bookmarkItem(q, node)),
     ];
   }
   const items = nodes
-    .map((node) => (node.url ? bookmarkItem(q, node) : folderItem(node, scoreNormalized(q, [searchText(node).page[0], ...searchText(node).extra]), t)))
-    .filter((item) => item.score! > 0);
+    .map((node) => (hasUrl(node) ? bookmarkItem(q, node) : folderItem(node, scoreNormalized(q, [searchText(node).page[0], ...searchText(node).extra]), t)))
+    .filter((item) => item.score > 0);
   return withUsage(items, usage, now).sort(byScore);
 }
 
@@ -345,14 +361,16 @@ export function toUrl(input: string) {
 
 // chrome.sessions.getRecentlyClosed の結果から、候補にする閉じたタブを新しい順に取り出す。
 // ウィンドウごと閉じたものは含めない。同じ URL は一番新しいものだけを残す。exclude が true を返すタブ（パレット自身など）も外す。
+type ClosedTab = chrome.tabs.Tab & { url: string; sessionId: string };
+
 export function recentlyClosedTabs(sessions: chrome.sessions.Session[] | null | undefined, exclude: (tab: chrome.tabs.Tab) => boolean = () => false) {
   const seen = new Set<string>();
-  const tabs: chrome.tabs.Tab[] = [];
+  const tabs: ClosedTab[] = [];
   for (const session of sessions ?? []) {
     const tab = session.tab;
     if (!tab?.url || tab.sessionId == null || exclude(tab) || seen.has(tab.url)) continue;
     seen.add(tab.url);
-    tabs.push(tab);
+    tabs.push({ ...tab, url: tab.url, sessionId: tab.sessionId });
   }
   return tabs;
 }
@@ -394,7 +412,7 @@ export interface Sources {
   favorites?: Favorite[];
   tabs?: SearchableTab[];
   bookmarks?: FlatBookmark[];
-  closedTabs?: chrome.tabs.Tab[];
+  closedTabs?: ClosedTab[];
   deviceTabs?: { deviceName: string; title: string; url: string }[];
   history?: chrome.history.HistoryItem[];
 }
@@ -416,12 +434,12 @@ export function rankResults(
   }
   for (const tab of tabs) {
     const item = tabItem(q, tab);
-    if (item.score! > 0) entries.push(item);
+    if (item.score > 0) entries.push(item);
   }
   for (const bookmark of bookmarks) {
     // フォルダの行は、親フォルダの名前で当たったときだけ出す（Top と打つと First, Second が並ぶ）。
-    const item = bookmark.url ? bookmarkItem(q, bookmark) : folderItem(bookmark, parentFolderScore(q, bookmark), t);
-    if (item.score! > 0) entries.push(item);
+    const item = hasUrl(bookmark) ? bookmarkItem(q, bookmark) : folderItem(bookmark, parentFolderScore(q, bookmark), t);
+    if (item.score > 0) entries.push(item);
   }
   for (const tab of closedTabs) {
     const score = scoreNormalized(q, normalizeFields(pageFields(tab))) * CLOSED_TAB_FACTOR;
@@ -431,7 +449,8 @@ export function rankResults(
     const score = scoreNormalized(q, normalizeFields(pageFields(tab))) * DEVICE_TAB_FACTOR;
     if (score > 0) entries.push({ kind: "deviceTab", key: `deviceTab:${tab.url}`, title: tab.title, subtitle: `${tab.deviceName} · ${stripUrl(tab.url)}`, url: tab.url, score });
   }
-  for (const page of history) {
+  // url のない履歴は開けないので候補にしない。
+  for (const page of history.filter(hasUrl)) {
     const score = Math.max(scoreNormalized(q, normalizeFields(pageFields(page))), SCORE_API_FLOOR) * 0.9;
     entries.push({ kind: "history", key: `history:${page.id}`, title: page.title || page.url || "", subtitle: stripUrl(page.url), url: page.url, visitCount: page.visitCount ?? 0, score });
   }

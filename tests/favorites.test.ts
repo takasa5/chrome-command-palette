@@ -6,6 +6,7 @@ import { DEFAULT_FAVORITES, findFavoriteTab, formatFavorites, parseFavorites, wi
 import type { FlatBookmark, Sources } from "../extension/search.ts";
 import { rankResults } from "../extension/search.ts";
 import { fakeTab } from "./support/fakes.ts";
+import { ofKind } from "./support/items.ts";
 
 const t = translator("ja");
 
@@ -25,7 +26,7 @@ test("英語・日本語・打ちかけの入力でお気に入りが先頭に�
     ["ドライブ", "Google Drive"],
     ["スプレッドシート", "Google Sheets"],
   ]) {
-    assert.equal(top(query).favorite?.title, id, query);
+    assert.equal(ofKind(top(query), "favorite").favorite.title, id, query);
   }
 });
 
@@ -35,7 +36,7 @@ test("同じ当たり方のタブ・ブックマーク・履歴より上に出�
     bookmarks: [{ id: "b", title: "Calories", url: "https://cal.example/", folders: [] } as unknown as FlatBookmark],
     history: [{ id: "h", title: "Calendar of events", url: "https://events.example/" }],
   });
-  assert.equal(result.favorite?.title, "Google Calendar");
+  assert.equal(ofKind(result, "favorite").favorite.title, "Google Calendar");
 });
 
 test("既存のコマンドは順位を奪われない", () => {
@@ -44,7 +45,7 @@ test("既存のコマンドは順位を奪われない", () => {
     ["reload", "reload"],
     ["do", "downloads"],
   ]) {
-    assert.equal(top(query).command?.id, id, query);
+    assert.equal(ofKind(top(query), "command").command.id, id, query);
   }
 });
 

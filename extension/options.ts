@@ -7,24 +7,25 @@ import { formatEngines, getEngines, parseEngines, type SiteSearchEngine } from "
 import { getSourceSettings } from "./sources.ts";
 import { getStaleSettings } from "./stale-tabs.ts";
 import { getTheme, syncTheme } from "./theme.ts";
+import { byId, bySelector, errorMessage } from "./dom.ts";
 
-const theme = document.getElementById("theme") as HTMLSelectElement;
-const input = document.getElementById("stale-hours") as HTMLInputElement;
-const staleEnabled = document.getElementById("stale-enabled") as HTMLInputElement;
-const stalePinned = document.getElementById("stale-pinned") as HTMLInputElement;
-const staleGrouped = document.getElementById("stale-grouped") as HTMLInputElement;
-const newWindowPins = document.getElementById("new-window-pins") as HTMLInputElement;
-const siteSearch = document.getElementById("site-search") as HTMLTextAreaElement;
-const siteSearchErrors = document.getElementById("site-search-errors") as HTMLElement;
-const favorites = document.getElementById("favorites") as HTMLTextAreaElement;
-const favoritesErrors = document.getElementById("favorites-errors") as HTMLElement;
-const resetFavorites = document.getElementById("reset-favorites") as HTMLElement;
-const staleHoursError = document.getElementById("stale-hours-error") as HTMLElement;
+const theme = byId("theme", HTMLSelectElement);
+const input = byId("stale-hours", HTMLInputElement);
+const staleEnabled = byId("stale-enabled", HTMLInputElement);
+const stalePinned = byId("stale-pinned", HTMLInputElement);
+const staleGrouped = byId("stale-grouped", HTMLInputElement);
+const newWindowPins = byId("new-window-pins", HTMLInputElement);
+const siteSearch = byId("site-search", HTMLTextAreaElement);
+const siteSearchErrors = byId("site-search-errors", HTMLElement);
+const favorites = byId("favorites", HTMLTextAreaElement);
+const favoritesErrors = byId("favorites-errors", HTMLElement);
+const resetFavorites = byId("reset-favorites", HTMLElement);
+const staleHoursError = byId("stale-hours-error", HTMLElement);
 const swatches = [...document.querySelectorAll<HTMLElement>("[data-theme-value]")];
-const stalePreview = document.querySelector(".stale-preview") as HTMLElement;
-const pinsPreview = document.querySelector(".pins-preview") as HTMLElement;
-const favoritesPreview = document.querySelector(".favorites-preview") as HTMLElement;
-const siteSearchPreviewBox = document.querySelector(".site-search-preview") as HTMLElement;
+const stalePreview = bySelector(".stale-preview", HTMLElement);
+const pinsPreview = bySelector(".pins-preview", HTMLElement);
+const favoritesPreview = bySelector(".favorites-preview", HTMLElement);
+const siteSearchPreviewBox = bySelector(".site-search-preview", HTMLElement);
 const sourceSwitches = [...document.querySelectorAll<HTMLInputElement>("#sources [data-source]")];
 const sourceRows = [...document.querySelectorAll<HTMLElement>(".sources-preview [data-source]")];
 
@@ -35,6 +36,8 @@ const savedNotices = Object.fromEntries(
     createSavedNotice({
       show: () => (element.textContent = t("saved")),
       hide: () => (element.textContent = ""),
+      setTimer: (callback, ms) => window.setTimeout(callback, ms),
+      clearTimer: (timer) => window.clearTimeout(timer),
     }),
   ]),
 );
@@ -53,7 +56,7 @@ async function savedOrShowError(key: string, write: () => Promise<unknown>, erro
     await saved(key, write());
     return true;
   } catch (error) {
-    errorElement.textContent = t("saveFailed", (error as Error).message);
+    errorElement.textContent = t("saveFailed", errorMessage(error));
     return false;
   }
 }

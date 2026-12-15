@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import { fakeContext, fakeGroup, fakeTab, recordChrome, recordLeave } from "./support/fakes.ts";
 import { NO_GROUP, closeCurrentTabGroup, closeTabGroupScope, groupTabScope, groupTabsByDomain, setTabGroupsCollapsed, ungroupTab } from "../extension/tab-groups.ts";
+import { runItem } from "./support/items.ts";
 
 const tab = (id: number, url: string, extra: Partial<chrome.tabs.Tab> = {}) => fakeTab({ id, index: id, url, title: `T${id}`, pinned: false, groupId: NO_GROUP, lastAccessed: id, ...extra });
 
@@ -18,7 +19,7 @@ describe("タブグループに入れる（groupTabScope）", () => {
     const [item] = await groupTabScope.search(" work ");
     assert.deepEqual([item.kind, item.key, item.title, item.subtitle], ["tabGroup", "tabGroup:new", "groupTabNamed(work)", "groupTabHint"]);
     const { ctx, left } = context(calls, { target: tab(5, "https://a.test/", { windowId: 3 }) });
-    await item.run!(ctx);
+    await runItem(item).run(ctx);
     assert.deepEqual(calls, [
       ["tabs.group", { tabIds: [5], createProperties: { windowId: 3 } }],
       ["tabGroups.update", 7, { title: "work" }],
@@ -30,15 +31,15 @@ describe("タブグループに入れる（groupTabScope）", () => {
     const calls = recordChrome({ "tabs.group": () => 7 });
     const [item] = await groupTabScope.search("  ");
     assert.equal(item.title, "groupTabUnnamed");
-    await item.run!(context(calls, { target: tab(5, "https://a.test/") }).ctx);
+    await runItem(item).run(context(calls, { target: tab(5, "https://a.test/") }).ctx);
     assert.deepEqual(calls.map(([name]) => name), ["tabs.group"]);
   });
 
   it("対象のタブがないときや固定したタブはグループに入れない", async () => {
     const calls = recordChrome();
     const [item] = await groupTabScope.search("");
-    await assert.rejects(item.run!(context(calls).ctx) as Promise<unknown>, /noTabToGroup/);
-    await assert.rejects(item.run!(context(calls, { target: tab(5, "https://a.test/", { pinned: true }) }).ctx) as Promise<unknown>, /cannotGroupPinnedTab/);
+    await assert.rejects(runItem(item).run(context(calls).ctx) as Promise<unknown>, /noTabToGroup/);
+    await assert.rejects(runItem(item).run(context(calls, { target: tab(5, "https://a.test/", { pinned: true }) }).ctx) as Promise<unknown>, /cannotGroupPinnedTab/);
     assert.deepEqual(calls, []);
   });
 });
@@ -96,7 +97,7 @@ describe("グループを選んで閉じる（closeTabGroupScope）", () => {
     const [work] = await closeTabGroupScope(4).search("work");
     const calls = recordChrome();
     const { ctx, left } = context(calls, { windowTabs: tabs, target: tabs[1] });
-    await work.run!(ctx);
+    await runItem(work).run(ctx);
     assert.deepEqual(calls, [["tabs.remove", [1, 3]]]);
     assert.deepEqual(left, [2]);
   });

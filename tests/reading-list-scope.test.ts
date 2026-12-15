@@ -3,6 +3,7 @@ import { describe, it } from "vitest";
 import { fakeContext, fakeTab, recordChrome } from "./support/fakes.ts";
 import { addToReadingList, markAsRead, readingListScope } from "../extension/reading-list.ts";
 import { deviceTabsScope } from "../extension/device-tabs.ts";
+import { runItem } from "./support/items.ts";
 
 const entry = (url: string, title: string, hasBeenRead = false, creationTime = 1) => ({ url, title, hasBeenRead, creationTime, lastUpdateTime: 1 });
 
@@ -63,7 +64,7 @@ describe("リーディングリストの一覧（readingListScope）", () => {
       ],
     );
     const opened: string[] = [];
-    await items[1].run!(fakeContext({ navigate: async (url) => void opened.push(url) }));
+    await runItem(items[1]).run(fakeContext({ navigate: async (url) => void opened.push(url) }));
     assert.deepEqual(opened, ["https://www.a.test/x"]);
   });
 
@@ -92,7 +93,7 @@ describe("他のデバイスのタブの一覧（deviceTabsScope）", () => {
       ],
     );
     const opened: string[] = [];
-    await items[0].run!(fakeContext({ navigate: async (url) => void opened.push(url) }));
+    await runItem(items[0]).run(fakeContext({ navigate: async (url) => void opened.push(url) }));
     assert.deepEqual(opened, ["https://www.a.test/x"]);
   });
 

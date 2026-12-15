@@ -5,6 +5,7 @@ import { deletableKind, deleteKeyLabel, isUndoKey, restoreDetails, showsDeleteHi
 import type { FlatBookmark } from "../extension/search.ts";
 import { rankFolderContents, rankResults } from "../extension/search.ts";
 import { fakeBookmark, fakeItem } from "./support/fakes.ts";
+import { ofKind } from "./support/items.ts";
 
 const t = translator("ja");
 
@@ -32,7 +33,7 @@ test("検索結果とフォルダの中のブックマークの候補は消せ�
 
   const [inFolder] = rankFolderContents("", fakeBookmark({ id: "9", title: "Docs", children: [bookmark] }), { t });
   assert.equal(deletableKind(inFolder), "bookmark");
-  assert.equal(inFolder.bookmarkId, "5");
+  assert.equal(ofKind(inFolder, "bookmark").bookmarkId, "5");
 });
 
 test("フォルダの候補は消せない", () => {

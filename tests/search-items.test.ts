@@ -48,7 +48,7 @@ describe("候補の行", () => {
     assert.deepEqual(withoutSearch(rankResults("zzz", sources)), []);
   });
 
-  it("タイトルのない履歴は URL を、タイトルも URL もないタブや履歴は空のタイトルを出す", () => {
+  it("タイトルのない履歴は URL を、タイトルも URL もないタブは空のタイトルを出し、URL のない履歴は出さない", () => {
     const results = rankResults("work", {
       t,
       tabs: withGroupTitles([fakeTab({ id: 1, groupId: 5 })], [{ id: 5, title: "Work" } as chrome.tabGroups.TabGroup]),
@@ -62,7 +62,6 @@ describe("候補の行", () => {
       [
         ["tab:1", ""],
         ["history:h1", "https://work.test/"],
-        ["history:h2", ""],
       ],
     );
   });
@@ -70,7 +69,7 @@ describe("候補の行", () => {
   it("URL を開く行と検索の行は、前後の空白を除いた入力を使う", () => {
     const results = rankResults(" docs.test ", { t });
     assert.deepEqual(
-      results.map((item) => [item.kind, item.key, item.title, item.subtitle, item.text]),
+      results.map((item) => [item.kind, item.key, item.title, item.subtitle, "text" in item ? item.text : undefined]),
       [
         ["url", "url", t("openUrl", "https://docs.test"), "URL", undefined],
         ["search", "search", t("searchFor", "docs.test"), t("defaultSearchEngine"), "docs.test"],

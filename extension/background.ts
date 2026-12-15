@@ -61,7 +61,7 @@ function updateUsage(change: (usage: Usage) => Usage) {
   return write;
 }
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((message: { type?: unknown; key?: unknown }, _sender, sendResponse) => {
   if (message.type !== "record-usage") return;
   updateUsage((usage) => recordUsage(usage, message.key, Date.now())).then(sendResponse, () => sendResponse(null));
   return true;
