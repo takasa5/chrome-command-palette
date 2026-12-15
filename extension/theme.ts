@@ -1,5 +1,7 @@
 // テーマ（システムに合わせる / ライト / ダーク）。Chrome API に依存しない判定と、設定の読み出し、画面への反映を置く。
 
+import { watchStorage } from "./storage-watch.ts";
+
 const THEMES = ["system", "light", "dark"] as const;
 type Theme = (typeof THEMES)[number];
 const DEFAULT_THEME: Theme = "system";
@@ -36,21 +38,12 @@ export function applyTheme(theme: unknown, root = document.documentElement) {
 // 新しいタブと設定画面で使う。保存したテーマを当て、次に開いたとき theme-init.ts がすぐ当てられるよう localStorage に写す。
 // 設定を変えたら、開いている画面にもすぐ当てる。
 export async function syncTheme() {
-  const set = (theme: unknown) => {
+  await watchStorage(chrome.storage.sync, "theme", (theme) => {
     applyTheme(theme);
     try {
       localStorage.setItem(THEME_CACHE_KEY, normalizeTheme(theme));
     } catch {
       // 写せなくても、次に開いたときに一瞬システムの色になるだけ。
     }
-  };
-  // 読み出しを待つ間に変更が届いたら、古い読み出しで上書きしない。
-  let changed = false;
-  chrome.storage.sync.onChanged.addListener((changes) => {
-    if (!changes.theme) return;
-    changed = true;
-    set(changes.theme.newValue);
   });
-  const theme = await getTheme();
-  if (!changed) set(theme);
 }
