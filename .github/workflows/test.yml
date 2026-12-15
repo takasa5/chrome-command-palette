@@ -69,7 +69,7 @@ jobs:
         run: |
           git fetch --depth=1 origin "$BASE"
           node scripts/check/permissions-pr.ts "$BASE"
-      # lint。新しすぎる Chrome の API、外部への送信、storage の読み書きの場所、Promise の待ち忘れなど（eslint.config.ts）
+      # lint（何を見るかは eslint.config.ts）
       - run: npm run lint
       # どこからも使っていない export やファイルが残っていないか（knip.json）
       - run: npm run knip
