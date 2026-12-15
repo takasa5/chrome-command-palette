@@ -28,7 +28,8 @@ description: このリポジトリで、見た目や表示が変わる PR を作
 import { launch } from "<リポジトリ>/e2e/support/browser.ts";
 import { recordGif } from "<リポジトリ>/scripts/pr-media/record.ts";
 
-const browser = await launch();
+// await using で受けると、終わったときにブラウザと一時フォルダを片付ける
+await using browser = await launch();
 await browser.openPage("GitHub");
 const palette = await browser.openPalette();
 await palette.setViewportSize({ width: 800, height: 480 });
@@ -37,7 +38,6 @@ await recordGif(palette, "after.gif", async () => {
   await palette.keyboard.type("github", { delay: 150 });
   await palette.waitForTimeout(500);
 }, { width: 640 });
-await browser.close();
 ```
 
 * `npm run build` のあと、`node <シナリオ>.ts` で動かす。playwright-core の求める Chromium がない環境では、`E2E_EXECUTABLE_PATH` に入っている Chromium のパスを渡す

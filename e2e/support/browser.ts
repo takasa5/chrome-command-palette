@@ -105,10 +105,15 @@ export async function launch() {
     },
     tabs: () => sw.evaluate(() => chrome.tabs.query({ lastFocusedWindow: true })),
     activeTab: () => sw.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]),
+    // ctx.close() だけではブラウザは閉じても一時フォルダが残るので、必ずこれで閉じる。
     async close() {
       await ctx.close();
       rmSync(profile, { recursive: true, force: true });
       rmSync(extDir, { recursive: true, force: true });
+    },
+    // await using で受けると、スコープを抜けるときに close する。
+    async [Symbol.asyncDispose]() {
+      await this.close();
     },
   };
 }
