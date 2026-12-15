@@ -2,10 +2,11 @@
 
 import { sameKindOtherWindows } from "./other-windows.ts";
 import { isGrouped } from "./tab-groups.ts";
+import { shownUrl } from "./tab-url.ts";
 
-// ピンを比べる URL。読み込みが始まる前のタブは url が空なので、移り先の pendingUrl を使う。
-// どちらもなければ空文字を返し、重ねない（別のページどうしを同じとみなして閉じないため）。
-const pinUrl = (tab: chrome.tabs.Tab) => tab.url || tab.pendingUrl || "";
+// ピンを比べる URL。まだ何も表示していないタブは行き先を使う（shownUrl）。
+// どちらもなければ空文字になるので、重ねない（別のページどうしを同じとみなして閉じないため）。
+const pinUrl = shownUrl;
 
 // windows は chrome.windows.getAll({ populate: true }) の結果。selfWindowId はパレットのあるウィンドウ。
 // シークレットかどうかが違うウィンドウのタブは移せないので、パレットのウィンドウと同じものだけをまとめる。

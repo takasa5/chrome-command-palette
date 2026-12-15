@@ -3,6 +3,7 @@
 import { t } from "./i18n.ts";
 import type { Context } from "./commands.ts";
 import { normalize, scoreFields, type Item, type Scope, type Translate } from "./search.ts";
+import { shownUrl } from "./tab-url.ts";
 
 // パレットのウィンドウ（selfWindowId）以外で、シークレットかどうかがパレットのウィンドウと同じウィンドウ。
 // シークレットかどうかが違うウィンドウとの間ではタブを移せない。
@@ -28,7 +29,7 @@ export function listMoveTargetWindows(query: string, windows: chrome.windows.Win
     const tabs = (win.tabs ?? []).filter((tab) => !isPalette(tab)).sort((a, b) => a.index - b.index);
     const recent = [...tabs].sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0));
     const shown = tabs.find((tab) => tab.active) ?? recent[0];
-    const url = shown?.url || shown?.pendingUrl || "";
+    const url = shown ? shownUrl(shown) : "";
     return {
       entry: { windowId: win.id!, title: shown?.title || url, url, tabTitles: tabs.map((tab) => tab.title || tab.url || "") },
       tabs,
@@ -37,7 +38,7 @@ export function listMoveTargetWindows(query: string, windows: chrome.windows.Win
   });
   const matched = normalize(query)
     ? listed.filter(({ tabs }) =>
-        tabs.some((tab) => scoreFields(query, [{ text: tab.title }, { text: tab.url || tab.pendingUrl, weight: 0.5 }], { fuzzy: true }) > 0),
+        tabs.some((tab) => scoreFields(query, [{ text: tab.title }, { text: shownUrl(tab), weight: 0.5 }], { fuzzy: true }) > 0),
       )
     : listed;
   return matched.sort((a, b) => b.lastAccessed - a.lastAccessed).map(({ entry }): MoveTargetWindow => entry);

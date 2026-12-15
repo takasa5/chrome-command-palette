@@ -1,10 +1,12 @@
 // 重複したタブの判定。Chrome API に依存しない。
 
+import { destinationUrl } from "./tab-url.ts";
+
 // 同じページかどうかは、フラグメント（#...）を除いた URL で比べる。
 // 読み込み中のタブは、移り先の URL（pendingUrl）で比べる。
 // シークレットと通常のウィンドウは別のものとして扱う。
 function pageKey(tab: chrome.tabs.Tab) {
-  const url = tab.pendingUrl || tab.url;
+  const url = destinationUrl(tab);
   if (!url) return null;
   return `${tab.incognito ? "incognito" : "normal"} ${url.split("#")[0]}`;
 }

@@ -3,6 +3,7 @@
 import { t } from "./i18n.ts";
 import type { Context } from "./commands.ts";
 import { normalize, scoreFields, type Item, type Scope } from "./search.ts";
+import { destinationUrl } from "./tab-url.ts";
 
 // chrome.tabGroups.TAB_GROUP_ID_NONE と同じ値。テストでも使えるよう、ここに持つ。
 export const NO_GROUP = -1;
@@ -35,7 +36,7 @@ export function planDomainGroups(tabs: chrome.tabs.Tab[], groups: chrome.tabGrou
   const byDomain = new Map<string, [number, ...number[]]>();
   for (const tab of [...tabs].sort((a, b) => a.index - b.index)) {
     if (tab.pinned || isGrouped(tab)) continue;
-    const domain = groupDomain(tab.pendingUrl || tab.url);
+    const domain = groupDomain(destinationUrl(tab));
     if (!domain) continue;
     const tabIds = byDomain.get(domain);
     if (tabIds) tabIds.push(tab.id!);

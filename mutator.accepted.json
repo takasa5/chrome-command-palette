@@ -103,10 +103,6 @@
     "reason": "既定値の配列の中身は正規化したキーワードと一致しないので結果は変わらない",
     "where": "extension/site-search.ts:30:87 [] -> [\"Stryker was here!\"]"
   },
-  "d90qoqxui2": {
-    "reason": "?? の既定値は、どの文字列でも続く判定に当たらないので結果は変わらない",
-    "where": "extension/palette-url.ts:11:40 \"\" -> \"Stryker was here!\""
-  },
   "izb0xnfo2w": {
     "reason": "1 つだけのグループは、先頭を残すと重複が残らない（速さのための continue）",
     "where": "extension/duplicate-tabs.ts:31:9 group.length < 2 -> false"

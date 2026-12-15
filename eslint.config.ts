@@ -12,6 +12,22 @@ const local = { rules: { "chrome-version": chromeVersion, "storage-read-write": 
 const NETWORK = "拡張機能から外部にデータを送らない（必要なら理由つきの eslint-disable を書く）";
 const networkGlobals = ["fetch", "XMLHttpRequest", "WebSocket", "EventSource", "importScripts"];
 
+// 拡張機能の中のファイル（./ や ../ で始まる文字列）以外を動的に import しない
+const dynamicImport = {
+  selector: "ImportExpression:not([source.type='Literal'][source.value=/^\\.\\.?\\//])",
+  message: `${NETWORK}。動的 import は拡張機能の中のファイルを文字列で指定する`,
+};
+// 最初の読み出しと onChanged を両方使うと、読み出しを待つ間に届いた新しい値を古い値で上書きしやすい
+const storageOnChanged = {
+  selector: "MemberExpression[property.name='onChanged']:matches([object.object.name='chrome'][object.property.name='storage'], [object.object.object.name='chrome'][object.object.property.name='storage'])",
+  message: "chrome.storage の変更は watchStorage（storage-watch.ts）で受ける",
+};
+// url と pendingUrl のどちらを先に見るかを揃える
+const pendingUrl = {
+  selector: "MemberExpression[property.name='pendingUrl']",
+  message: "タブの URL は tab-url.ts の shownUrl か destinationUrl で読む",
+};
+
 export default [
   {
     files: ["extension/**/*.ts"],
@@ -25,15 +41,13 @@ export default [
         { object: "navigator", property: "sendBeacon", message: NETWORK },
         ...["window", "self", "globalThis"].flatMap((object) => networkGlobals.map((property) => ({ object, property, message: NETWORK }))),
       ],
-      "no-restricted-syntax": [
-        "error",
-        {
-          // 拡張機能の中のファイル（./ や ../ で始まる文字列）以外を動的に import しない
-          selector: "ImportExpression:not([source.type='Literal'][source.value=/^\\.\\.?\\//])",
-          message: `${NETWORK}。動的 import は拡張機能の中のファイルを文字列で指定する`,
-        },
-      ],
+      "no-restricted-syntax": ["error", dynamicImport, storageOnChanged, pendingUrl],
     },
+  },
+  {
+    // pendingUrl を読んでよいのは tab-url.ts だけ
+    files: ["extension/tab-url.ts"],
+    rules: { "no-restricted-syntax": ["error", dynamicImport, storageOnChanged] },
   },
   {
     // Promise を待ち忘れると、失敗が誰にも届かず黙って消える。待たないときは void を付けて、待たないことを示す
