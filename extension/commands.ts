@@ -469,7 +469,7 @@ export const COMMANDS: Command[] = [
     id: "move-to-window",
     title: "Move Tab to New Window",
     ja: "タブを新しいウィンドウへ移動",
-    keywords: ["detach", "移動"],
+    keywords: ["detach", "open", "移動"],
     needsTarget: true,
     run: async (ctx) => {
       await chrome.windows.create({ tabId: ctx.target.id });
@@ -480,7 +480,7 @@ export const COMMANDS: Command[] = [
     id: "move-tab-to-other-window",
     title: "Move Tab to Another Window",
     ja: "タブを別のウィンドウへ移動",
-    keywords: ["move", "send", "window", "移動", "移す", "送る", "ウィンドウ"],
+    keywords: ["move", "send", "open", "window", "移動", "移す", "送る", "ウィンドウ"],
     needsTarget: true,
     run: moveTabToOtherWindow,
   },

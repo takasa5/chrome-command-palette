@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { COMMANDS } from "../extension/commands.ts";
 import type { Scope } from "../extension/search.ts";
+import { rankCommands } from "../extension/search.ts";
 import { listMoveTargetWindows, moveTargetSubtitle, sameKindOtherWindows } from "../extension/other-windows.ts";
 import { fakeContext, fakeTab, fakeWindow, recordChrome, recordLeave } from "./support/fakes.ts";
 import { translator } from "./support/i18n.ts";
@@ -207,4 +208,10 @@ test("移し先にアクティブなタブがなければ、見ていた時刻�
 test("移し先はタブのタイトルのあいまいな一致でも絞り込む", () => {
   const windows = [win(1, []), win(2, [tab(21, 0, "Docs")]), win(3, [tab(31, 0, "Mail")])];
   assert.deepEqual(listMoveTargetWindows("dcs", windows, 1, isPalette).map((w) => w.windowId), [2]);
+});
+
+test("「open」と打っても、タブを別のウィンドウや新しいウィンドウへ移すコマンドが出る", () => {
+  const t = translator("en");
+  assert.equal(rankCommands("open tab another window", COMMANDS, { t })[0]?.command?.id, "move-tab-to-other-window");
+  assert.equal(rankCommands("open tab new window", COMMANDS, { t })[0]?.command?.id, "move-to-window");
 });
