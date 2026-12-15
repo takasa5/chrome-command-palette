@@ -3,7 +3,7 @@
 import { t } from "./i18n.ts";
 import { normalize, scoreFields, stripUrl, type Item, type Scope } from "./search.ts";
 
-export function canAddToReadingList(url: string | null | undefined) {
+export function canAddToReadingList(url: string | null | undefined): url is string {
   return /^https?:\/\//i.test(url ?? "");
 }
 
@@ -19,7 +19,7 @@ export async function addToReadingList(tab: chrome.tabs.Tab) {
   if (!canAddToReadingList(url)) throw new Error(t("readingListCannotAdd"));
   const existing = await chrome.readingList.query({ url });
   if (existing.length === 0) {
-    await chrome.readingList.addEntry({ title: tab.title || url!, url: url!, hasBeenRead: false });
+    await chrome.readingList.addEntry({ title: tab.title || url, url, hasBeenRead: false });
   }
 }
 

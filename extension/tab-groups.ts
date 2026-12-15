@@ -4,6 +4,7 @@ import { t } from "./i18n.ts";
 import type { Context } from "./commands.ts";
 import { normalize, scoreFields, type Item, type Scope } from "./search.ts";
 import { destinationUrl } from "./tab-url.ts";
+import { hasId, type TabWithId } from "./ids.ts";
 
 // chrome.tabGroups.TAB_GROUP_ID_NONE と同じ値。テストでも使えるよう、ここに持つ。
 export const NO_GROUP = -1;
@@ -32,15 +33,15 @@ interface DomainGroupPlan {
   groupId?: number;
 }
 
-export function planDomainGroups(tabs: chrome.tabs.Tab[], groups: chrome.tabGroups.TabGroup[] = []) {
+export function planDomainGroups(tabs: TabWithId[], groups: chrome.tabGroups.TabGroup[] = []) {
   const byDomain = new Map<string, [number, ...number[]]>();
   for (const tab of [...tabs].sort((a, b) => a.index - b.index)) {
     if (tab.pinned || isGrouped(tab)) continue;
     const domain = groupDomain(destinationUrl(tab));
     if (!domain) continue;
     const tabIds = byDomain.get(domain);
-    if (tabIds) tabIds.push(tab.id!);
-    else byDomain.set(domain, [tab.id!]);
+    if (tabIds) tabIds.push(tab.id);
+    else byDomain.set(domain, [tab.id]);
   }
   const plans: DomainGroupPlan[] = [];
   for (const [domain, tabIds] of byDomain) {
@@ -73,7 +74,7 @@ interface ListedTabGroup {
   tabTitles: string[];
 }
 
-export function listTabGroups(query: string, groups: chrome.tabGroups.TabGroup[], tabs: chrome.tabs.Tab[]) {
+export function listTabGroups(query: string, groups: chrome.tabGroups.TabGroup[], tabs: TabWithId[]) {
   const sorted = [...tabs].sort((a, b) => a.index - b.index);
   const listed: ListedTabGroup[] = [];
   for (const tab of sorted) {
@@ -81,7 +82,7 @@ export function listTabGroups(query: string, groups: chrome.tabGroups.TabGroup[]
     const group = groups.find((g) => g.id === tab.groupId);
     if (!group) continue;
     const members = sorted.filter((other) => other.groupId === group.id);
-    listed.push({ group, tabIds: members.map((other) => other.id!), tabTitles: members.map((other) => other.title ?? "") });
+    listed.push({ group, tabIds: members.map((other) => other.id), tabTitles: members.map((other) => other.title ?? "") });
   }
   if (!normalize(query)) return listed;
   return listed.filter(({ group, tabTitles }) => scoreFields(query, [{ text: group.title ?? "" }, ...tabTitles.map((text) => ({ text, weight: 0.5 }))], { fuzzy: true }) > 0);
@@ -96,8 +97,8 @@ export function focusAfterClosing(tabs: chrome.tabs.Tab[], closedIds: number[], 
 }
 
 // groupId のグループに入っているタブの ID。
-export function groupTabIds(tabs: chrome.tabs.Tab[], groupId: number) {
-  return tabs.filter((tab) => tab.groupId === groupId).map((tab) => tab.id!);
+export function groupTabIds(tabs: TabWithId[], groupId: number) {
+  return tabs.filter((tab) => tab.groupId === groupId).map((tab) => tab.id);
 }
 
 async function closeTabs(ctx: Context, tabIds: number[]) {
@@ -119,7 +120,7 @@ export const closeTabGroupScope = (windowId: number): Scope => ({
     return t("closeTabGroupTitle");
   },
   search: async (query): Promise<Item[]> => {
-    const [groups, tabs] = await Promise.all([chrome.tabGroups.query({ windowId }), chrome.tabs.query({ windowId })]);
+    const [groups, tabs] = await Promise.all([chrome.tabGroups.query({ windowId }), chrome.tabs.query({ windowId }).then((all) => all.filter(hasId))]);
     // グループがないときだけ知らせる。絞り込んで合うものがないときは、他の絞り込みと同じく何も出さない。
     if (listTabGroups("", groups, tabs).length === 0) {
       return [{ kind: "tabGroup", key: "tabGroup:none", title: t("noTabGroups"), subtitle: "", run: () => {} }];

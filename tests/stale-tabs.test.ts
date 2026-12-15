@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { findStaleTabs } from "../extension/stale-tabs.ts";
+import { findStaleTabs, parseLeftAt } from "../extension/stale-tabs.ts";
 import { fakeTab } from "./support/fakes.ts";
+import type { TabWithId } from "../extension/ids.ts";
 
 const HOUR = 60 * 60 * 1000;
 const now = 100 * HOUR;
 const tab = (id: number, hoursAgo: number, extra: Partial<chrome.tabs.Tab> = {}) => fakeTab({ id, lastAccessed: now - hoursAgo * HOUR, active: false, pinned: false, audible: false, groupId: -1, ...extra });
-const ids = (tabs: chrome.tabs.Tab[], options: Partial<Parameters<typeof findStaleTabs>[1]> = {}) => findStaleTabs(tabs, { now, hours: 6, ...options }).map((t) => t.id);
+const ids = (tabs: TabWithId[], options: Partial<Parameters<typeof findStaleTabs>[1]> = {}) => findStaleTabs(tabs, { now, hours: 6, ...options }).map((t) => t.id);
 
 test("しきい値以上見ていないタブだけを返す", () => {
   assert.deepEqual(ids([tab(1, 7), tab(2, 6), tab(3, 5)]), [1, 2]);
@@ -56,4 +57,8 @@ test("巻き込む設定がオンでも、しきい値に届かないタブ、�
 
 test("lastAccessed がないタブは閉じない", () => {
   assert.deepEqual(ids([tab(1, 7, { lastAccessed: undefined }), tab(2, 7)]), [2]);
+});
+
+test("parseLeftAt はタブ ID のキーと数の値だけを取り出す", () => {
+  assert.deepEqual(parseLeftAt({ "12": 5, "overlay:34": 7, "3a": 1, "4": "1", "5": 0 }), { 12: 5, 5: 0 });
 });

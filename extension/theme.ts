@@ -9,7 +9,7 @@ const DEFAULT_THEME: Theme = "system";
 const THEME_CACHE_KEY = "theme";
 
 export function normalizeTheme(value: unknown): Theme {
-  return THEMES.includes(value as Theme) ? (value as Theme) : DEFAULT_THEME;
+  return THEMES.find((theme) => theme === value) ?? DEFAULT_THEME;
 }
 
 // CSS の color-scheme に入れる値。ページに重ねるときは iframe にも同じ値を付ける。

@@ -33,9 +33,14 @@ export function displayOf<D extends Display>(displays: D[], bounds: Bounds) {
 export function nextDisplayMove<D extends Display>(displays: D[], bounds: Bounds) {
   const usable = usableDisplays(displays);
   if (usable.length < 2) return null;
-  const from = displayOf(usable, bounds)!;
+  const from = displayOf(usable, bounds);
   const to = usable[(usable.indexOf(from) + 1) % usable.length];
   return { from, to };
+}
+
+// ウィンドウの位置と大きさ。chrome.windows の型では省略できるが、通常のウィンドウには必ずある。
+export function windowBounds(win: Pick<chrome.windows.Window, "left" | "top" | "width" | "height">): Bounds {
+  return { left: win.left ?? 0, top: win.top ?? 0, width: win.width ?? 0, height: win.height ?? 0 };
 }
 
 // from の workArea の中での位置と大きさの割合を保ったまま、to の workArea へ移した bounds。

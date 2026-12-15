@@ -38,7 +38,8 @@ export function toggleOverlay(src: string, colorScheme = "light dark") {
   }
 
   const html = document.documentElement;
-  const previousFocus = document.activeElement as HTMLElement | null;
+  const active = document.activeElement;
+  const previousFocus = active instanceof HTMLElement || active instanceof SVGElement ? active : null;
   const previousOverflow = html.style.overflow;
   const keys: string[] = [];
   let ready = false;
@@ -112,7 +113,7 @@ export function toggleOverlay(src: string, colorScheme = "light dark") {
     dialog.close();
     host.remove();
     html.style.overflow = previousOverflow;
-    previousFocus?.focus?.({ preventScroll: true });
+    previousFocus?.focus({ preventScroll: true });
   }
 
   chrome.runtime.onMessage.addListener(onMessage);

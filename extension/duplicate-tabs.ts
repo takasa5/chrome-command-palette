@@ -20,15 +20,16 @@ function keepRank(tab: chrome.tabs.Tab, keepTabIds: (number | undefined)[]) {
 }
 
 // 同じ URL のタブを 1 つずつ残し、閉じるタブを返す。固定したタブと keepTabIds のタブは閉じない。
-export function findDuplicateTabs(tabs: chrome.tabs.Tab[], { keepTabIds = [] }: { keepTabIds?: (number | undefined)[] } = {}) {
-  const groups = new Map<string, chrome.tabs.Tab[]>();
+export function findDuplicateTabs<T extends chrome.tabs.Tab>(tabs: T[], { keepTabIds = [] }: { keepTabIds?: (number | undefined)[] } = {}) {
+  const groups = new Map<string, T[]>();
   for (const tab of tabs) {
     const key = pageKey(tab);
     if (key === null) continue;
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key)!.push(tab);
+    const group = groups.get(key);
+    if (group) group.push(tab);
+    else groups.set(key, [tab]);
   }
-  const duplicates: chrome.tabs.Tab[] = [];
+  const duplicates: T[] = [];
   for (const group of groups.values()) {
     if (group.length < 2) continue;
     // sort は安定なので、同じ順位なら並びの早いものが先に来る。

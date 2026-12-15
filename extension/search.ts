@@ -3,6 +3,7 @@
 
 import type { Command, Context } from "./commands.ts";
 import type { Favorite } from "./favorites.ts";
+import type { TabWithId } from "./ids.ts";
 import { itemUsageBonus, sortByUsage, type Usage } from "./usage.ts";
 
 // 文言を作る関数（i18n.ts の t）。
@@ -28,7 +29,7 @@ export type RunItem = ItemBase & { kind: "readingList" | "deviceTab" | "tabGroup
 export type Item =
   | (ItemBase & { kind: "command"; command: Command })
   | (ItemBase & { kind: "favorite"; url: string; favorite: Favorite })
-  | (ItemBase & { kind: "tab"; tab: chrome.tabs.Tab })
+  | (ItemBase & { kind: "tab"; tab: TabWithId })
   | (ItemBase & { kind: "folder"; folder: FlatBookmark })
   | (ItemBase & { kind: "bookmark"; url: string; bookmarkId: string })
   | (ItemBase & { kind: "closedTab"; url: string; sessionId: string })
@@ -42,7 +43,7 @@ export type ItemKind = Item["kind"];
 export type ItemOf<K extends ItemKind> = Extract<Item, { kind: K }>;
 
 // url を持つものだけに絞る。filter に渡すと、そのあとは url が string として読める。
-function hasUrl<T extends { url?: string }>(value: T): value is T & { url: string } {
+export function hasUrl<T extends { url?: string }>(value: T): value is T & { url: string } {
   return Boolean(value.url);
 }
 
@@ -75,7 +76,7 @@ interface Query {
 }
 
 // 検索に使う欄を持たせたタブとブックマーク。
-export type SearchableTab = chrome.tabs.Tab & { groupTitle?: string; searchText?: SearchText };
+export type SearchableTab = TabWithId & { groupTitle?: string; searchText?: SearchText };
 export type FlatBookmark = chrome.bookmarks.BookmarkTreeNode & { folders: string[]; searchText: SearchText };
 
 interface Page {
@@ -194,7 +195,7 @@ function searchText(item: Page) {
 }
 
 // タブに searchText を持たせる。
-export function withSearchText(tabs: SearchableTab[]): SearchableTab[] {
+export function withSearchText<T extends SearchableTab>(tabs: T[]): (T & { searchText: SearchText })[] {
   return tabs.map((tab) => ({ ...tab, searchText: makeSearchText(tab, normalizeFields(groupFields(tab))) }));
 }
 
@@ -244,7 +245,7 @@ function countLinks(folder: chrome.bookmarks.BookmarkTreeNode): number {
 }
 
 // タブに、入っているタブグループの名前（groupTitle）を持たせる。名前のないグループや、グループに入っていないタブには付けない。
-export function withGroupTitles(tabs: chrome.tabs.Tab[], groups: chrome.tabGroups.TabGroup[]): SearchableTab[] {
+export function withGroupTitles<T extends TabWithId>(tabs: T[], groups: chrome.tabGroups.TabGroup[]): (T & SearchableTab)[] {
   const titles = new Map<number | undefined, string | undefined>(groups.filter((group) => group.title).map((group) => [group.id, group.title]));
   return tabs.map((tab) => (titles.has(tab.groupId) ? { ...tab, groupTitle: titles.get(tab.groupId) } : tab));
 }

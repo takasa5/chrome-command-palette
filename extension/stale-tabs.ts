@@ -1,5 +1,7 @@
 // 放置されたタブの判定。Chrome API に依存しない判定と、設定の読み出しを置く。
 
+import type { TabWithId } from "./ids.ts";
+import { withDefaults } from "./settings.ts";
 import { isGrouped } from "./tab-groups.ts";
 
 export const DEFAULT_STALE_HOURS = 6;
@@ -13,14 +15,24 @@ const STALE_SETTINGS = {
   staleIncludeGrouped: false,
 };
 
-export function getStaleSettings() {
-  return chrome.storage.sync.get(STALE_SETTINGS) as Promise<typeof STALE_SETTINGS>;
+export async function getStaleSettings() {
+  return withDefaults(await chrome.storage.sync.get(STALE_SETTINGS), STALE_SETTINGS);
+}
+
+// タブを離れた時刻。background.ts がタブ ID をキーにして chrome.storage.session に書く。
+// session には重ねたパレットの合言葉（overlay:...）も入るので、数字のキーと数の値だけを取り出す。
+export function parseLeftAt(stored: Record<string, unknown>) {
+  const leftAt: Record<number, number> = {};
+  for (const [key, value] of Object.entries(stored)) {
+    if (/^\d+$/.test(key) && typeof value === "number") leftAt[Number(key)] = value;
+  }
+  return leftAt;
 }
 
 // lastAccessed はタブを表示し始めた時刻で、離れても更新されない。
 // 長く見ていたタブを離れた直後に閉じないよう、leftAt（タブ ID ごとの離れた時刻）も見る。
 export function findStaleTabs(
-  tabs: chrome.tabs.Tab[],
+  tabs: TabWithId[],
   {
     now,
     hours,
@@ -43,6 +55,6 @@ export function findStaleTabs(
     if (isGrouped(tab) && !includeGrouped) return false;
     // 見た時刻が分からないタブは、放置されたか判断できないので閉じない。
     if (tab.lastAccessed === undefined) return false;
-    return now - Math.max(tab.lastAccessed, leftAt[tab.id!] ?? 0) >= hours * HOUR_MS;
+    return now - Math.max(tab.lastAccessed, leftAt[tab.id] ?? 0) >= hours * HOUR_MS;
   });
 }

@@ -1,6 +1,8 @@
 // パレットの候補に出す種類の設定。Chrome API に依存しない絞り込みと、設定の読み出しを置く。
 // お気に入り、URL を開く、検索は、自分で登録したものか入力そのものなので、常に出す。
 
+import { withDefaults } from "./settings.ts";
+
 // chrome.storage.sync のキーと既定値。既定ではすべて出す。
 export const SOURCE_SETTINGS = {
   showCommands: true,
@@ -21,8 +23,8 @@ const SOURCE_KEYS: Record<string, string> = {
   deviceTabs: "showDeviceTabs",
 };
 
-export function getSourceSettings() {
-  return chrome.storage.sync.get(SOURCE_SETTINGS) as Promise<Record<string, boolean>>;
+export function getSourceSettings(): Promise<Record<string, boolean>> {
+  return chrome.storage.sync.get(SOURCE_SETTINGS).then((stored) => withDefaults(stored, SOURCE_SETTINGS));
 }
 
 // 設定で出す種類か。値がないときは出す。
