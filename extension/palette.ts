@@ -136,7 +136,7 @@ async function leave(focusTabId: number | null | undefined = ctx.target?.id) {
     folderStack = [];
     activeScope = null;
     await refreshTabs();
-    update();
+    void update();
     return;
   }
   if (focusTabId) await chrome.tabs.update(focusTabId, { active: true });
@@ -300,7 +300,7 @@ function createRow(): Row {
   li.append(text, kind, shortcut, deleteKey, backgroundKey);
 
   const row: Row = { li, item: null, icon: null, iconSource: null, title, subtitle, kind, shortcut };
-  li.addEventListener("click", (event) => execute(row.item, { moveHere: event.shiftKey }));
+  li.addEventListener("click", (event) => void execute(row.item, { moveHere: event.shiftKey }));
   return row;
 }
 
@@ -377,7 +377,7 @@ function scopeIcon(scope: Scope) {
     const slot = document.createElement("span");
     slot.className = "icon";
     scopeIcons.set(scope, slot);
-    scope.findVisitedPage!().then((pageUrl) => slot.replaceChildren(pageUrl ? renderFavicon(pageUrl) : "⌕"));
+    void scope.findVisitedPage!().then((pageUrl) => slot.replaceChildren(pageUrl ? renderFavicon(pageUrl) : "⌕"));
   }
   return scopeIcons.get(scope)!;
 }
@@ -504,24 +504,24 @@ function scopeForTab(): Scope | null {
 function enterScope(scope: Scope) {
   activeScope = scope;
   input.value = "";
-  update();
+  void update();
 }
 
 function exitScope() {
   input.value = activeScope!.keyword;
   activeScope = null;
-  update();
+  void update();
 }
 
 function enterFolder(folder: FlatBookmark) {
   folderStack.push({ folder, query: input.value });
   input.value = "";
-  update();
+  void update();
 }
 
 function exitFolder() {
   input.value = folderStack.pop()!.query;
-  update();
+  void update();
 }
 
 async function openTab(tab: chrome.tabs.Tab) {
@@ -697,7 +697,7 @@ async function refreshFolders() {
     // フォルダごと消されていたら、そのままにする。
     return;
   }
-  update({ keepSelection: true });
+  void update({ keepSelection: true });
 }
 
 function deleteSelected(item: Item) {
@@ -713,7 +713,7 @@ function handleKeydown(event: KeyboardEvent) {
   if (quickPick !== null) {
     // 候補が足りなくても、Mac の Option+数字で記号が入力欄に入らないよう、既定の動きは止める。
     event.preventDefault();
-    execute(results[quickPick], { moveHere: event.shiftKey });
+    void execute(results[quickPick], { moveHere: event.shiftKey });
     return;
   }
   if (event.key === "ArrowDown" || (ctrl && event.key === "n")) {
@@ -724,10 +724,10 @@ function handleKeydown(event: KeyboardEvent) {
     moveSelection(-1);
   } else if (isBackgroundOpenKey(event, mac)) {
     event.preventDefault();
-    openInBackground(selectedItem());
+    void openInBackground(selectedItem());
   } else if (event.key === "Enter") {
     event.preventDefault();
-    execute(selectedItem(), { moveHere: event.shiftKey });
+    void execute(selectedItem(), { moveHere: event.shiftKey });
   } else if (event.key === "Tab") {
     // 入るところがなくても、入力欄からフォーカスを外さない。
     event.preventDefault();
@@ -742,21 +742,21 @@ function handleKeydown(event: KeyboardEvent) {
   } else if (event.key === "Delete" && event.shiftKey && deletableKind(selectedItem())) {
     // 消せない候補では、入力欄の既定の動き（切り取りなど）のままにする。
     event.preventDefault();
-    deleteSelected(selectedItem()!);
+    void deleteSelected(selectedItem()!);
   } else if (isUndoKey(event) && deletedBookmarks.length > 0) {
     // 戻すブックマークがないときは、入力欄の既定の動き（入力の取り消し）のままにする。
     event.preventDefault();
-    restoreBookmark();
+    void restoreBookmark();
   } else if (event.key === "Escape") {
     event.preventDefault();
-    leave();
+    void leave();
   }
 }
 
 async function reactivate() {
   input.focus();
   await Promise.all([refreshTabs(), refreshScopes(), refreshUsage()]);
-  if (!input.value.trim()) update();
+  if (!input.value.trim()) void update();
 }
 
 // 同じウィンドウで別のタブへ移ったら閉じて、放置したパレットが増えないようにする。
@@ -777,7 +777,7 @@ function onTabsChanged() {
   tabsChangedTimer = setTimeout(async () => {
     await refreshTabs();
     // タブが候補に出るのは、フォルダや絞り込みに入っていないときだけ。
-    if (!activeScope && folderStack.length === 0) update({ keepSelection: true });
+    if (!activeScope && folderStack.length === 0) void update({ keepSelection: true });
   }, DEBOUNCE_MS);
 }
 
@@ -804,7 +804,7 @@ function onBookmarksChanged() {
   bookmarksPromise = null;
   clearTimeout(bookmarksChangedTimer);
   bookmarksChangedTimer = setTimeout(() => {
-    if (!activeScope && folderStack.length === 0 && input.value.trim()) update({ keepSelection: true });
+    if (!activeScope && folderStack.length === 0 && input.value.trim()) void update({ keepSelection: true });
   }, DEBOUNCE_MS);
 }
 
@@ -840,34 +840,34 @@ async function takeBufferedKeys() {
   // ページはキーを返す前にパレットへフォーカスを移すので、返事を待つ間に打った文字が入力欄に入っていることがある。
   const { value, search, submit } = mergeBufferedKeys(keys ?? [], input.value);
   input.value = value;
-  if (search) update();
-  if (submit) execute(selectedItem());
+  if (search) void update();
+  if (submit) void execute(selectedItem());
 }
 
 async function init() {
   // ページに重ねたときは、theme-init.ts が URL のテーマを当てる。iframe の color-scheme と揃えるため、開いている間は変えない。
-  if (!overlay) syncTheme();
+  if (!overlay) void syncTheme();
   if (overlay) {
     hostTabId = await claimHostTab();
     if (!hostTabId) return;
     // パレットの外（暗くした部分）をクリックしたら閉じる。
     document.addEventListener("mousedown", (event) => {
-      if (!(event.target as Element).closest(".palette")) leave();
+      if (!(event.target as Element).closest(".palette")) void leave();
     });
   }
   await Promise.all([refreshTabs(), refreshScopes(), refreshUsage()]);
   // 最初の 1 文字を打つまでにブックマークを読み、平らにしておく。
-  if (showsSource(sourceSettings, "bookmarks")) loadBookmarks();
-  if (showsSource(sourceSettings, "history")) loadRecentHistory();
+  if (showsSource(sourceSettings, "bookmarks")) void loadBookmarks();
+  if (showsSource(sourceSettings, "history")) void loadRecentHistory();
   if (showsSource(sourceSettings, "closedTabs")) chrome.sessions.getRecentlyClosed().then((sessions) => (recentlyClosed = sessions), () => {});
   if (showsSource(sourceSettings, "deviceTabs")) loadDeviceTabs().then((tabs) => (deviceTabs = tabs), () => {});
-  chrome.tabs.onActivated.addListener(closeWhenLeft);
+  chrome.tabs.onActivated.addListener((activeInfo) => void closeWhenLeft(activeInfo));
   watchTabs();
   watchBookmarks();
   chrome.history.onVisited.addListener(({ url }) => {
     if (url) deletedUrls.delete(url);
   });
-  input.addEventListener("input", () => update());
+  input.addEventListener("input", () => void update());
   input.addEventListener("keydown", handleKeydown);
   // Alt を押している間だけ行に Alt+数字を、Shift を押している間だけ選んだ行に Shift+Delete を、
   // Cmd（Mac 以外は Ctrl）を押している間だけ選んだ行にバックグラウンドで開くキーを出す。
@@ -880,12 +880,12 @@ async function init() {
     });
   }
   window.addEventListener("blur", () => document.body.classList.remove("quick-pick", "delete-hint", "background-hint"));
-  window.addEventListener("focus", reactivate);
+  window.addEventListener("focus", () => void reactivate());
   input.focus();
   if (overlay) await takeBufferedKeys();
-  else update();
+  else void update();
 }
 
 // 他のサイトに埋め込まれたときは動かない。重ねるときも合言葉がなければ動かない。
 const embedded = window.top !== window;
-if (overlay ? embedded : params.has("focus") && !embedded) init();
+if (overlay ? embedded : params.has("focus") && !embedded) void init();

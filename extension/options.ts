@@ -132,7 +132,7 @@ for (const swatch of swatches) {
     theme.dispatchEvent(new Event("change"));
   });
 }
-syncTheme();
+void syncTheme();
 
 const savedEngines = await getEngines();
 let savedEnginesJson = JSON.stringify(savedEngines);
@@ -194,9 +194,11 @@ async function saveFavorites() {
   }
 }
 
-favorites.addEventListener("input", saveFavorites);
+favorites.addEventListener("input", () => void saveFavorites());
 
-resetFavorites.addEventListener("click", async () => {
+resetFavorites.addEventListener("click", () => void resetToDefaultFavorites());
+
+async function resetToDefaultFavorites() {
   favorites.value = formatFavorites(defaultFavorites(isJapanese()));
   favoritesErrors.textContent = "";
   drawFavorites(defaultFavorites(isJapanese()));
@@ -204,9 +206,11 @@ resetFavorites.addEventListener("click", async () => {
   if (await savedOrShowError("favorites", () => chrome.storage.sync.remove("favorites"), favoritesErrors)) {
     savedFavoritesJson = JSON.stringify(defaultFavorites(isJapanese()));
   }
-});
+}
 
-siteSearch.addEventListener("input", async () => {
+siteSearch.addEventListener("input", () => void saveSiteSearch());
+
+async function saveSiteSearch() {
   const { engines, errors } = parseEngines(siteSearch.value, t);
   siteSearchErrors.textContent = errors.join("\n");
   drawSiteSearch(engines);
@@ -216,9 +220,9 @@ siteSearch.addEventListener("input", async () => {
   if (await savedOrShowError("site-search", () => chrome.storage.sync.set({ siteSearchEngines: engines }), siteSearchErrors)) {
     savedEnginesJson = json;
   }
-});
+}
 
-input.addEventListener("input", async () => {
+input.addEventListener("input", () => {
   // 0 以下だと実行のたびにほとんどのタブが閉じてしまう。
   if (!(input.valueAsNumber > 0)) {
     staleHoursError.textContent = t("staleHoursInvalid");
@@ -227,5 +231,5 @@ input.addEventListener("input", async () => {
   }
   staleHoursError.textContent = "";
   drawStaleTabs();
-  await savedOrShowError("stale", () => chrome.storage.sync.set({ staleHours: input.valueAsNumber }), staleHoursError);
+  void savedOrShowError("stale", () => chrome.storage.sync.set({ staleHours: input.valueAsNumber }), staleHoursError);
 });

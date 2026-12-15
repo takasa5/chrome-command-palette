@@ -7,7 +7,7 @@
     "test": "vitest run",
     "build": "node scripts/build.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.test.json",
-    "lint": "eslint extension",
+    "lint": "eslint extension tests e2e scripts eslint-rules .github/merge-gate eslint.config.ts vitest.config.ts mutator.config.ts",
     "knip": "knip",
     "e2e": "npm run build && node --test --test-concurrency=1 --test-timeout=60000 \"e2e/**/*.e2e.ts\"",
     "e2e:example": "npm run build && node --test --test-concurrency=1 --test-timeout=60000 \"e2e/example/*.e2e.ts\"",
