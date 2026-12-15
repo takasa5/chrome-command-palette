@@ -1,13 +1,15 @@
 // テストに渡す偽の Chrome のオブジェクトと候補。関数が読むプロパティだけを書き、残りは型の上で埋まっていることにする。
 // 書いたプロパティの型は残すので、テストの中でそのまま読める。
-import type { Context, TabWithId } from "../../extension/commands.ts";
+import type { Context } from "../../extension/commands.ts";
+import type { TabWithId, WindowWithId } from "../../extension/ids.ts";
 import type { Item } from "../../extension/search.ts";
 
 type Fake<Full> = <T extends Partial<Full>>(value: T) => T & Full;
 const fake = <Full>(): Fake<Full> => (value) => value as typeof value & Full;
 
-export const fakeTab = fake<chrome.tabs.Tab>();
-export const fakeWindow = fake<chrome.windows.Window>();
+// 拡張機能はタブとウィンドウを id のあるものに絞ってから渡す（ids.ts）ので、偽物も id のある型にする。
+export const fakeTab = fake<TabWithId>();
+export const fakeWindow = fake<WindowWithId>();
 // ブックマークは子のフォルダやリンクも省いて書けるようにする。
 type PartialBookmark = Partial<Omit<chrome.bookmarks.BookmarkTreeNode, "children">> & { children?: PartialBookmark[] };
 export const fakeBookmark = <T extends PartialBookmark>(node: T) => node as T & chrome.bookmarks.BookmarkTreeNode;

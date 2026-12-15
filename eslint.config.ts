@@ -27,6 +27,11 @@ const pendingUrl = {
   selector: "MemberExpression[property.name='pendingUrl']",
   message: "タブの URL は tab-url.ts の shownUrl か destinationUrl で読む",
 };
+// as unknown as は型の検査を丸ごと外すので、型の設計（ids.ts など）か実行時の確認で済ませる
+const doubleCast = {
+  selector: "TSAsExpression[expression.type='TSAsExpression']",
+  message: "as unknown as で型を決めつけず、型ガードか実行時の確認（present.ts、ids.ts など）で絞る",
+};
 
 export default [
   {
@@ -41,13 +46,13 @@ export default [
         { object: "navigator", property: "sendBeacon", message: NETWORK },
         ...["window", "self", "globalThis"].flatMap((object) => networkGlobals.map((property) => ({ object, property, message: NETWORK }))),
       ],
-      "no-restricted-syntax": ["error", dynamicImport, storageOnChanged, pendingUrl],
+      "no-restricted-syntax": ["error", dynamicImport, storageOnChanged, pendingUrl, doubleCast],
     },
   },
   {
     // pendingUrl を読んでよいのは tab-url.ts だけ
     files: ["extension/tab-url.ts"],
-    rules: { "no-restricted-syntax": ["error", dynamicImport, storageOnChanged] },
+    rules: { "no-restricted-syntax": ["error", dynamicImport, storageOnChanged, doubleCast] },
   },
   {
     // Promise を待ち忘れると、失敗が誰にも届かず黙って消える。待たないときは void を付けて、待たないことを示す
@@ -61,9 +66,11 @@ export default [
     },
   },
   {
-    // 拡張機能では any を使わず、any を返す API の値（メッセージ、JSON など）も型を付けてから読む
+    // 拡張機能では any を使わず、any を返す API の値（メッセージ、JSON など）も型を付けてから読む。
+    // ! で決めつけず、ない場合を型ガードか present（present.ts）で扱う
     files: ["extension/**/*.ts"],
     rules: {
+      "@typescript-eslint/no-non-null-assertion": "error",
       "@typescript-eslint/no-explicit-any": "error",
       "@typescript-eslint/no-unsafe-argument": "error",
       "@typescript-eslint/no-unsafe-assignment": "error",

@@ -74,7 +74,7 @@ export function withoutAccountNumber(url: string) {
 }
 
 // URL で始まるタブを再利用する。今のウィンドウのタブを優先する。
-export function findFavoriteTab(tabs: chrome.tabs.Tab[], favorite: Favorite, windowId: number) {
+export function findFavoriteTab<T extends chrome.tabs.Tab>(tabs: T[], favorite: Favorite, windowId: number) {
   const prefix = withoutAccountNumber(favorite.url);
   const open = tabs.filter((tab) => tab.url && withoutAccountNumber(tab.url).startsWith(prefix));
   return open.find((tab) => tab.windowId === windowId) ?? open[0] ?? null;

@@ -9,6 +9,7 @@ import { getEngines } from "../extension/site-search.ts";
 import { SOURCE_SETTINGS, getSourceSettings } from "../extension/sources.ts";
 import { getStaleSettings } from "../extension/stale-tabs.ts";
 import { getTheme } from "../extension/theme.ts";
+import { getNewWindowPins } from "../extension/commands.ts";
 
 // keys に渡したキーの値だけを返す storage.sync.get
 const storage = (stored: Record<string, unknown>) => ({
@@ -50,6 +51,13 @@ describe("既定値のある設定", () => {
     const settings = await getStaleSettings();
     assert.equal(settings.staleHours, 3);
     assert.equal(settings.staleTabsEnabled, true);
+  });
+
+  it("新しいウィンドウにピンを開くかは保存した値を読み、なければ開く", async () => {
+    recordChrome(storage({ newWindowPins: false }));
+    assert.equal(await getNewWindowPins(), false);
+    recordChrome(storage({}));
+    assert.equal(await getNewWindowPins(), true);
   });
 
   it("テーマは保存した値を読む", async () => {

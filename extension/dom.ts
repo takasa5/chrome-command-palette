@@ -15,6 +15,18 @@ export function bySelector<T extends Element>(selector: string, type: abstract n
   return ensureElement(document.querySelector(selector), type, selector);
 }
 
+// root の中の selector の要素。byId と同じく、種類を確かめる。
+export function child<T extends Element>(root: ParentNode, selector: string, type: abstract new (...args: never[]) => T) {
+  return ensureElement(root.querySelector(selector), type, selector);
+}
+
+// data-* 属性の値。HTML に書き忘れていれば、開いた時点で落とす。
+export function dataOf(element: HTMLElement, name: string) {
+  const value = element.dataset[name];
+  if (value === undefined) throw new Error(`data-${name} がない`);
+  return value;
+}
+
 // catch で受けた値の文言。Chrome の API は Error で失敗するが、Error 以外が投げられても文字にして出す。
 export function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : String(error);

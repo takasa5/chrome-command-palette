@@ -4,11 +4,12 @@ import { t } from "./i18n.ts";
 import type { Context } from "./commands.ts";
 import { normalize, scoreFields, type Item, type Scope, type Translate } from "./search.ts";
 import { shownUrl } from "./tab-url.ts";
+import { windowsWithIds, type WindowWithId } from "./ids.ts";
 
 // パレットのウィンドウ（selfWindowId）以外で、シークレットかどうかがパレットのウィンドウと同じウィンドウ。
 // シークレットかどうかが違うウィンドウとの間ではタブを移せない。
 // ポップアップや DevTools を除くには、windows を chrome.windows.getAll({ windowTypes: ["normal"] }) で得る。
-export function sameKindOtherWindows(windows: chrome.windows.Window[], selfWindowId: number | undefined) {
+export function sameKindOtherWindows<W extends chrome.windows.Window>(windows: W[], selfWindowId: number | undefined) {
   const self = windows.find((win) => win.id === selfWindowId);
   return windows.filter((win) => win.id !== selfWindowId && win.incognito === (self?.incognito ?? false));
 }
@@ -24,14 +25,14 @@ interface MoveTargetWindow {
   tabTitles: string[];
 }
 
-export function listMoveTargetWindows(query: string, windows: chrome.windows.Window[], selfWindowId: number | undefined, isPalette: (tab: chrome.tabs.Tab) => boolean) {
+export function listMoveTargetWindows(query: string, windows: WindowWithId[], selfWindowId: number | undefined, isPalette: (tab: chrome.tabs.Tab) => boolean) {
   const listed = sameKindOtherWindows(windows, selfWindowId).map((win) => {
-    const tabs = (win.tabs ?? []).filter((tab) => !isPalette(tab)).sort((a, b) => a.index - b.index);
+    const tabs = win.tabs.filter((tab) => !isPalette(tab)).sort((a, b) => a.index - b.index);
     const recent = [...tabs].sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0));
     const shown = tabs.find((tab) => tab.active) ?? recent[0];
     const url = shown ? shownUrl(shown) : "";
     return {
-      entry: { windowId: win.id!, title: shown?.title || url, url, tabTitles: tabs.map((tab) => tab.title || tab.url || "") },
+      entry: { windowId: win.id, title: shown?.title || url, url, tabTitles: tabs.map((tab) => tab.title || tab.url || "") },
       tabs,
       lastAccessed: recent[0]?.lastAccessed ?? 0,
     };
@@ -63,7 +64,7 @@ async function moveTargetToWindow(ctx: Context, windowId: number) {
 }
 
 // 移し先を探すウィンドウ。打鍵ごとに読むので、1 回の絞り込みでは 1 回だけ読んで使い回す。
-const normalWindows = () => chrome.windows.getAll({ populate: true, windowTypes: ["normal"] });
+const normalWindows = async () => windowsWithIds(await chrome.windows.getAll({ populate: true, windowTypes: ["normal"] }));
 
 // コマンドから入り、対象のタブを移すウィンドウを選ぶ。
 const moveTabToWindowScope = (ctx: Context): Scope => ({

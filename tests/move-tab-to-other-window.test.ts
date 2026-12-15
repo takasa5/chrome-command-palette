@@ -6,12 +6,13 @@ import { listMoveTargetWindows, moveTargetSubtitle, sameKindOtherWindows } from 
 import { fakeContext, fakeTab, fakeWindow, recordChrome, recordLeave } from "./support/fakes.ts";
 import { translator } from "./support/i18n.ts";
 import { runItem } from "./support/items.ts";
+import type { TabWithId, WindowWithId } from "../extension/ids.ts";
 
 const PALETTE = "chrome-extension://abc/palette.html";
 const isPalette = (tab: chrome.tabs.Tab) => Boolean(tab.url?.startsWith(PALETTE));
 const tab = (id: number, index: number, title: string, extra: Partial<chrome.tabs.Tab> = {}) =>
   fakeTab({ id, index, title, url: `https://${title.toLowerCase().replaceAll(" ", "-")}.test/`, active: false, lastAccessed: id, ...extra });
-const win = (id: number, tabs: chrome.tabs.Tab[], extra: Partial<chrome.windows.Window> = {}) => fakeWindow({ id, incognito: false, tabs, ...extra });
+const win = (id: number, tabs: TabWithId[], extra: Partial<WindowWithId> = {}) => fakeWindow({ id, incognito: false, tabs, ...extra });
 
 test("sameKindOtherWindows はパレットのウィンドウ以外で、シークレットかどうかが同じウィンドウを返す", () => {
   const windows = [win(1, []), win(2, []), win(3, [], { incognito: true })];

@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { planMergeWindows } from "../extension/merge-windows.ts";
 import { fakeTab, fakeWindow } from "./support/fakes.ts";
+import type { TabWithId, WindowWithId } from "../extension/ids.ts";
 
 const PALETTE = "chrome-extension://abc/palette.html";
 const isPalette = (tab: chrome.tabs.Tab) => Boolean(tab.url?.startsWith(PALETTE));
 const tab = (id: number, index: number, url: string, extra: Partial<chrome.tabs.Tab> = {}) => fakeTab({ id, index, url, pinned: false, groupId: -1, ...extra });
-const win = (id: number, tabs: chrome.tabs.Tab[], extra: Partial<chrome.windows.Window> = {}) => fakeWindow({ id, incognito: false, tabs, ...extra });
+const win = (id: number, tabs: TabWithId[], extra: Partial<WindowWithId> = {}) => fakeWindow({ id, incognito: false, tabs, ...extra });
 
 test("他のウィンドウのタブを、ウィンドウの順、タブの並び順に移す", () => {
   const windows = [

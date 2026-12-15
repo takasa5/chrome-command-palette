@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { boundsOnDisplay, displayOf, nextDisplayMove, usableDisplays } from "../extension/displays.ts";
+import { boundsOnDisplay, displayOf, nextDisplayMove, usableDisplays, windowBounds } from "../extension/displays.ts";
 import { COMMANDS } from "../extension/commands.ts";
 import { fakeContext, recordChrome, recordLeave, setChrome } from "./support/fakes.ts";
 
@@ -150,4 +150,21 @@ test("Move Window to Next Display は大きさを戻す、動かす、最大化�
   await command.run(fakeContext({ self: { windowId: 1 }, leave }));
   assert.deepEqual(calls.overlapped(), []);
   assert.deepEqual(left, [undefined]);
+});
+
+test("windowBounds はウィンドウの位置と大きさを取り出し、ないものは 0 にする", () => {
+  assert.deepEqual(windowBounds({ left: 10, top: 20, width: 800, height: 600 }), { left: 10, top: 20, width: 800, height: 600 });
+  assert.deepEqual(windowBounds({}), { left: 0, top: 0, width: 0, height: 0 });
+});
+
+test("Move Window to Next Display は最大化を解いたウィンドウが返らなければ、動かさずに落とす", async () => {
+  const win = { id: 1, state: "maximized", ...main.workArea };
+  setChrome({
+    i18n: { getMessage: (key: string) => key },
+    system: { display: { getInfo: async () => [main, sub] } },
+    windows: { get: async () => ({ ...win }), update: async () => undefined },
+  });
+  await assert.rejects(async () => {
+    await command.run(fakeContext({ self: { windowId: 1 }, leave: async () => {} }));
+  }, { message: "ウィンドウ がない" });
 });

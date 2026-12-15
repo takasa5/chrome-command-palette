@@ -3,10 +3,12 @@
 
 document.documentElement.lang = chrome.i18n.getMessage("locale");
 for (const element of document.querySelectorAll<HTMLElement>("[data-i18n]")) {
+  const key = element.dataset.i18n;
+  if (!key) continue;
   // 文言の `…` で囲んだ部分は、書式や %s のように入力するとおりの文字なので、コードの見た目で出す。
   // split で分けると、奇数番目（0 から数える）が囲んだ部分になる。innerHTML は使わず、要素を組み立てる。
   element.replaceChildren(
-    ...chrome.i18n.getMessage(element.dataset.i18n!).split("`").map((segment, index) => {
+    ...chrome.i18n.getMessage(key).split("`").map((segment, index) => {
       if (index % 2 === 0) return segment;
       const code = document.createElement("code");
       code.textContent = segment;
@@ -16,6 +18,7 @@ for (const element of document.querySelectorAll<HTMLElement>("[data-i18n]")) {
 }
 for (const attribute of ["placeholder", "aria-label"]) {
   for (const element of document.querySelectorAll(`[data-i18n-${attribute}]`)) {
-    element.setAttribute(attribute, chrome.i18n.getMessage(element.getAttribute(`data-i18n-${attribute}`)!));
+    const key = element.getAttribute(`data-i18n-${attribute}`);
+    if (key) element.setAttribute(attribute, chrome.i18n.getMessage(key));
   }
 }

@@ -7,7 +7,8 @@ import { formatEngines, getEngines, parseEngines, type SiteSearchEngine } from "
 import { getSourceSettings } from "./sources.ts";
 import { getStaleSettings } from "./stale-tabs.ts";
 import { getTheme, syncTheme } from "./theme.ts";
-import { byId, bySelector, errorMessage } from "./dom.ts";
+import { byId, bySelector, child, dataOf, errorMessage } from "./dom.ts";
+import { present } from "./present.ts";
 
 const theme = byId("theme", HTMLSelectElement);
 const input = byId("stale-hours", HTMLInputElement);
@@ -32,7 +33,7 @@ const sourceRows = [...document.querySelectorAll<HTMLElement>(".sources-preview 
 // 各項目の「保存しました」。data-saved の値で引く。
 const savedNotices = Object.fromEntries(
   [...document.querySelectorAll<HTMLElement>("[data-saved]")].map((element) => [
-    element.dataset.saved!,
+    dataOf(element, "saved"),
     createSavedNotice({
       show: () => (element.textContent = t("saved")),
       hide: () => (element.textContent = ""),
@@ -76,8 +77,8 @@ function drawStaleTabs() {
   if (!valid) return;
   const { threshold, tabs } = staleTabsPreview(input.valueAsNumber);
   stalePreview.style.setProperty("--x", String(threshold));
-  stalePreview.querySelector(".stale-label span")!.textContent = formatHours(input.valueAsNumber);
-  stalePreview.querySelector(".stale-tabs")!.replaceChildren(
+  child(stalePreview, ".stale-label span", HTMLElement).textContent = formatHours(input.valueAsNumber);
+  child(stalePreview, ".stale-tabs", HTMLElement).replaceChildren(
     ...tabs.map(({ age, position, stale }, index) => {
       const tab = document.createElement("div");
       tab.className = stale ? "stale-tab stale" : "stale-tab";
@@ -93,8 +94,8 @@ function drawStaleTabs() {
 
 // オフにした種類の行を、図から消す。
 function drawSources() {
-  const shown = Object.fromEntries(sourceSwitches.map((checkbox) => [checkbox.dataset.source!, checkbox.checked]));
-  for (const row of sourceRows) row.classList.toggle("off", !shown[row.dataset.source!]);
+  const shown = Object.fromEntries(sourceSwitches.map((checkbox) => [dataOf(checkbox, "source"), checkbox.checked]));
+  for (const row of sourceRows) row.classList.toggle("off", !shown[dataOf(row, "source")]);
 }
 
 function drawPins() {
@@ -105,19 +106,19 @@ function drawPins() {
 function drawFavorites(list: Favorite[]) {
   const preview = favoritePreview(list);
   // 初期値は空でないので、見本は必ずある。
-  const shown = (preview ?? favoritePreview(defaultFavorites(isJapanese())))!;
+  const shown = present(preview ?? favoritePreview(defaultFavorites(isJapanese())), "お気に入りの見本");
   favoritesPreview.classList.toggle("sample", !preview);
-  favoritesPreview.querySelector(".query")!.textContent = shown.query;
-  favoritesPreview.querySelector(".title")!.textContent = shown.title;
+  child(favoritesPreview, ".query", HTMLElement).textContent = shown.query;
+  child(favoritesPreview, ".title", HTMLElement).textContent = shown.title;
 }
 
 function drawSiteSearch(engines: SiteSearchEngine[]) {
   const preview = siteSearchPreview(engines);
   // 入力欄の placeholder の例は正しい書式なので、見本は必ずある。
-  const shown = (preview ?? siteSearchPreview(parseEngines(siteSearch.placeholder, t).engines))!;
+  const shown = present(preview ?? siteSearchPreview(parseEngines(siteSearch.placeholder, t).engines), "サイト内検索の見本");
   siteSearchPreviewBox.classList.toggle("sample", !preview);
-  siteSearchPreviewBox.querySelector(".keyword")!.textContent = shown.keyword;
-  siteSearchPreviewBox.querySelector(".chip")!.textContent = shown.name;
+  child(siteSearchPreviewBox, ".keyword", HTMLElement).textContent = shown.keyword;
+  child(siteSearchPreviewBox, ".chip", HTMLElement).textContent = shown.name;
 }
 
 // 読み込みを待つ間に選ばれても保存できるよう、どの await よりも先にリスナーを付ける。
@@ -131,7 +132,7 @@ theme.addEventListener("change", () => {
 // 見本を押しても、セレクトで選んだのと同じに扱う。
 for (const swatch of swatches) {
   swatch.addEventListener("click", () => {
-    theme.value = swatch.dataset.themeValue!;
+    theme.value = dataOf(swatch, "themeValue");
     theme.dispatchEvent(new Event("change"));
   });
 }
@@ -149,7 +150,7 @@ stalePinned.checked = staleSettings.staleIncludePinned;
 staleGrouped.checked = staleSettings.staleIncludeGrouped;
 newWindowPins.checked = await getNewWindowPins();
 const sourceSettings = await getSourceSettings();
-for (const checkbox of sourceSwitches) checkbox.checked = sourceSettings[checkbox.dataset.source!];
+for (const checkbox of sourceSwitches) checkbox.checked = sourceSettings[dataOf(checkbox, "source")];
 siteSearch.value = formatEngines(savedEngines);
 favorites.value = formatFavorites(await getFavorites());
 drawTheme();
@@ -158,11 +159,12 @@ drawPins();
 drawSources();
 drawSiteSearch(savedEngines);
 
-for (const [checkbox, key] of [
+const staleSwitches: [HTMLInputElement, string][] = [
   [staleEnabled, "staleTabsEnabled"],
   [stalePinned, "staleIncludePinned"],
   [staleGrouped, "staleIncludeGrouped"],
-] as [HTMLInputElement, string][]) {
+];
+for (const [checkbox, key] of staleSwitches) {
   checkbox.addEventListener("change", () => {
     drawStaleTabs();
     saved("stale", chrome.storage.sync.set({ [key]: checkbox.checked })).catch(console.error);
@@ -172,7 +174,7 @@ for (const [checkbox, key] of [
 for (const checkbox of sourceSwitches) {
   checkbox.addEventListener("change", () => {
     drawSources();
-    saved("sources", chrome.storage.sync.set({ [checkbox.dataset.source!]: checkbox.checked })).catch(console.error);
+    saved("sources", chrome.storage.sync.set({ [dataOf(checkbox, "source")]: checkbox.checked })).catch(console.error);
   });
 }
 

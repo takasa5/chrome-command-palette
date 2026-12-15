@@ -2,7 +2,8 @@
 // 判定は純粋関数のテスト（duplicate-tabs.test.ts など）で確かめているので、ここでは run が判定の結果をどう使うかを見る。
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
-import { COMMANDS, type Context } from "../extension/commands.ts";
+import { COMMANDS, runCommand } from "../extension/commands.ts";
+import { present } from "../extension/present.ts";
 import { NO_GROUP } from "../extension/tab-groups.ts";
 import { fakeContext, fakeTab, fakeWindow, recordChrome, recordLeave } from "./support/fakes.ts";
 
@@ -16,7 +17,7 @@ async function run(id: string, responses: Parameters<typeof recordChrome>[0] = {
   const calls = recordChrome(responses);
   const { left, leave } = recordLeave(calls);
   const ctx = fakeContext({ self: { id: 100, windowId: 1 }, windowTabs: [], target: tab(10), nextTarget: tab(11), isPalette, leave, ...init });
-  await COMMANDS.find((command) => command.id === id)!.run(ctx as Context & { target: Context["self"] });
+  await runCommand(present(COMMANDS.find((command) => command.id === id), id), ctx);
   return { calls, left };
 }
 
@@ -26,6 +27,16 @@ describe("閉じたタブを開き直す", () => {
     const { calls, left } = await run("reopen-tab", { "sessions.getRecentlyClosed": () => closed });
     assert.deepEqual(calls, [["sessions.getRecentlyClosed"], ["sessions.restore", "a"]]);
     assert.deepEqual(left, [null]);
+  });
+
+  it("開き直す ID のない記録なら、開かずに知らせる", async () => {
+    const closed = [{ tab: fakeTab({ url: "https://a.test/" }) }];
+    const calls = recordChrome({ "sessions.getRecentlyClosed": () => closed });
+    const ctx = fakeContext({ self: { id: 100, windowId: 1 }, windowTabs: [], target: tab(10), nextTarget: null, isPalette });
+    await assert.rejects(async () => {
+      await runCommand(present(COMMANDS.find((c) => c.id === "reopen-tab"), "reopen-tab"), ctx);
+    }, /noClosedTabs/);
+    assert.deepEqual(calls, [["sessions.getRecentlyClosed"]]);
   });
 
   it("ウィンドウごと閉じたものも開き直す", async () => {
@@ -56,6 +67,14 @@ describe("対象のタブを閉じる、移す、複製する", () => {
     assert.deepEqual(calls, [["tabs.duplicate", 10]]);
     assert.deepEqual(left, [12]);
   });
+
+  it("Duplicate Tab は複製したタブが返らなければ落とす", async () => {
+    await assert.rejects(run("duplicate", { "tabs.duplicate": () => undefined }), { message: "複製したタブ がない" });
+  });
+
+  it("New Window は作ったウィンドウが返らなければ、ピンを開かずに落とす", async () => {
+    await assert.rejects(run("new-window", { "storage.sync.get": () => ({}), "windows.create": () => undefined }), { message: "新しいウィンドウ がない" });
+  });
 });
 
 describe("まとめてタブを閉じる、破棄する", () => {
@@ -69,6 +88,17 @@ describe("まとめてタブを閉じる、破棄する", () => {
     });
     assert.deepEqual(calls.at(-1), ["tabs.remove", [20]]);
     assert.deepEqual(left, [undefined]);
+  });
+
+  it("Archive Stale Tabs は id のないタブを閉じる対象にしない", async () => {
+    const old = Date.now() - 5 * 3600_000;
+    const noId = fakeTab({ index: 5, windowId: 1, url: "https://x.test/", lastAccessed: old, active: false, pinned: false, groupId: NO_GROUP });
+    const { calls } = await run("archive-stale-tabs", {
+      "tabs.query": () => [noId, tab(20, { lastAccessed: old })],
+      "storage.sync.get": (defaults: object) => ({ ...defaults, staleHours: 4 }),
+      "storage.session.get": () => ({}),
+    });
+    assert.deepEqual(calls.at(-1), ["tabs.remove", [20]]);
   });
 
   it("Archive Stale Tabs は閉じるタブがなければ設定の時間を添えて知らせる", async () => {
@@ -103,6 +133,12 @@ describe("まとめてタブを閉じる、破棄する", () => {
     const { calls, left } = await run("discard-background-tabs", { "tabs.query": () => tabs, "tabs.discard": (id: number) => (id === 20 ? tab(20) : undefined) });
     assert.deepEqual(calls, [["tabs.query", {}], ["tabs.discard", 20], ["tabs.discard", 21]]);
     assert.deepEqual(left, [undefined]);
+  });
+
+  it("Discard Background Tabs は id のないタブを破棄しようとしない", async () => {
+    const noId = fakeTab({ index: 5, windowId: 1, url: "https://x.test/", active: false, pinned: false, groupId: NO_GROUP });
+    const { calls } = await run("discard-background-tabs", { "tabs.query": () => [noId, tab(20)], "tabs.discard": () => tab(20) });
+    assert.deepEqual(calls, [["tabs.query", {}], ["tabs.discard", 20]]);
   });
 
   it("Discard Background Tabs は 1 つも破棄できなければ知らせる", async () => {
@@ -242,5 +278,23 @@ describe("タブグループとズーム", () => {
     assert.deepEqual(left, [undefined]);
     ({ calls } = await run("zoom-out", { "tabs.getZoom": () => 1.1 }));
     assert.deepEqual(calls.at(-1), ["tabs.setZoom", 10, 1]);
+  });
+});
+
+describe("runCommand", () => {
+  it("対象のタブが要るコマンドは、対象のタブがなければ動かさない", async () => {
+    const calls = recordChrome();
+    const ctx = fakeContext({ self: { id: 100, windowId: 1 }, windowTabs: [], target: null, nextTarget: null, isPalette });
+    const command = present(COMMANDS.find((c) => c.id === "pin"), "pin");
+    assert.throws(() => runCommand(command, ctx), { message: "対象のタブ がない" });
+    assert.deepEqual(calls, []);
+  });
+
+  it("対象のタブが要らないコマンドは、対象のタブがなくても動かす", async () => {
+    recordChrome();
+    const opened: string[] = [];
+    const ctx = fakeContext({ self: { id: 100, windowId: 1 }, windowTabs: [], target: null, nextTarget: null, isPalette, navigate: (url) => (opened.push(url), Promise.resolve()) });
+    await runCommand(present(COMMANDS.find((c) => c.id === "new-tab"), "new-tab"), ctx);
+    assert.deepEqual(opened, ["chrome://new-tab-page"]);
   });
 });

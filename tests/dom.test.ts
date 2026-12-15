@@ -1,6 +1,6 @@
 import { afterEach, test, vi } from "vitest";
 import assert from "node:assert/strict";
-import { byId, bySelector, ensureElement, errorMessage } from "../extension/dom.ts";
+import { byId, bySelector, child, dataOf, ensureElement, errorMessage } from "../extension/dom.ts";
 
 // Node には DOM がないので、要素の種類の代わりに普通のクラスで確かめる。
 class Box {}
@@ -36,4 +36,20 @@ test("byId と bySelector は document から取り出して種類を確かめ�
 test("errorMessage は Error なら message を、それ以外は文字にして返す", () => {
   assert.equal(errorMessage(new Error("書けない")), "書けない");
   assert.equal(errorMessage("切れた"), "切れた");
+});
+
+test("child は root の中から取り出して種類を確かめる", () => {
+  const input = new Input();
+  const selectors: string[] = [];
+  const root = { querySelector: (selector: string) => (selectors.push(selector), input) } as unknown as ParentNode;
+  assert.equal(child(root, ".name", Input as unknown as typeof Element), input);
+  assert.throws(() => child(root, ".url", Other as unknown as typeof Element), { message: ".url は Other の要素ではない" });
+  assert.deepEqual(selectors, [".name", ".url"]);
+});
+
+test("dataOf は data-* の値を返し、なければ名前を添えて落とす", () => {
+  const element = { dataset: { source: "tabs", empty: "" } } as unknown as HTMLElement;
+  assert.equal(dataOf(element, "source"), "tabs");
+  assert.equal(dataOf(element, "empty"), "");
+  assert.throws(() => dataOf(element, "setting"), { message: "data-setting がない" });
 });
