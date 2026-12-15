@@ -18,5 +18,5 @@ export function formatMessage(entry: { message: string; placeholders?: Record<st
   if (!entry) return "";
   const placeholders = Object.fromEntries(Object.entries(entry.placeholders ?? {}).map(([name, value]) => [name.toLowerCase(), value.content]));
   const fill = (text: string) => text.replace(/\$\$|\$([1-9])/g, (match, index: string) => (match === "$$" ? "$" : (substitutions[Number(index) - 1] ?? "")));
-  return fill(entry.message.replace(/\$([a-z0-9_@]+)\$/gi, (match, name) => placeholders[name.toLowerCase()] ?? match));
+  return fill(entry.message.replace(/\$([a-z0-9_@]+)\$/gi, (match, name: string) => placeholders[name.toLowerCase()] ?? match));
 }

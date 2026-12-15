@@ -8,6 +8,7 @@ import { DEFAULT_FAVORITES, defaultFavorites, parseFavorites } from "../extensio
 import { formatMessage, isJapanese } from "../extension/i18n.ts";
 import { linkCountLabel, rankCommands, rankResults } from "../extension/search.ts";
 import { parseEngines, siteSearchScope } from "../extension/site-search.ts";
+import { ofKind } from "./support/items.ts";
 
 const root = new URL("../extension/", import.meta.url);
 const LOCALES = readdirSync(new URL("_locales/", root));
@@ -67,7 +68,7 @@ test("コマンドの説明はどの言語にもあり、日本語では今ま�
 
 test("英語の環境では文言が英語になり、日本語の名前やひらがなでも引ける", () => {
   const t = translator("en");
-  assert.equal(rankResults("しーくれっと", { t, commands: COMMANDS })[0].command?.id, "incognito");
+  assert.equal(ofKind(rankResults("しーくれっと", { t, commands: COMMANDS })[0], "command").command.id, "incognito");
   assert.equal(rankCommands("incognito", COMMANDS, { t })[0].subtitle, "Open a private window");
   assert.deepEqual(
     rankResults("example.com", { t }).map(({ title, subtitle }) => [title, subtitle]),

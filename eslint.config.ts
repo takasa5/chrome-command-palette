@@ -61,6 +61,18 @@ export default [
     },
   },
   {
+    // 拡張機能では any を使わず、any を返す API の値（メッセージ、JSON など）も型を付けてから読む
+    files: ["extension/**/*.ts"],
+    rules: {
+      "@typescript-eslint/no-explicit-any": "error",
+      "@typescript-eslint/no-unsafe-argument": "error",
+      "@typescript-eslint/no-unsafe-assignment": "error",
+      "@typescript-eslint/no-unsafe-call": "error",
+      "@typescript-eslint/no-unsafe-member-access": "error",
+      "@typescript-eslint/no-unsafe-return": "error",
+    },
+  },
+  {
     // launch() で起動したブラウザを browser.ctx.close() で閉じると、一時フォルダ（プロフィールと拡張機能のコピー）が残る。
     // await using で受けるか、browser.close() で閉じる
     files: ["e2e/**/*.ts", "scripts/**/*.ts"],

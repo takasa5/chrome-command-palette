@@ -22,8 +22,8 @@ const RECORDED_KINDS = new Set<string | undefined>(["command", "favorite", "tab"
 // 同じページはタブ、ブックマーク、最近閉じたタブ、履歴のどれで選んでも同じものとして数える。
 export function usageKey(item: Item | null | undefined) {
   if (!item || !RECORDED_KINDS.has(item.kind)) return null;
-  if (item.kind === "command") return `command:${item.command!.id}`;
-  if (item.kind === "folder") return `folder:${item.folder!.id}`;
+  if (item.kind === "command") return `command:${item.command.id}`;
+  if (item.kind === "folder") return `folder:${item.folder.id}`;
   return item.url ? `url:${item.url}` : null;
 }
 

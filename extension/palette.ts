@@ -1,7 +1,7 @@
 import { availableCommands as filterCommands, COMMANDS, type Context, type TabWithId } from "./commands.ts";
 import { t } from "./i18n.ts";
 import { findFavoriteTab, getFavorites, type Favorite } from "./favorites.ts";
-import { commandItem, flattenBookmarks, isSameOrigin, matchHistory, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, sameSessions, stripUrl, withGroupTitles, withHistorySearchText, withSearchText, type FlatBookmark, type Item, type ItemKind, type Scope, type SearchableHistory, type SearchableTab } from "./search.ts";
+import { commandItem, flattenBookmarks, isSameOrigin, matchHistory, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, sameSessions, stripUrl, withGroupTitles, withHistorySearchText, withSearchText, type FlatBookmark, type Item, type ItemKind, type ItemOf, type Scope, type SearchableHistory, type SearchableTab } from "./search.ts";
 import { loadDeviceTabs, sameDeviceTabs, type DeviceTab } from "./device-tabs.ts";
 import { mergeBufferedKeys } from "./overlay.ts";
 import { backgroundKeyLabel, backgroundUrl, isBackgroundOpenKey, showsBackgroundHint } from "./background-open.ts";
@@ -13,6 +13,7 @@ import { filterSources, getSourceSettings, showsSource } from "./sources.ts";
 import { oneAtATime } from "./one-at-a-time.ts";
 import { syncTheme } from "./theme.ts";
 import { USAGE_STORAGE_KEY, sortByUsage, usageKey, type Usage } from "./usage.ts";
+import { byId, errorMessage } from "./dom.ts";
 
 const DEBOUNCE_MS = 80;
 const RECENT_TAB_COUNT = 5;
@@ -36,10 +37,10 @@ const KIND_LABELS: Record<ItemKind, string> = {
   window: "kindWindow",
 };
 
-const input = document.getElementById("query") as HTMLInputElement;
-const list = document.getElementById("results") as HTMLElement;
-const toast = document.getElementById("toast") as HTMLElement;
-const breadcrumb = document.getElementById("breadcrumb") as HTMLElement;
+const input = byId("query", HTMLInputElement);
+const list = byId("results", HTMLElement);
+const toast = byId("toast", HTMLElement);
+const breadcrumb = byId("breadcrumb", HTMLElement);
 // 候補の行に出す Alt+数字の書き方を、Mac とそれ以外で変える。
 const mac = isMacPlatform((navigator as Navigator & { userAgentData?: { platform: string } }).userAgentData?.platform ?? navigator.platform);
 // タブや履歴に残るパレットの URL。ページに重ねた iframe の中でも拡張機能の ID になるよう、location ではなく runtime.id から作る。
@@ -78,7 +79,7 @@ async function pageTabId() {
   return tab.id;
 }
 
-function closeOverlay() {
+function closeOverlay(): Promise<void> {
   return chrome.tabs.sendMessage(hostTabId!, { type: "close-palette" }, { frameId: 0 }).catch(() => {});
 }
 
@@ -244,14 +245,14 @@ function renderIcon(item: Item) {
   return span;
 }
 
-function isOtherWindowTab(item: Item) {
-  return item.kind === "tab" && item.tab!.windowId !== ctx.self.windowId;
+function isOtherWindowTab(item: Item): item is ItemOf<"tab"> {
+  return item.kind === "tab" && item.tab.windowId !== ctx.self.windowId;
 }
 
 function kindLabel(item: Item) {
   if (!isOtherWindowTab(item)) return t(KIND_LABELS[item.kind]);
   if (item.key !== selectedKey) return t("kindOtherWindowTab");
-  return t("otherWindowHint", t(item.tab!.pinned ? "otherWindowOpenHere" : "otherWindowMoveHere"));
+  return t("otherWindowHint", t(item.tab.pinned ? "otherWindowOpenHere" : "otherWindowMoveHere"));
 }
 
 // 行は key ごとに要素を覚えて使い回す。描き直すたびに作ると、favicon の読み込み直しでちらつき、矢印キーでも全部作り直すことになる。
@@ -557,7 +558,7 @@ async function moveTabHere(tab: TabWithId) {
 }
 
 // 閉じたタブは元のウィンドウの位置に戻り、そのタブへ移るので、パレットは閉じるだけにする。
-async function restoreClosedTab(item: Item) {
+async function restoreClosedTab(item: ItemOf<"closedTab">) {
   await chrome.sessions.restore(item.sessionId);
   await leave(null);
 }
@@ -571,28 +572,28 @@ function runItem(item: Item, { moveHere }: { moveHere: boolean }) {
   switch (item.kind) {
     case "command":
       // 対象のタブが要るコマンドは、対象のタブがあるときだけ候補に出る（availableCommands）。
-      return item.command!.run(ctx as Context & { target: TabWithId });
+      return item.command.run(ctx as Context & { target: TabWithId });
     case "favorite": {
-      const tab = findFavoriteTab(allTabs, item.favorite!, ctx.self.windowId);
-      return tab ? openTab(tab) : ctx.navigate(item.url!);
+      const tab = findFavoriteTab(allTabs, item.favorite, ctx.self.windowId);
+      return tab ? openTab(tab) : ctx.navigate(item.url);
     }
     case "tab":
-      return moveHere && isOtherWindowTab(item) ? moveTabHere(item.tab as TabWithId) : openTab(item.tab!);
+      return moveHere && isOtherWindowTab(item) ? moveTabHere(item.tab as TabWithId) : openTab(item.tab);
     case "closedTab":
       return restoreClosedTab(item);
     case "folder":
-      return enterFolder(item.folder!);
+      return enterFolder(item.folder);
     case "deviceTab":
       // 検索結果の行（rankResults）には run がなく、専用のスコープの行にだけある。
-      return item.run ? item.run(ctx) : ctx.navigate(item.url!);
+      return "run" in item ? item.run(ctx) : ctx.navigate(item.url);
     case "readingList":
     case "tabGroup":
     case "window":
-      return item.run!(ctx);
+      return item.run(ctx);
     case "search":
-      return search(item.text!);
+      return search(item.text);
     default:
-      return ctx.navigate(item.url!);
+      return ctx.navigate(item.url);
   }
 }
 
@@ -602,14 +603,14 @@ async function execute(item: Item | null | undefined, { moveHere = false } = {})
   try {
     await refreshTabs();
     // 候補を出し直す前に閉じられたタブは、エラーにせず候補から外す。
-    if (item.kind === "tab" && !allTabs.some((tab) => tab.id === item.tab!.id)) {
+    if (item.kind === "tab" && !allTabs.some((tab) => tab.id === item.tab.id)) {
       await update({ keepSelection: true });
       return;
     }
     await rememberUsage(item);
     await runItem(item, { moveHere });
   } catch (error) {
-    showToast((error as Error).message);
+    showToast(errorMessage(error));
   } finally {
     busy = false;
   }
@@ -617,7 +618,7 @@ async function execute(item: Item | null | undefined, { moveHere = false } = {})
 
 // バックグラウンドで開く URL。お気に入りのサイトがもうタブで開いているなら、タブの候補と同じく開かない。
 function backgroundUrlOf(item: Item) {
-  if (item.kind === "favorite" && findFavoriteTab(allTabs, item.favorite!, ctx.self.windowId)) return null;
+  if (item.kind === "favorite" && findFavoriteTab(allTabs, item.favorite, ctx.self.windowId)) return null;
   return backgroundUrl(item);
 }
 
@@ -634,35 +635,35 @@ async function openInBackground(item: Item | undefined) {
     await chrome.tabs.create({ url, windowId: ctx.self.windowId, active: false });
     showToast(t("openedInBackground"), { notice: true });
   } catch (error) {
-    showToast((error as Error).message);
+    showToast(errorMessage(error));
   } finally {
     busy = false;
   }
 }
 
 // 履歴の候補を履歴から消す。パレットは閉じず、候補からも外して次の行を選ぶ。
-async function deleteFromHistory(item: Item) {
+async function deleteFromHistory(item: ItemOf<"history">) {
   try {
-    await chrome.history.deleteUrl({ url: item.url! });
+    await chrome.history.deleteUrl({ url: item.url });
   } catch (error) {
-    showToast((error as Error).message);
+    showToast(errorMessage(error));
     return;
   }
-  deletedUrls.add(item.url!);
+  deletedUrls.add(item.url);
   ({ results, selectedKey } = removeResult(results, item.key, selectedKey));
   render();
 }
 
 // ブックマークの候補をブックマークから消す。履歴と同じく、候補から外して次の行を選ぶ。
 // 元の場所と中身を覚えておき、パレットを開いている間は Ctrl+Z で作り直せるようにする。
-async function deleteBookmark(item: Item) {
+async function deleteBookmark(item: ItemOf<"bookmark">) {
   try {
     // 候補はパレットを開いたときに読んだものなので、位置は消す直前のものを使う。
-    const [node] = await chrome.bookmarks.get(item.bookmarkId!);
+    const [node] = await chrome.bookmarks.get(item.bookmarkId);
     await chrome.bookmarks.remove(node.id);
     deletedBookmarks.push(node);
   } catch (error) {
-    showToast((error as Error).message);
+    showToast(errorMessage(error));
     return;
   }
   deletedBookmarkIds.add(item.bookmarkId);
@@ -678,7 +679,7 @@ async function restoreBookmark() {
     const siblings = await chrome.bookmarks.getChildren(node.parentId!);
     await chrome.bookmarks.create(restoreDetails(node, siblings.length));
   } catch (error) {
-    showToast((error as Error).message);
+    showToast(errorMessage(error));
     return;
   }
   showToast(t("bookmarkRestored"), { notice: true });
@@ -700,9 +701,10 @@ async function refreshFolders() {
   void update({ keepSelection: true });
 }
 
+// 消せる候補（deletableKind）のときだけ呼ぶ。
 function deleteSelected(item: Item) {
-  if (deletableKind(item) === "history") return deleteFromHistory(item);
-  return deleteBookmark(item);
+  if (item.kind === "history") return deleteFromHistory(item);
+  if (item.kind === "bookmark") return deleteBookmark(item);
 }
 
 function handleKeydown(event: KeyboardEvent) {

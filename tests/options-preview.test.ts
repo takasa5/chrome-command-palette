@@ -6,6 +6,7 @@ import { favoritePreview, formatHours, siteSearchPreview, staleTabsPreview } fro
 import { rankResults } from "../extension/search.ts";
 import { parseEngines } from "../extension/site-search.ts";
 import { DEFAULT_STALE_HOURS } from "../extension/stale-tabs.ts";
+import { ofKind } from "./support/items.ts";
 
 const t = translator("ja");
 
@@ -47,7 +48,7 @@ test("favoritePreview は不正な行を飛ばし、お気に入りがなけれ�
 test("favoritePreview の入力で引くと、そのお気に入りが先頭に出る", () => {
   for (const favorite of DEFAULT_FAVORITES) {
     const { query, title } = favoritePreview([favorite])!;
-    assert.equal(rankResults(query, { t, commands: [], favorites: DEFAULT_FAVORITES })[0].favorite?.title, title, query);
+    assert.equal(ofKind(rankResults(query, { t, commands: [], favorites: DEFAULT_FAVORITES })[0], "favorite").favorite.title, title, query);
   }
 });
 

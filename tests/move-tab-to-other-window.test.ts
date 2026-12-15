@@ -5,6 +5,7 @@ import type { Scope } from "../extension/search.ts";
 import { listMoveTargetWindows, moveTargetSubtitle, sameKindOtherWindows } from "../extension/other-windows.ts";
 import { fakeContext, fakeTab, fakeWindow, recordChrome, recordLeave } from "./support/fakes.ts";
 import { translator } from "./support/i18n.ts";
+import { runItem } from "./support/items.ts";
 
 const PALETTE = "chrome-extension://abc/palette.html";
 const isPalette = (tab: chrome.tabs.Tab) => Boolean(tab.url?.startsWith(PALETTE));
@@ -162,7 +163,7 @@ test("移し先が 2 つ以上なら一覧に入り、選んだウィンドウ�
       ["window", "window:2", "Mail", "https://mail.test/"],
     ],
   );
-  await items[1].run!(ctx);
+  await runItem(items[1]).run(ctx);
   assert.deepEqual(calls()[0], ["tabs.move", 11, { windowId: 2, index: -1 }]);
   assert.deepEqual(left, [12]);
 });
@@ -177,7 +178,7 @@ test("一覧を出している間に他のウィンドウが閉じられたら�
     [["window:none", "noOtherWindows", ""]],
   );
   // 選んでも何もしない
-  items[0].run!(fakeContext({}));
+  runItem(items[0]).run(fakeContext({}));
 });
 
 test("一覧の行は、名前のないウィンドウに代わりの名前を付け、サブタイトルにタブ数を出す", async () => {
