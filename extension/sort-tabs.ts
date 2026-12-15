@@ -1,6 +1,7 @@
 // タブをドメイン順に並べ替える順番を決める。Chrome API に依存しない。
 
 import { groupDomain, isGrouped } from "./tab-groups.ts";
+import { destinationUrl } from "./tab-url.ts";
 
 // 並べ替えの対象は、固定していない、グループに入っていないタブ。
 // ドメイン（groupDomain と同じく先頭の www. を外したホスト名）の文字の順に並べ、
@@ -12,7 +13,7 @@ export function planDomainSort(tabs: chrome.tabs.Tab[]) {
   const index = sorted.filter((tab) => tab.pinned).length;
   const targets = sorted
     .filter((tab) => !tab.pinned && !isGrouped(tab))
-    .map((tab) => ({ id: tab.id!, domain: groupDomain(tab.pendingUrl || tab.url) }));
+    .map((tab) => ({ id: tab.id!, domain: groupDomain(destinationUrl(tab)) }));
   if (targets.length < 2) return null;
   // sort は安定なので、同じドメインなら今の順のまま残る。
   targets.sort((a, b) => {
