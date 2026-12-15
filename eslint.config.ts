@@ -36,6 +36,32 @@ export default [
     },
   },
   {
+    // Promise を待ち忘れると、失敗が誰にも届かず黙って消える。待たないときは void を付けて、待たないことを示す
+    files: ["**/*.ts"],
+    languageOptions: { parser: tseslint.parser, parserOptions: { project: ["./tsconfig.json", "./tsconfig.test.json"], tsconfigRootDir: import.meta.dirname } },
+    plugins: { "@typescript-eslint": tseslint.plugin },
+    rules: {
+      // node:test の describe と test は Promise を返すが、待たなくてもテストの実行器が終わりを待つ
+      "@typescript-eslint/no-floating-promises": ["error", { allowForKnownSafeCalls: [{ from: "package", package: "node:test", name: ["describe", "test", "it", "suite"] }] }],
+      "@typescript-eslint/no-misused-promises": "error",
+    },
+  },
+  {
+    // launch() で起動したブラウザを browser.ctx.close() で閉じると、一時フォルダ（プロフィールと拡張機能のコピー）が残る。
+    // await using で受けるか、browser.close() で閉じる
+    files: ["e2e/**/*.ts", "scripts/**/*.ts"],
+    ignores: ["e2e/support/browser.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        {
+          selector: "CallExpression[callee.property.name='close'][callee.object.type='MemberExpression'][callee.object.property.name='ctx']",
+          message: "launch() のブラウザは await using で受けるか browser.close() で閉じる（ctx.close() では一時フォルダが残る）",
+        },
+      ],
+    },
+  },
+  {
     // chrome.storage を読んでから書く処理は background.ts の 1 か所にまとめて順番に実行する
     files: ["extension/**/*.ts"],
     ignores: ["extension/background.ts"],

@@ -35,7 +35,7 @@ test("待っている間に古くなった問い合わせは呼ばずに null �
   let latest = 1;
   const started: number[] = [];
   const query = (seq: number) => run(async () => (started.push(seq), String(seq)), () => seq === latest);
-  run(() => first.promise, () => true);
+  void run(() => first.promise, () => true);
   const results = [2, 3, 4].map((seq) => {
     latest = seq;
     return query(seq);

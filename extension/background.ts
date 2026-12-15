@@ -11,7 +11,9 @@ const embedUrl = chrome.runtime.getURL("palette.html");
 
 // 今のページの上にパレットを開く。chrome:// などスクリプトを入れられないページでは、新しいタブで開く。
 // パレットには一度だけ使える合言葉で開いたタブを渡し、他のサイトに埋め込まれたときは動かないようにする。
-chrome.commands.onCommand.addListener(async (command, tab) => {
+chrome.commands.onCommand.addListener((command, tab) => void openPalette(command, tab));
+
+async function openPalette(command: string, tab: chrome.tabs.Tab | undefined) {
   if (command !== "open-palette" || !tab?.id) return;
   if (isPaletteTab(tab, paletteUrl)) return;
   const token = crypto.randomUUID();
@@ -29,18 +31,20 @@ chrome.commands.onCommand.addListener(async (command, tab) => {
     await chrome.storage.session.remove(key);
     await chrome.tabs.create({ url: `${paletteUrl}?focus`, windowId: tab.windowId, index: tab.index + 1 });
   }
-});
+}
 
 // タブを離れた時刻を記録する。Chrome が閉じると消えるが、再起動後は lastAccessed も起動時刻に戻るので問題ない。
 // onActivated は直前のタブを教えてくれないので、最後に表示し始めたタブを直前のタブとみなす。
-chrome.tabs.onActivated.addListener(async ({ tabId, windowId }) => {
+chrome.tabs.onActivated.addListener((activeInfo) => void recordLeftTab(activeInfo));
+
+async function recordLeftTab({ tabId, windowId }: { tabId: number; windowId: number }) {
   const others = (await chrome.tabs.query({ windowId })).filter((tab) => tab.id !== tabId);
   if (others.length === 0) return;
   const previous = others.reduce((a, b) => (b.lastAccessed > a.lastAccessed ? b : a));
   await chrome.storage.session.set({ [String(previous.id)]: Date.now() });
-});
+}
 
-chrome.tabs.onRemoved.addListener((tabId) => chrome.storage.session.remove(String(tabId)));
+chrome.tabs.onRemoved.addListener((tabId) => void chrome.storage.session.remove(String(tabId)));
 
 // パレットで選んだ記録は、ここだけで順番に書き換える。
 // パレットと履歴の削除が同時に書くと、片方の変更が古い記録で上書きされる（消したページが残るなど）ため。
@@ -64,4 +68,4 @@ chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
 });
 
 // 閲覧履歴から消したページは、パレットで選んだ記録からも消す。
-chrome.history.onVisitRemoved.addListener((removed) => updateUsage((usage) => forgetUrls(usage, removed)));
+chrome.history.onVisitRemoved.addListener((removed) => void updateUsage((usage) => forgetUrls(usage, removed)));
