@@ -102,6 +102,14 @@
       }
     }
   },
+  "incognitoHint": {
+    "message": "$KEY$ Open in Incognito",
+    "placeholders": {
+      "key": {
+        "content": "$1"
+      }
+    }
+  },
   "openedInBackground": {
     "message": "Opened in a background tab"
   },

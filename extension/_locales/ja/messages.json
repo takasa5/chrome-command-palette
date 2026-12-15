@@ -102,6 +102,14 @@
       }
     }
   },
+  "incognitoHint": {
+    "message": "$KEY$ シークレットウィンドウで開く",
+    "placeholders": {
+      "key": {
+        "content": "$1"
+      }
+    }
+  },
   "openedInBackground": {
     "message": "バックグラウンドのタブで開きました"
   },

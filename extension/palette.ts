@@ -9,6 +9,7 @@ import { commandItem, flattenBookmarks, isSameOrigin, matchHistory, normalize, r
 import { loadDeviceTabs, sameDeviceTabs, type DeviceTab } from "./device-tabs.ts";
 import { mergeBufferedKeys } from "./overlay.ts";
 import { backgroundKeyLabel, backgroundUrl, isBackgroundOpenKey, showsBackgroundHint } from "./background-open.ts";
+import { incognitoKeyLabel, incognitoUrl, isIncognitoModifier, isIncognitoOpenKey } from "./incognito-open.ts";
 import { deletableKind, deleteKeyLabel, isUndoKey, restoreDetails, showsDeleteHint } from "./delete-result.ts";
 import { isPaletteTab, paletteUrlOf } from "./palette-url.ts";
 import { isMacPlatform, quickPickIndex, quickPickLabel, showsQuickPick } from "./quick-pick.ts";
@@ -306,10 +307,18 @@ function createRow(): Row {
   backgroundKey.className = "background-key";
   backgroundKey.ariaHidden = "true";
   backgroundKey.textContent = t("backgroundHint", backgroundKeyLabel(mac));
-  li.append(text, kind, shortcut, deleteKey, backgroundKey);
+  // シークレットウィンドウで開ける候補を選んでいる行に、Cmd+Shift（Mac 以外は Ctrl+Shift）を押している間だけ種類のラベルの右に出す。
+  const incognitoKey = document.createElement("kbd");
+  incognitoKey.className = "incognito-key";
+  incognitoKey.ariaHidden = "true";
+  incognitoKey.textContent = t("incognitoHint", incognitoKeyLabel(mac));
+  li.append(text, kind, shortcut, deleteKey, backgroundKey, incognitoKey);
 
   const row: Row = { li, item: null, icon: null, iconSource: null, title, subtitle, kind, shortcut };
-  li.addEventListener("click", (event) => void execute(row.item, { moveHere: event.shiftKey }));
+  li.addEventListener("click", (event) => {
+    if (isIncognitoModifier(event, mac)) void openInIncognito(row.item);
+    else void execute(row.item, { moveHere: event.shiftKey });
+  });
   return row;
 }
 
@@ -333,7 +342,16 @@ function updateRow(row: Row, item: Item, index: number) {
   row.li.classList.toggle("deletable", deletable);
   const openable = backgroundUrlOf(item) !== null;
   row.li.classList.toggle("background-openable", openable);
-  const keyshortcuts = [shortcut && `Alt+${index + 1}`, deletable && "Shift+Delete", openable && (mac ? "Meta+Enter" : "Control+Enter")].filter(Boolean).join(" ");
+  const incognito = incognitoUrl(item) !== null;
+  row.li.classList.toggle("incognito-openable", incognito);
+  const keyshortcuts = [
+    shortcut && `Alt+${index + 1}`,
+    deletable && "Shift+Delete",
+    openable && (mac ? "Meta+Enter" : "Control+Enter"),
+    incognito && (mac ? "Meta+Shift+Enter" : "Control+Shift+Enter"),
+  ]
+    .filter(Boolean)
+    .join(" ");
   if (keyshortcuts) row.li.setAttribute("aria-keyshortcuts", keyshortcuts);
   else row.li.removeAttribute("aria-keyshortcuts");
 
@@ -657,6 +675,23 @@ async function openInBackground(item: Item | undefined) {
   }
 }
 
+// 選んだ候補のページをシークレットウィンドウで開き、パレットを閉じる。開けない候補（コマンドや chrome:// のページなど）では何もしない。
+// シークレットウィンドウのタブは、拡張機能にシークレットでの実行を許していないと見えないので、開いたあとは追わない。
+async function openInIncognito(item: Item | null | undefined) {
+  const url = incognitoUrl(item);
+  if (busy || !item || !url) return;
+  busy = true;
+  try {
+    await rememberUsage(item);
+    await chrome.windows.create({ url, incognito: true });
+    await leave(null);
+  } catch (error) {
+    showToast(errorMessage(error));
+  } finally {
+    busy = false;
+  }
+}
+
 // 履歴の候補を履歴から消す。パレットは閉じず、候補からも外して次の行を選ぶ。
 async function deleteFromHistory(item: ItemOf<"history">) {
   try {
@@ -741,6 +776,9 @@ function handleKeydown(event: KeyboardEvent) {
   } else if (event.key === "ArrowUp" || (ctrl && event.key === "p")) {
     event.preventDefault();
     moveSelection(-1);
+  } else if (isIncognitoOpenKey(event, mac)) {
+    event.preventDefault();
+    void openInIncognito(selectedItem());
   } else if (isBackgroundOpenKey(event, mac)) {
     event.preventDefault();
     void openInBackground(selectedItem());
@@ -889,16 +927,18 @@ async function init() {
   input.addEventListener("input", () => void update());
   input.addEventListener("keydown", handleKeydown);
   // Alt を押している間だけ行に Alt+数字を、Shift を押している間だけ選んだ行に Shift+Delete を、
-  // Cmd（Mac 以外は Ctrl）を押している間だけ選んだ行にバックグラウンドで開くキーを出す。
+  // Cmd（Mac 以外は Ctrl）を押している間だけ選んだ行にバックグラウンドで開くキーを、
+  // Cmd+Shift（Mac 以外は Ctrl+Shift）を押している間だけ選んだ行にシークレットウィンドウで開くキーを出す。
   // 離したときの keyup はフォーカスが外れていると届かないので、blur でも消す。
   for (const type of ["keydown", "keyup"] as const) {
     window.addEventListener(type, (event) => {
       document.body.classList.toggle("quick-pick", showsQuickPick(event));
       document.body.classList.toggle("delete-hint", showsDeleteHint(event));
       document.body.classList.toggle("background-hint", showsBackgroundHint(event, mac));
+      document.body.classList.toggle("incognito-hint", isIncognitoModifier(event, mac));
     });
   }
-  window.addEventListener("blur", () => document.body.classList.remove("quick-pick", "delete-hint", "background-hint"));
+  window.addEventListener("blur", () => document.body.classList.remove("quick-pick", "delete-hint", "background-hint", "incognito-hint"));
   window.addEventListener("focus", () => void reactivate());
   input.focus();
   if (overlay) await takeBufferedKeys();
