@@ -164,7 +164,8 @@ body {
 /* 見た目は下のキーの説明（kbd）と揃える。 */
 .shortcut,
 .delete-key,
-.background-key {
+.background-key,
+.incognito-key {
   display: none;
   flex: none;
   color: var(--muted);
@@ -192,8 +193,14 @@ body {
   display: inline;
 }
 
+/* Cmd+Shift（Mac 以外は Ctrl+Shift）を押している間は、シークレットウィンドウで開ける候補を選んでいる行に出す。Alt+数字より優先する。 */
+.incognito-hint .incognito-openable[aria-selected="true"] .incognito-key {
+  display: inline;
+}
+
 .delete-hint .deletable[aria-selected="true"] .shortcut,
-.background-hint .background-openable[aria-selected="true"] .shortcut {
+.background-hint .background-openable[aria-selected="true"] .shortcut,
+.incognito-hint .incognito-openable[aria-selected="true"] .shortcut {
   display: none;
 }
 

@@ -16,7 +16,8 @@ export function backgroundUrl(item: Item | null | undefined) {
 // Mac は Cmd、それ以外は Ctrl。Mac の Ctrl は Ctrl+N/P などの移動に使うので含めない。
 type Modifiers = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey">;
 
-function backgroundModifier({ ctrlKey, metaKey }: Pick<Modifiers, "ctrlKey" | "metaKey">, mac: boolean) {
+// シークレットウィンドウで開くキー（incognito-open.ts）も同じ修飾キーを使う。
+export function backgroundModifier({ ctrlKey, metaKey }: Pick<Modifiers, "ctrlKey" | "metaKey">, mac: boolean) {
   return mac ? metaKey && !ctrlKey : ctrlKey && !metaKey;
 }
 
