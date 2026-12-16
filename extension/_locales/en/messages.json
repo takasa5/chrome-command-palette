@@ -94,6 +94,14 @@
       }
     }
   },
+  "closeHint": {
+    "message": "$KEY$ Close",
+    "placeholders": {
+      "key": {
+        "content": "$1"
+      }
+    }
+  },
   "backgroundHint": {
     "message": "$KEY$ Open in Background",
     "placeholders": {
