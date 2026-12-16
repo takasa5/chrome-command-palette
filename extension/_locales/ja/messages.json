@@ -94,6 +94,14 @@
       }
     }
   },
+  "closeHint": {
+    "message": "$KEY$ 閉じる",
+    "placeholders": {
+      "key": {
+        "content": "$1"
+      }
+    }
+  },
   "backgroundHint": {
     "message": "$KEY$ バックグラウンドで開く",
     "placeholders": {

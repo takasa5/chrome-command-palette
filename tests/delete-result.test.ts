@@ -1,20 +1,20 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
 import { translator } from "./support/i18n.ts";
-import { deletableKind, deleteKeyLabel, isUndoKey, restoreDetails, showsDeleteHint } from "../extension/delete-result.ts";
+import { deletableKind, deleteHint, deleteKeyLabel, isUndoKey, restoreDetails, showsDeleteHint } from "../extension/delete-result.ts";
 import type { FlatBookmark } from "../extension/search.ts";
 import { rankFolderContents, rankResults } from "../extension/search.ts";
-import { fakeBookmark, fakeItem } from "./support/fakes.ts";
+import { fakeBookmark, fakeItem, fakeTab } from "./support/fakes.ts";
 import { ofKind } from "./support/items.ts";
 
 const t = translator("ja");
 
-test("deletableKind は履歴とブックマークの候補だけを消せるものとする", () => {
+test("deletableKind は履歴とブックマークの候補を消せるもの、タブの候補を閉じられるものとする", () => {
   assert.equal(deletableKind(fakeItem({ kind: "history", url: "https://a.example/" })), "history");
   assert.equal(deletableKind(fakeItem({ kind: "bookmark", url: "https://a.example/", bookmarkId: "5" })), "bookmark");
+  assert.equal(deletableKind(fakeItem({ kind: "tab", url: "https://a.example/" })), "tab");
   for (const item of [
     fakeItem({ kind: "folder", folder: { id: "3" } as FlatBookmark }),
-    fakeItem({ kind: "tab", url: "https://a.example/" }),
     fakeItem({ kind: "closedTab", url: "https://a.example/" }),
     fakeItem({ kind: "favorite", url: "https://a.example/" }),
     fakeItem({ kind: "bookmark", url: "https://a.example/" }),
@@ -74,6 +74,21 @@ test("showsDeleteHint は Shift だけを押している間に真", () => {
   assert.equal(showsDeleteHint({ ...keys, shiftKey: true, altKey: true }), false);
   assert.equal(showsDeleteHint({ ...keys, shiftKey: true, ctrlKey: true }), false);
   assert.equal(showsDeleteHint({ ...keys, shiftKey: true, metaKey: true }), false);
+});
+
+test("検索結果のタブの候補は閉じられる", () => {
+  const [found] = rankResults("walrus", { t, tabs: [fakeTab({ id: 4, title: "Walrus Notes", url: "https://walrus.example/" })] });
+  assert.equal(found.kind, "tab");
+  assert.equal(deletableKind(found), "tab");
+});
+
+test("deleteHint はタブでは閉じる、履歴とブックマークでは削除と出す", () => {
+  assert.equal(deleteHint("tab", false, t), "Shift+Delete 閉じる");
+  assert.equal(deleteHint("history", false, t), "Shift+Delete 削除");
+  assert.equal(deleteHint("bookmark", true, t), "fn⇧⌫ 削除");
+  const en = translator("en");
+  assert.equal(deleteHint("tab", true, en), "fn⇧⌫ Close");
+  assert.equal(deleteHint("history", false, en), "Shift+Delete Delete");
 });
 
 test("deleteKeyLabel は Mac では実際に押す fn⇧⌫、それ以外では Shift+Delete", () => {

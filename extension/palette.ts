@@ -10,7 +10,7 @@ import { loadDeviceTabs, sameDeviceTabs, type DeviceTab } from "./device-tabs.ts
 import { mergeBufferedKeys } from "./overlay.ts";
 import { backgroundKeyLabel, backgroundUrl, isBackgroundOpenKey, showsBackgroundHint } from "./background-open.ts";
 import { incognitoKeyLabel, incognitoUrl, isIncognitoModifier, isIncognitoOpenKey } from "./incognito-open.ts";
-import { deletableKind, deleteKeyLabel, isUndoKey, restoreDetails, showsDeleteHint } from "./delete-result.ts";
+import { deletableKind, deleteHint, isUndoKey, restoreDetails, showsDeleteHint } from "./delete-result.ts";
 import { isPaletteTab, paletteUrlOf } from "./palette-url.ts";
 import { isMacPlatform, quickPickIndex, quickPickLabel, showsQuickPick } from "./quick-pick.ts";
 import { getEngines, siteSearchScope } from "./site-search.ts";
@@ -275,6 +275,7 @@ interface Row {
   subtitle: HTMLElement;
   kind: HTMLElement;
   shortcut: HTMLElement;
+  deleteKey: HTMLElement;
 }
 
 let rowsByKey = new Map<string, Row>();
@@ -297,11 +298,10 @@ function createRow(): Row {
   shortcut.className = "shortcut";
   // 読み上げでは li の aria-keyshortcuts で伝えるので、文字としては読ませない。
   shortcut.ariaHidden = "true";
-  // 消せる候補を選んでいる行に、Shift を押している間だけ種類のラベルの右に出す。
+  // 消せる（タブは閉じられる）候補を選んでいる行に、Shift を押している間だけ種類のラベルの右に出す。文言は updateRow で候補に合わせる。
   const deleteKey = document.createElement("kbd");
   deleteKey.className = "delete-key";
   deleteKey.ariaHidden = "true";
-  deleteKey.textContent = t("deleteHint", deleteKeyLabel(mac));
   // バックグラウンドで開ける候補を選んでいる行に、Cmd（Mac 以外は Ctrl）を押している間だけ種類のラベルの右に出す。
   const backgroundKey = document.createElement("kbd");
   backgroundKey.className = "background-key";
@@ -314,7 +314,7 @@ function createRow(): Row {
   incognitoKey.textContent = t("incognitoHint", incognitoKeyLabel(mac));
   li.append(text, kind, shortcut, deleteKey, backgroundKey, incognitoKey);
 
-  const row: Row = { li, item: null, icon: null, iconSource: null, title, subtitle, kind, shortcut };
+  const row: Row = { li, item: null, icon: null, iconSource: null, title, subtitle, kind, shortcut, deleteKey };
   li.addEventListener("click", (event) => {
     if (isIncognitoModifier(event, mac)) void openInIncognito(row.item);
     else void execute(row.item, { moveHere: event.shiftKey });
@@ -338,8 +338,10 @@ function updateRow(row: Row, item: Item, index: number) {
   const shortcut = quickPickLabel(index, mac);
   setText(row.shortcut, shortcut);
   row.li.classList.toggle("quick-pickable", shortcut !== "");
-  const deletable = deletableKind(item) !== null;
+  const deleteKind = deletableKind(item);
+  const deletable = deleteKind !== null;
   row.li.classList.toggle("deletable", deletable);
+  if (deleteKind) setText(row.deleteKey, deleteHint(deleteKind, mac, t));
   const openable = backgroundUrlOf(item) !== null;
   row.li.classList.toggle("background-openable", openable);
   const incognito = incognitoUrl(item) !== null;
@@ -723,6 +725,19 @@ async function deleteBookmark(item: ItemOf<"bookmark">) {
   showToast(t("bookmarkDeleted"), { notice: true });
 }
 
+// タブの候補のタブを閉じる。履歴と同じく、パレットは閉じず、候補から外して次の行を選ぶ。
+// 閉じたタブは「閉じたタブを開き直す」で戻せるので、Ctrl+Z では戻さない。
+async function closeTabResult(item: ItemOf<"tab">) {
+  try {
+    await chrome.tabs.remove(item.tab.id);
+  } catch (error) {
+    showToast(errorMessage(error));
+    return;
+  }
+  ({ results, selectedKey } = removeResult(results, item.key, selectedKey));
+  render();
+}
+
 // 最後に消したブックマークを元の場所に作り直す。ID は新しくなる。
 async function restoreBookmark() {
   const node = deletedBookmarks.pop();
@@ -757,6 +772,7 @@ async function refreshFolders() {
 function deleteSelected(item: Item) {
   if (item.kind === "history") return deleteFromHistory(item);
   if (item.kind === "bookmark") return deleteBookmark(item);
+  if (item.kind === "tab") return closeTabResult(item);
 }
 
 function handleKeydown(event: KeyboardEvent) {

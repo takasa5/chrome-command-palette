@@ -133,6 +133,33 @@ describe("例ベース", () => {
       assert.equal(visits.length, 0);
     });
 
+    // 閉じるのは選んだタブだけで、パレットや直前に見ていたタブは閉じない。
+    test("タブの候補で Shift+Delete を押すと、パレットを閉じずにそのタブを閉じて候補から外す", async () => {
+      await browser.openPage("Keep Walrus");
+      await browser.openPage("Shut Walrus");
+      await browser.openPage("Last Seen");
+      page = await browser.openPalette();
+
+      await page.keyboard.type("shut walrus");
+      await page.locator('#results li[aria-selected="true"] .title', { hasText: "Shut Walrus" }).waitFor();
+      // 履歴やブックマークと違い消すのではないので、ヒントは「閉じる」と出す。
+      const hint = page.locator('#results li[aria-selected="true"] .delete-key');
+      await page.keyboard.down("Shift");
+      assert.equal(await hint.textContent(), "Shift+Delete 閉じる");
+      await page.keyboard.up("Shift");
+      await page.keyboard.press("Shift+Delete");
+
+      // 閉じたタブは「閉じたタブ」の候補として出ることがあるので、タブの候補で見る。
+      const tabRow = page.locator("#results li").filter({ has: page.locator(".title", { hasText: /^Shut Walrus$/ }) }).filter({ has: page.locator(".kind", { hasText: /^タブ$/ }) });
+      await tabRow.waitFor({ state: "detached" });
+      assert.equal(await page.inputValue("#query"), "shut walrus");
+      assert.equal(page.isClosed(), false);
+      const titles = (await browser.tabs()).map((tab) => tab.title);
+      assert.ok(!titles.includes("Shut Walrus"));
+      assert.ok(titles.includes("Keep Walrus"));
+      assert.ok(titles.includes("Last Seen"));
+    });
+
     // ブックマークは自分で整理したものなので、消しても Ctrl+Z で元のフォルダの同じ位置に戻せる。
     test("ブックマークの候補で Shift+Delete を押すと消し、Ctrl+Z で元の場所に戻す", async () => {
       const { folderId, id } = await browser.sw.evaluate(async () => {

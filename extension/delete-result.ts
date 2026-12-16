@@ -1,12 +1,14 @@
-// Shift+Delete で候補を消す操作と、消したブックマークを Ctrl+Z で元に戻す操作の判断。
+// Shift+Delete で候補を消す（タブは閉じる）操作と、消したブックマークを Ctrl+Z で元に戻す操作の判断。
 
-import type { Item } from "./search.ts";
+import type { Item, Translate } from "./search.ts";
 
-// Shift+Delete で消せる候補なら、何から消すか（"history" か "bookmark"）を返す。
+// Shift+Delete で消せる候補なら、何から消すか（"history" か "bookmark"）、または閉じるタブ（"tab"）かを返す。
 // ブックマークは URL を持つものだけにし、フォルダは中身ごと消えてしまうので扱わない。
+// タブの候補には、パレット自身のタブと重ねた先のページのタブが入らない（palette.ts の otherTabs）ので、ここでは除かない。
 export function deletableKind(item: Item | null | undefined) {
   if (item?.kind === "history") return "history";
   if (item?.kind === "bookmark" && item.bookmarkId) return "bookmark";
+  if (item?.kind === "tab") return "tab";
   return null;
 }
 
@@ -19,6 +21,11 @@ export function showsDeleteHint({ shiftKey, altKey, ctrlKey, metaKey }: Pick<Key
 // 選んだ行に出す、消すときに押すキー。Mac には Delete（⌦）キーがないので、実際に押す fn+Shift+delete を記号で書く。
 export function deleteKeyLabel(mac: boolean) {
   return mac ? "fn⇧⌫" : "Shift+Delete";
+}
+
+// 選んだ行に出す、Shift+Delete を押すと何が起きるかの文言。タブは消すのではなく閉じるので、言い分ける。
+export function deleteHint(kind: NonNullable<ReturnType<typeof deletableKind>>, mac: boolean, t: Translate) {
+  return t(kind === "tab" ? "closeHint" : "deleteHint", deleteKeyLabel(mac));
 }
 
 // Ctrl+Z か。Mac の Cmd+Z や、Shift や Alt を足したものは含めない。
