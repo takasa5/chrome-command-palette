@@ -26,7 +26,7 @@ A Chrome extension that brings the feel of Arc's command palette to Chrome. Pres
 | `Shift+Enter` / `Shift+Click` | Move a tab from another window into the current window and open it |
 | `Cmd+Enter` / `Ctrl+Enter` | Open the page in a background tab and keep the palette open |
 | `Cmd+Shift+Enter` / `Ctrl+Shift+Enter` (or with Click) | Open the page in an incognito window |
-| `Shift+Delete` | Remove the selected history or bookmark result, or close the selected tab (`Ctrl+Z` restores a removed bookmark) |
+| `Shift+Delete` | Remove the selected history, bookmark, or space result, or close the selected tab (`Ctrl+Z` restores a removed bookmark) |
 | `Tab` | On empty input, filter to commands; after a registered keyword, start a site search |
 | `Backspace` | On empty input, go back one step |
 | `Esc` | Close and return to the previous tab |
@@ -39,13 +39,14 @@ A Chrome extension that brings the feel of Arc's command palette to Chrome. Pres
 * **30+ browser actions**: Run tab and window actions, zoom, open Chrome's settings pages, and more by name from the palette
 * **Tab cleanup**: `Archive Stale Tabs` closes tabs you haven't looked at in a while, and `Close Duplicate Tabs` closes tabs with the same URL, across all windows
 * **Site search**: Like Chrome's custom search engines, type a keyword to search that site
+* **Spaces**: Like Arc's Spaces, save the tabs in the current window under a name and reopen them all later
 * **Favorites and pins**: Sites you keep open, like Gmail, rank at the top by name or alias, and jump to the open tab if there is one. Chrome's pinned tabs work like Arc's favorites and carry over to new windows
 
 ### Built on Chrome, not around it
 
 * **Browse bookmarks by folder**: Filter Chrome bookmarks by folder name, or step into a folder to list its contents
 * **Reading list**: Add to, mark as read, and open from Chrome's reading list in the palette
-* **No data of its own**: Tabs, bookmarks, history, and the reading list are Chrome's own, so there is nothing to migrate and everything stays as it was if you remove the extension
+* **Uses Chrome's own data**: Tabs, bookmarks, history, and the reading list are Chrome's own, so there is nothing to migrate and everything stays as it was if you remove the extension
 * **Move tabs**: Move a tab from another window into the current one, keeping the page's state
 
 ### Also

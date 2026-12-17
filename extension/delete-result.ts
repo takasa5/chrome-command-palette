@@ -2,13 +2,14 @@
 
 import type { Item, Translate } from "./search.ts";
 
-// Shift+Delete で消せる候補なら、何から消すか（"history" か "bookmark"）、または閉じるタブ（"tab"）かを返す。
+// Shift+Delete で消せる候補なら、何から消すか（"history"、"bookmark"、"space"）、または閉じるタブ（"tab"）かを返す。
 // ブックマークは URL を持つものだけにし、フォルダは中身ごと消えてしまうので扱わない。
 // タブの候補には、パレット自身のタブと重ねた先のページのタブが入らない（palette.ts の otherTabs）ので、ここでは除かない。
 export function deletableKind(item: Item | null | undefined) {
   if (item?.kind === "history") return "history";
   if (item?.kind === "bookmark" && item.bookmarkId) return "bookmark";
   if (item?.kind === "tab") return "tab";
+  if (item?.kind === "space") return "space";
   return null;
 }
 

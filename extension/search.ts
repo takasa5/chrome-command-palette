@@ -4,6 +4,7 @@
 import type { Command, Context } from "./commands.ts";
 import type { Favorite } from "./favorites.ts";
 import type { TabWithId } from "./ids.ts";
+import { spaceItems, type Space } from "./spaces.ts";
 import { itemUsageBonus, sortByUsage, type Usage } from "./usage.ts";
 
 // 文言を作る関数（i18n.ts の t）。
@@ -24,11 +25,12 @@ interface ItemBase {
 }
 
 // 選ぶと run を呼ぶ行。コマンドから入るスコープ（リーディングリスト、端末のタブなど）の行と、一覧が空のときの案内の行。
-export type RunItem = ItemBase & { kind: "readingList" | "deviceTab" | "tabGroup" | "window"; run: (ctx: Context) => unknown };
+export type RunItem = ItemBase & { kind: "readingList" | "deviceTab" | "tabGroup" | "window" | "spaceSave"; run: (ctx: Context) => unknown };
 
 export type Item =
   | (ItemBase & { kind: "command"; command: Command })
   | (ItemBase & { kind: "favorite"; url: string; favorite: Favorite })
+  | (ItemBase & { kind: "space"; space: Space })
   | (ItemBase & { kind: "tab"; tab: TabWithId })
   | (ItemBase & { kind: "folder"; folder: FlatBookmark })
   | (ItemBase & { kind: "bookmark"; url: string; bookmarkId: string })
@@ -416,11 +418,12 @@ export interface Sources {
   closedTabs?: ClosedTab[];
   deviceTabs?: { deviceName: string; title: string; url: string }[];
   history?: chrome.history.HistoryItem[];
+  spaces?: Space[];
 }
 
 export function rankResults(
   query: string,
-  { t, commands = [], favorites = [], tabs = [], bookmarks = [], closedTabs = [], deviceTabs = [], history = [], usage = {}, now = Date.now() }: Sources & { t: Translate; usage?: Usage; now?: number },
+  { t, commands = [], favorites = [], tabs = [], bookmarks = [], closedTabs = [], deviceTabs = [], history = [], spaces = [], usage = {}, now = Date.now() }: Sources & { t: Translate; usage?: Usage; now?: number },
 ) {
   const q = prepareQuery(query);
   const entries: Item[] = [];
@@ -466,6 +469,8 @@ export function rankResults(
     const index = ranked.findIndex((entry) => rankScore(entry) < SCORE_URL_ITEM);
     ranked.splice(index === -1 ? ranked.length : index, 0, item);
   }
+  // 名前で当たるスペースは、ほかのどの候補よりも上に出す。
+  ranked.unshift(...spaceItems(query, spaces, t));
   ranked.push({ kind: "search", key: "search", title: t("searchFor", query.trim()), subtitle: t("defaultSearchEngine"), text: query.trim(), score: 0 });
   return ranked;
 }

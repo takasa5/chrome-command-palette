@@ -24,12 +24,14 @@ test("usageKey は同じページをタブ、ブックマーク、履歴で同�
   assert.equal(usageKey(fakeItem({ kind: "url", url })), `url:${url}`);
   assert.equal(usageKey(commandItem(COMMANDS[0], t)), `command:${COMMANDS[0].id}`);
   assert.equal(usageKey(fakeItem({ kind: "folder", folder: { id: "7" } as FlatBookmark })), "folder:7");
+  assert.equal(usageKey(fakeItem({ kind: "space", space: { name: "仕事", tabs: [], groups: [] } })), "space:仕事");
 });
 
 test("usageKey は検索やサイト内検索、リーディングリストを記録しない", () => {
   assert.equal(usageKey(fakeItem({ kind: "search", text: "foo" })), null);
   assert.equal(usageKey(fakeItem({ kind: "siteSearch", url: "https://example.com/?q=foo" })), null);
   assert.equal(usageKey(fakeItem({ kind: "readingList", url: "https://example.com/" })), null);
+  assert.equal(usageKey(fakeItem({ kind: "spaceSave" })), null);
   assert.equal(usageKey(undefined), null);
   // URL のない候補も記録しない
   assert.equal(usageKey(fakeItem({ kind: "tab" })), null);

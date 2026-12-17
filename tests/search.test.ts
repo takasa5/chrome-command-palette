@@ -36,6 +36,21 @@ test("タブのタイトルで引ける", () => {
   assert.equal(result.tab?.id, 1);
 });
 
+test("名前で当たるスペースは、もっと強く当たるほかの候補よりも上に出る", () => {
+  const spaces = [{ name: "旅行の計画", tabs: [{ url: "https://maps.example/", title: "Maps" }], groups: [] }, { name: "仕事", tabs: [], groups: [] }];
+  const tabs = [fakeTab({ id: 1, title: "旅行", url: "https://travel.example/" })];
+  const results = rankResults("旅行", { t, commands: COMMANDS, tabs, spaces });
+  assert.deepEqual(
+    results.slice(0, 2).map((item) => item.key),
+    ["space:旅行の計画", "tab:1"],
+  );
+  assert.equal(results[0].subtitle, "1 タブ · Maps");
+  assert.equal(
+    rankResults("zzz", { t, spaces }).some((item) => item.kind === "space"),
+    false,
+  );
+});
+
 test("複数語は別々のフィールドにまたがって一致する", () => {
   assert.ok(scoreFields("github pulls", [{ text: "Pull requests" }, { text: "github.com/pulls" }]) > 0);
   assert.equal(scoreFields("github zzz", [{ text: "github.com" }]), 0);

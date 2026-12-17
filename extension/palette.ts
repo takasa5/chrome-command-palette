@@ -19,6 +19,7 @@ import { oneAtATime } from "./one-at-a-time.ts";
 import { syncTheme } from "./theme.ts";
 import { USAGE_STORAGE_KEY, sortByUsage, usageKey, type Usage } from "./usage.ts";
 import { byId, errorMessage } from "./dom.ts";
+import { deleteSpace, loadSpaces, openSpace, spaceItems, type Space } from "./spaces.ts";
 
 const DEBOUNCE_MS = 80;
 const RECENT_TAB_COUNT = 5;
@@ -40,6 +41,8 @@ const KIND_LABELS: Record<ItemKind, string> = {
   deviceTab: "kindDeviceTab",
   tabGroup: "kindTabGroup",
   window: "kindWindow",
+  space: "kindSpace",
+  spaceSave: "kindSpace",
 };
 
 const input = byId("query", HTMLInputElement);
@@ -98,6 +101,8 @@ let activeScope: Scope | null = null;
 // キーワードを入力して Tab を押すと入れる、候補の絞り込み先。
 let scopes: ReturnType<typeof siteSearchScope>[] = [];
 let favorites: Favorite[] = [];
+// 保存したスペース（spaces.ts）。検索で一番上に、何も入力していないときは最近のタブより上に出す。
+let spaces: Space[] = [];
 // 設定でオフにできるコマンドの、オンかオフか（enabledBy のキーごと）。
 let commandSettings: Record<string, boolean> = {};
 // 候補に出す種類の、オンかオフか（sources.ts）。
@@ -179,11 +184,12 @@ function otherTabs() {
 // 設定画面で編集されたときに追いつけるよう、サイト内検索と一緒に読み直す。
 async function refreshScopes() {
   const settingKeys = COMMANDS.flatMap((command) => command.enabledBy ?? []);
-  [scopes, favorites, commandSettings, sourceSettings] = await Promise.all([
+  [scopes, favorites, commandSettings, sourceSettings, spaces] = await Promise.all([
     getEngines().then((engines) => engines.map((engine) => siteSearchScope(engine, t))),
     getFavorites(),
     chrome.storage.sync.get(settingKeys).then((stored) => withDefaults(stored, Object.fromEntries(settingKeys.map((key) => [key, true])))),
     getSourceSettings(),
+    loadSpaces(),
   ]);
   // キーワードを打ち終える前に読み込んでおき、ヒントと同時に出せるようにする。
   scopes.forEach((scope) => scopeIcon(scope, scope.findVisitedPage));
@@ -220,6 +226,7 @@ function emptyQueryResults(): Item[] {
   const { tabs, commands } = filterSources({ tabs: otherTabs(), commands: availableCommands() }, sourceSettings);
   const recent = tabs.sort((a, b) => (b.lastAccessed ?? 0) - (a.lastAccessed ?? 0)).slice(0, RECENT_TAB_COUNT);
   return [
+    ...sortByUsage(spaceItems("", spaces, t), usage, Date.now()),
     ...recent.map((tab): Item => ({ kind: "tab", key: `tab:${tab.id}`, title: tab.title || tab.url || "", subtitle: stripUrl(tab.url), url: tab.url, tab })),
     ...sortByUsage(
       commands.filter((command) => command.featured).map((command) => commandItem(command, t)),
@@ -244,7 +251,7 @@ function renderFavicon(pageUrl: string) {
   return img;
 }
 
-const KIND_ICONS: Partial<Record<ItemKind, string>> = { command: "⌘", folder: "📁", url: "↗", search: "⌕", siteSearch: "⌕", readingList: "📖", deviceTab: "📱", tabGroup: "▣", window: "▢" };
+const KIND_ICONS: Partial<Record<ItemKind, string>> = { command: "⌘", folder: "📁", url: "↗", search: "⌕", siteSearch: "⌕", readingList: "📖", deviceTab: "📱", tabGroup: "▣", window: "▢", space: "◫", spaceSave: "◫" };
 
 function renderIcon(item: Item) {
   if (item.url && item.kind !== "url" && item.kind !== "siteSearch") return renderFavicon(item.url);
@@ -511,6 +518,7 @@ function rankLocal(query: string, history: chrome.history.HistoryItem[] = []) {
     closedTabs: showsSource(sourceSettings, "closedTabs") ? recentlyClosedTabs(recentlyClosed, ctx.isPalette) : [],
     deviceTabs: showsSource(sourceSettings, "deviceTabs") ? deviceTabs : [],
     history: showsHistory ? visibleHistory([...known, ...history]) : [],
+    spaces,
   });
 }
 
@@ -622,9 +630,12 @@ function runItem(item: Item, { moveHere }: { moveHere: boolean }) {
     case "deviceTab":
       // 検索結果の行（rankResults）には run がなく、専用のスコープの行にだけある。
       return "run" in item ? item.run(ctx) : ctx.navigate(item.url);
+    case "space":
+      return openSpace(ctx, item.space);
     case "readingList":
     case "tabGroup":
     case "window":
+    case "spaceSave":
       return item.run(ctx);
     case "search":
       return search(item.text);
@@ -738,6 +749,19 @@ async function closeTabResult(item: ItemOf<"tab">) {
   render();
 }
 
+// スペースの候補を消す。履歴と同じく、パレットは閉じず、候補から外して次の行を選ぶ。
+async function deleteSpaceResult(item: ItemOf<"space">) {
+  try {
+    await deleteSpace(item.space.name);
+  } catch (error) {
+    showToast(errorMessage(error));
+    return;
+  }
+  spaces = spaces.filter((space) => space.name !== item.space.name);
+  ({ results, selectedKey } = removeResult(results, item.key, selectedKey));
+  render();
+}
+
 // 最後に消したブックマークを元の場所に作り直す。ID は新しくなる。
 async function restoreBookmark() {
   const node = deletedBookmarks.pop();
@@ -773,6 +797,7 @@ function deleteSelected(item: Item) {
   if (item.kind === "history") return deleteFromHistory(item);
   if (item.kind === "bookmark") return deleteBookmark(item);
   if (item.kind === "tab") return closeTabResult(item);
+  if (item.kind === "space") return deleteSpaceResult(item);
 }
 
 function handleKeydown(event: KeyboardEvent) {

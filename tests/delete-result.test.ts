@@ -9,15 +9,17 @@ import { ofKind } from "./support/items.ts";
 
 const t = translator("ja");
 
-test("deletableKind は履歴とブックマークの候補を消せるもの、タブの候補を閉じられるものとする", () => {
+test("deletableKind は履歴、ブックマーク、スペースの候補を消せるもの、タブの候補を閉じられるものとする", () => {
   assert.equal(deletableKind(fakeItem({ kind: "history", url: "https://a.example/" })), "history");
   assert.equal(deletableKind(fakeItem({ kind: "bookmark", url: "https://a.example/", bookmarkId: "5" })), "bookmark");
   assert.equal(deletableKind(fakeItem({ kind: "tab", url: "https://a.example/" })), "tab");
+  assert.equal(deletableKind(fakeItem({ kind: "space", space: { name: "a", tabs: [], groups: [] } })), "space");
   for (const item of [
     fakeItem({ kind: "folder", folder: { id: "3" } as FlatBookmark }),
     fakeItem({ kind: "closedTab", url: "https://a.example/" }),
     fakeItem({ kind: "favorite", url: "https://a.example/" }),
     fakeItem({ kind: "bookmark", url: "https://a.example/" }),
+    fakeItem({ kind: "spaceSave" }),
     undefined,
   ]) {
     assert.equal(deletableKind(item), null, JSON.stringify(item));
