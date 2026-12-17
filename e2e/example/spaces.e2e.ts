@@ -16,6 +16,8 @@ describe("例ベース", () => {
   describe("スペース", () => {
     let browser: Browser;
     let page: Page;
+    // 最初のテストでスペースを保存して開くウィンドウ。
+    let windowId: number;
     before(async () => (browser = await launch()));
     after(() => browser.close());
     afterEach(async (t) => {
@@ -24,7 +26,7 @@ describe("例ベース", () => {
 
     // ウィンドウ内のタブの読み書きとグループは、ブラウザでしか確かめられない。開き方（新しいタブ、重ねる）で閉じ方が分かれる。
     test("保存したスペースを開くと、固定したタブを残して今のウィンドウのタブと入れ替え、グループも戻す", async () => {
-      const windowId = await browser.sw.evaluate(async (urls) => {
+      windowId = await browser.sw.evaluate(async (urls) => {
         const [win] = await chrome.windows.getAll({ windowTypes: ["normal"] });
         const [blank] = await chrome.tabs.query({ windowId: win.id });
         await chrome.tabs.create({ windowId: win.id, url: urls.pin, pinned: true });
@@ -97,8 +99,7 @@ describe("例ベース", () => {
     });
 
     test("別のウィンドウで開いているスペースは開かず、パレットにエラーを出す。そのウィンドウを閉じれば新しいタブのパレットから開ける", async () => {
-      // 前のテストで「仕事」は最初のウィンドウで開いている。
-      const [firstWindowId] = await browser.sw.evaluate(async () => (await chrome.windows.getAll()).map((win) => win.id!));
+      // 前のテストで「仕事」は windowId のウィンドウで開いている。
       const otherWindowId = await browser.sw.evaluate(async (urls) => (await chrome.windows.create({ url: urls.other }))!.id!, urls);
       page = await browser.openPalette(otherWindowId);
       await page.keyboard.type("仕事");
@@ -109,11 +110,7 @@ describe("例ベース", () => {
       assert.equal(urlsInWindow.includes(urls.other), true);
       assert.equal(urlsInWindow.includes(urls.a), false);
 
-      // 別のウィンドウで開いているかは windows.getAll で確かめるので、getAll から消えるまで待つ。
-      await browser.sw.evaluate(async (windowId) => {
-        await chrome.windows.remove(windowId);
-        while ((await chrome.windows.getAll()).some((win) => win.id === windowId)) await new Promise((resolve) => setTimeout(resolve, 50));
-      }, firstWindowId);
+      await browser.sw.evaluate((windowId) => chrome.windows.remove(windowId), windowId);
       await pressToClose(page, "Enter");
       const opened = await browser.sw.evaluate(async (windowId) => {
         while ((await chrome.tabs.query({ windowId })).some((tab) => !tab.url)) await new Promise((resolve) => setTimeout(resolve, 50));
