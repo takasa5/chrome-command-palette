@@ -4,7 +4,7 @@
 import type { Command, Context } from "./commands.ts";
 import type { Favorite } from "./favorites.ts";
 import type { TabWithId } from "./ids.ts";
-import { spaceItems, type Space } from "./spaces.ts";
+import type { Space } from "./spaces.ts";
 import { itemUsageBonus, sortByUsage, type Usage } from "./usage.ts";
 
 // 文言を作る関数（i18n.ts の t）。
@@ -418,7 +418,8 @@ export interface Sources {
   closedTabs?: ClosedTab[];
   deviceTabs?: { deviceName: string; title: string; url: string }[];
   history?: chrome.history.HistoryItem[];
-  spaces?: Space[];
+  // 名前で当たったスペースの行（spaces.ts の spaceItems）。Chrome API を使う spaces.ts に頼らないよう、作ったものを受け取る。
+  spaces?: Item[];
 }
 
 export function rankResults(
@@ -470,7 +471,7 @@ export function rankResults(
     ranked.splice(index === -1 ? ranked.length : index, 0, item);
   }
   // 名前で当たるスペースは、ほかのどの候補よりも上に出す。
-  ranked.unshift(...spaceItems(query, spaces, t));
+  ranked.unshift(...spaces);
   ranked.push({ kind: "search", key: "search", title: t("searchFor", query.trim()), subtitle: t("defaultSearchEngine"), text: query.trim(), score: 0 });
   return ranked;
 }

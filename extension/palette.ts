@@ -518,7 +518,7 @@ function rankLocal(query: string, history: chrome.history.HistoryItem[] = []) {
     closedTabs: showsSource(sourceSettings, "closedTabs") ? recentlyClosedTabs(recentlyClosed, ctx.isPalette) : [],
     deviceTabs: showsSource(sourceSettings, "deviceTabs") ? deviceTabs : [],
     history: showsHistory ? visibleHistory([...known, ...history]) : [],
-    spaces,
+    spaces: spaceItems(query, spaces, t),
   });
 }
 
