@@ -109,7 +109,11 @@ describe("例ベース", () => {
       assert.equal(urlsInWindow.includes(urls.other), true);
       assert.equal(urlsInWindow.includes(urls.a), false);
 
-      await browser.sw.evaluate((windowId) => chrome.windows.remove(windowId), firstWindowId);
+      // 別のウィンドウで開いているかは windows.getAll で確かめるので、getAll から消えるまで待つ。
+      await browser.sw.evaluate(async (windowId) => {
+        await chrome.windows.remove(windowId);
+        while ((await chrome.windows.getAll()).some((win) => win.id === windowId)) await new Promise((resolve) => setTimeout(resolve, 50));
+      }, firstWindowId);
       await pressToClose(page, "Enter");
       const opened = await browser.sw.evaluate(async (windowId) => {
         while ((await chrome.tabs.query({ windowId })).some((tab) => !tab.url)) await new Promise((resolve) => setTimeout(resolve, 50));
