@@ -22,7 +22,7 @@
   },
   "devDependencies": {
     "@informalsystems/quint": "0.35.0",
-    "@mdn/browser-compat-data": "8.1.12",
+    "@mdn/browser-compat-data": "8.1.13",
     "@mizchi/mutator": "0.5.8",
     "@types/chrome": "0.3.10",
     "@types/estree": "1.0.11",
