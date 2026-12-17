@@ -110,7 +110,11 @@ describe("例ベース", () => {
       assert.equal(urlsInWindow.includes(urls.other), true);
       assert.equal(urlsInWindow.includes(urls.a), false);
 
-      await browser.sw.evaluate((windowId) => chrome.windows.remove(windowId), windowId);
+      // Edge の CI では windows.remove のあともウィンドウが getAll に残り続けた（理由は確かめていない）ので、タブをすべて閉じてウィンドウを閉じる。
+      await browser.sw.evaluate(async (windowId) => {
+        await chrome.tabs.remove((await chrome.tabs.query({ windowId })).map((tab) => tab.id!));
+        while ((await chrome.windows.getAll()).some((win) => win.id === windowId)) await new Promise((resolve) => setTimeout(resolve, 50));
+      }, windowId);
       await pressToClose(page, "Enter");
       const opened = await browser.sw.evaluate(async (windowId) => {
         while ((await chrome.tabs.query({ windowId })).some((tab) => !tab.url)) await new Promise((resolve) => setTimeout(resolve, 50));
