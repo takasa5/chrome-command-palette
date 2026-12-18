@@ -110,7 +110,7 @@ describe("rankResults の URL の項目", () => {
 
 describe("rankResults の検索の行", () => {
   const t = translator("ja");
-  const titles = (query: string, sources: Omit<Sources, "t"> & { usage?: Usage }) => rankResults(query, { t, ...sources }).map((item) => item.title);
+  const titles = (query: string, sources: Omit<Sources, "t"> & { usage?: Usage; now?: number }) => rankResults(query, { t, ...sources }).map((item) => item.title);
   const search = t("searchFor", "github");
 
   it("タイトルが入力で始まる候補の下、途中や URL で当たった候補の上に出す", () => {
