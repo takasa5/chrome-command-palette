@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import { translator } from "./support/i18n.ts";
 import { fakeTab } from "./support/fakes.ts";
-import { rankResults, scoreFields, stripUrl, toUrl } from "../extension/search.ts";
+import { rankResults, scoreFields, stripUrl, toUrl, type Sources } from "../extension/search.ts";
+import type { Usage } from "../extension/usage.ts";
 
 const score = (query: string, ...texts: string[]) => scoreFields(query, texts.map((text) => ({ text })));
 
@@ -98,12 +99,39 @@ describe("rankResults の URL の項目", () => {
 
   it("URL の項目より点数の高い候補のすぐ後ろに入れる", () => {
     const titles = kinds("example.com", ["my example.com notes", "example.com", "example.com docs"]);
-    assert.deepEqual(titles.slice(0, 4), ["example.com", "example.com docs", t("openUrl", "https://example.com"), "my example.com notes"]);
+    assert.deepEqual(titles.slice(0, 5), ["example.com", "example.com docs", t("openUrl", "https://example.com"), t("searchFor", "example.com"), "my example.com notes"]);
   });
 
   it("どの候補も URL の項目より高ければ、検索の項目の前に入れる", () => {
     const titles = kinds("example.com", ["example.com"]);
     assert.deepEqual(titles, ["example.com", t("openUrl", "https://example.com"), t("searchFor", "example.com")]);
+  });
+});
+
+describe("rankResults の検索の行", () => {
+  const t = translator("ja");
+  const titles = (query: string, sources: Omit<Sources, "t"> & { usage?: Usage }) => rankResults(query, { t, ...sources }).map((item) => item.title);
+  const search = t("searchFor", "github");
+
+  it("タイトルが入力で始まる候補の下、途中や URL で当たった候補の上に出す", () => {
+    const history = [
+      { id: "1", title: "takasa5/repo · GitHub", url: "https://github.com/takasa5/repo", visitCount: 50 },
+      { id: "2", title: "GitHub Docs", url: "https://docs.github.com/" },
+    ];
+    assert.deepEqual(titles("github", { history }), ["GitHub Docs", search, "takasa5/repo · GitHub"]);
+  });
+
+  it("点数がちょうど 80 の候補は検索の行より上に出す", () => {
+    // 2 語の平均 70 点 + タブ 2 点 + 3 回選んだボーナス 8 点。
+    const url = "https://a.test/";
+    const usage = { [`url:${url}`]: { count: 3, lastUsed: 0 } };
+    const tabs = [fakeTab({ id: 1, title: "foo x bar", url }), fakeTab({ id: 2, title: "bar foo", url: "https://b.test/" }), fakeTab({ id: 3, title: "foo bar", url: "https://c.test/" })];
+    assert.deepEqual(titles("foo bar", { tabs, usage, now: 0 }), ["foo bar", "foo x bar", t("searchFor", "foo bar"), "bar foo"]);
+  });
+
+  it("どの候補も弱い当たり方なら、一番上の候補の次に出す", () => {
+    const tabs = [fakeTab({ id: 1, title: "My GitHub", url: "https://a.test/" }), fakeTab({ id: 2, title: "Old GitHub", url: "https://b.test/" })];
+    assert.deepEqual(titles("github", { tabs }), ["My GitHub", search, "Old GitHub"]);
   });
 });
 
