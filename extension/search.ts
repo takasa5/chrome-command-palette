@@ -95,6 +95,9 @@ const CLOSED_TAB_FACTOR = 0.9;
 // 他のデバイスのタブは、今のデバイスの候補より低めに出す。
 const DEVICE_TAB_FACTOR = 0.8;
 const SCORE_URL_ITEM = 85;
+// 検索の行は、タイトルが入力で始まる候補（履歴でも 81 点）の下、タイトルの途中や URL で当たった候補
+// （選んだ回数のボーナスを足しても 80 点に届かない）の上に出す。よく出る語でも、検索の行が埋もれないようにする。
+const SCORE_SEARCH_ITEM = 80;
 const SCORE_API_FLOOR = 10;
 const MAX_RESULTS = 30;
 
@@ -465,13 +468,17 @@ export function rankResults(
     .slice(0, MAX_RESULTS);
 
   const url = toUrl(query);
-  if (url) {
-    const item: Item = { kind: "url", key: "url", title: t("openUrl", url), subtitle: "URL", url, score: SCORE_URL_ITEM };
-    const index = ranked.findIndex((entry) => rankScore(entry) < SCORE_URL_ITEM);
-    ranked.splice(index === -1 ? ranked.length : index, 0, item);
-  }
+  if (url) insertAbove(ranked, { kind: "url", key: "url", title: t("openUrl", url), subtitle: "URL", url, score: SCORE_URL_ITEM }, SCORE_URL_ITEM);
+  // Enter で一番上の候補を開く動きは変えないよう、検索の行は先頭には出さない（ほかに候補がないときを除く）。
+  const search: Item = { kind: "search", key: "search", title: t("searchFor", query.trim()), subtitle: t("defaultSearchEngine"), text: query.trim(), score: 0 };
+  insertAbove(ranked, search, SCORE_SEARCH_ITEM, 1);
   // 名前で当たるスペースは、ほかのどの候補よりも上に出す。
   ranked.unshift(...spaces);
-  ranked.push({ kind: "search", key: "search", title: t("searchFor", query.trim()), subtitle: t("defaultSearchEngine"), text: query.trim(), score: 0 });
   return ranked;
+}
+
+// 点数が threshold より低い最初の候補の上に item を差し込む。ただし minIndex より上には入れない。
+function insertAbove(ranked: Item[], item: Item, threshold: number, minIndex = 0) {
+  const index = ranked.findIndex((entry) => rankScore(entry) < threshold);
+  ranked.splice(Math.max(minIndex, index === -1 ? ranked.length : index), 0, item);
 }

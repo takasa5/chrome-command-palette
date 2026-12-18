@@ -44,7 +44,3 @@ npx mutator --reporter agent --include extension/x.ts    # 生き残った変異
 `extension/` のコードには `mutator-disable` などのコメントを書かない。範囲で外すものはプラグイン、1 件ずつ外すものは `mutator.accepted.json` に置く。
 
 迷ったら外さずにテストを書く。外すのは、テストを書いても値や実装を写すだけになるものに限る。
-
-## 今残っている生き残り
-
-`search.ts` の URL を開く行を入れる位置（`rankScore(entry) < SCORE_URL_ITEM`）。点数がちょうど 85 の候補があるときだけ `<=` と違いが出るが、普通の入力では作れない。同点のときの並びが大事になる変更をしたら、テストを書く。
