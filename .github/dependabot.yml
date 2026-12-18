@@ -23,6 +23,11 @@ updates:
       interval: weekly
     cooldown:
       default-days: 7
+    # typescript-eslint が TypeScript 7 に対応する（peerDependencies が 7 を含む）まで、typescript の major 更新は取り込めない。
+    # 対応したらこの ignore を外す。
+    ignore:
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /scripts/demo
     schedule:
