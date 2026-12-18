@@ -576,5 +576,52 @@
   },
   "command_device_tabs": {
     "message": "Open tabs on your other devices"
+  },
+  "kindSpace": {
+    "message": "Space"
+  },
+  "spaceTabCount": {
+    "message": "$COUNT$ tabs",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "spaceSaveTitle": {
+    "message": "Save tabs as space"
+  },
+  "spaceSaveAs": {
+    "message": "Save as “$NAME$”",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "spaceOverwrite": {
+    "message": "Overwrite “$NAME$”",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "spaceNameHint": {
+    "message": "Type a name for the space"
+  },
+  "spaceNoTabs": {
+    "message": "No tabs to save (pinned tabs are not saved)"
+  },
+  "spaceOpenElsewhere": {
+    "message": "“$NAME$” is open in another window",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "command_save_space": {
+    "message": "Save this window's tabs under a name and reopen them later"
   }
 }

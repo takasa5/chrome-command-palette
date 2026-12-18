@@ -10,6 +10,7 @@ import { moveTabToOtherWindow } from "./other-windows.ts";
 import { deviceTabsScope } from "./device-tabs.ts";
 import { addToReadingList, markAsRead, readingListScope } from "./reading-list.ts";
 import { planDomainSort } from "./sort-tabs.ts";
+import { saveSpaceScope } from "./spaces.ts";
 import { findStaleTabs, getStaleSettings, parseLeftAt } from "./stale-tabs.ts";
 import type { Item, Scope } from "./search.ts";
 import { hasId, windowsWithIds, type TabWithId } from "./ids.ts";
@@ -548,6 +549,13 @@ export const COMMANDS: Command[] = [
     ja: "他のデバイスのタブを開く",
     keywords: ["synced tabs", "phone", "mobile", "スマホ", "同期", "他のデバイス"],
     run: (ctx) => ctx.enterScope(deviceTabsScope),
+  },
+  {
+    id: "save-space",
+    title: "Save Tabs as Space",
+    ja: "タブをスペースとして保存",
+    keywords: ["space", "session", "スペース", "保存"],
+    run: (ctx) => ctx.enterScope(saveSpaceScope(ctx)),
   },
   {
     id: "zoom-in",

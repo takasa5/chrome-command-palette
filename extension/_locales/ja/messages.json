@@ -576,5 +576,52 @@
   },
   "command_device_tabs": {
     "message": "他のデバイスのタブを開く"
+  },
+  "kindSpace": {
+    "message": "スペース"
+  },
+  "spaceTabCount": {
+    "message": "$COUNT$ タブ",
+    "placeholders": {
+      "count": {
+        "content": "$1"
+      }
+    }
+  },
+  "spaceSaveTitle": {
+    "message": "タブをスペースとして保存"
+  },
+  "spaceSaveAs": {
+    "message": "「$NAME$」として保存",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "spaceOverwrite": {
+    "message": "「$NAME$」に上書き保存",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "spaceNameHint": {
+    "message": "スペースの名前を入力"
+  },
+  "spaceNoTabs": {
+    "message": "保存するタブがありません（固定したタブは保存しません）"
+  },
+  "spaceOpenElsewhere": {
+    "message": "「$NAME$」は別のウィンドウで開いています",
+    "placeholders": {
+      "name": {
+        "content": "$1"
+      }
+    }
+  },
+  "command_save_space": {
+    "message": "タブをスペースとして保存"
   }
 }

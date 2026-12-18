@@ -1,6 +1,7 @@
 import { toggleOverlay } from "./overlay.ts";
 import { isPaletteTab, paletteUrlOf } from "./palette-url.ts";
 import { colorScheme, getTheme } from "./theme.ts";
+import { SPACES_KEY, SPACE_WINDOWS_KEY, forgetSpace, forgetWindow, removeSpace, upsertSpace, withSpaceWindow, type Space, type SpaceWindows } from "./spaces.ts";
 import { USAGE_STORAGE_KEY, forgetUrls, recordUsage, type Usage } from "./usage.ts";
 
 // タブや履歴に残るパレットの URL。拡張機能の ID が入る。
@@ -46,19 +47,31 @@ async function recordLeftTab({ tabId, windowId }: { tabId: number; windowId: num
 
 chrome.tabs.onRemoved.addListener((tabId) => void chrome.storage.session.remove(String(tabId)));
 
-// パレットで選んだ記録は、ここだけで順番に書き換える。
+// パレットで選んだ記録とスペースは、ここだけで順番に書き換える。
 // パレットと履歴の削除が同時に書くと、片方の変更が古い記録で上書きされる（消したページが残るなど）ため。
-let usageWrites: Promise<unknown> = Promise.resolve();
+let storageWrites: Promise<unknown> = Promise.resolve();
 
-function updateUsage(change: (usage: Usage) => Usage) {
-  const write = usageWrites.then(async () => {
-    const { [USAGE_STORAGE_KEY]: usage = {} } = (await chrome.storage.local.get(USAGE_STORAGE_KEY)) as { [USAGE_STORAGE_KEY]?: Usage };
-    const next = change(usage);
-    if (next !== usage) await chrome.storage.local.set({ [USAGE_STORAGE_KEY]: next });
+function updateStored<T>(area: chrome.storage.StorageArea, key: string, empty: T, change: (value: T) => T) {
+  const write = storageWrites.then(async () => {
+    const { [key]: value = empty } = (await area.get(key)) as Record<string, T | undefined>;
+    const next = change(value);
+    if (next !== value) await area.set({ [key]: next });
     return next;
   });
-  usageWrites = write.catch(() => {});
+  storageWrites = write.catch(() => {});
   return write;
+}
+
+function updateUsage(change: (usage: Usage) => Usage) {
+  return updateStored<Usage>(chrome.storage.local, USAGE_STORAGE_KEY, {}, change);
+}
+
+function updateSpaces(change: (spaces: Space[]) => Space[]) {
+  return updateStored<Space[]>(chrome.storage.local, SPACES_KEY, [], change);
+}
+
+function updateSpaceWindows(change: (windows: SpaceWindows) => SpaceWindows) {
+  return updateStored<SpaceWindows>(chrome.storage.session, SPACE_WINDOWS_KEY, {}, change);
 }
 
 chrome.runtime.onMessage.addListener((message: { type?: unknown; key?: unknown }, _sender, sendResponse) => {
@@ -69,3 +82,29 @@ chrome.runtime.onMessage.addListener((message: { type?: unknown; key?: unknown }
 
 // 閲覧履歴から消したページは、パレットで選んだ記録からも消す。
 chrome.history.onVisitRemoved.addListener((removed) => void updateUsage((usage) => forgetUrls(usage, removed)));
+
+// スペースの保存、削除と、どのウィンドウでどのスペースを開いているかの記録（spaces.ts）。
+type SpaceMessage = { type: "save-space"; space: Space; windowId: number } | { type: "open-space"; name: string; windowId: number } | { type: "delete-space"; name: string };
+
+async function handleSpaceMessage(message: SpaceMessage) {
+  if (message.type === "save-space") {
+    await updateSpaces((spaces) => upsertSpace(spaces, message.space));
+    await updateSpaceWindows((windows) => withSpaceWindow(windows, message.windowId, message.space.name));
+  } else if (message.type === "open-space") {
+    await updateSpaceWindows((windows) => withSpaceWindow(windows, message.windowId, message.name));
+  } else {
+    await updateSpaces((spaces) => removeSpace(spaces, message.name));
+    await updateSpaceWindows((windows) => forgetSpace(windows, message.name));
+  }
+}
+
+chrome.runtime.onMessage.addListener((message: { type?: unknown }, _sender, sendResponse) => {
+  if (message.type !== "save-space" && message.type !== "open-space" && message.type !== "delete-space") return;
+  handleSpaceMessage(message as SpaceMessage).then(
+    () => sendResponse({ ok: true }),
+    (error: unknown) => sendResponse({ error: String(error) }),
+  );
+  return true;
+});
+
+chrome.windows.onRemoved.addListener((windowId) => void updateSpaceWindows((windows) => forgetWindow(windows, windowId)));

@@ -6,6 +6,7 @@ import type { FlatBookmark, Sources } from "../extension/search.ts";
 import { fakeBookmark, fakeGroup, fakeItem, fakeTab, fakeWindow } from "./support/fakes.ts";
 import { flattenBookmarks, isSameOrigin, matchHistory, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, sameSessions, scoreFields, toUrl, withGroupTitles, withHistorySearchText, withSearchText } from "../extension/search.ts";
 import { ofKind } from "./support/items.ts";
+import { spaceItems } from "../extension/spaces.ts";
 
 const t = translator("ja");
 
@@ -34,6 +35,21 @@ test("タブのタイトルで引ける", () => {
   const result = top("pull requ", { tabs });
   assert.equal(result.kind, "tab");
   assert.equal(result.tab?.id, 1);
+});
+
+test("名前で当たるスペースは、もっと強く当たるほかの候補よりも上に出る", () => {
+  const spaces = [{ name: "旅行の計画", tabs: [{ url: "https://maps.example/", title: "Maps" }], groups: [] }, { name: "仕事", tabs: [], groups: [] }];
+  const tabs = [fakeTab({ id: 1, title: "旅行", url: "https://travel.example/" })];
+  const results = rankResults("旅行", { t, commands: COMMANDS, tabs, spaces: spaceItems("旅行", spaces, t) });
+  assert.deepEqual(
+    results.slice(0, 2).map((item) => item.key),
+    ["space:旅行の計画", "tab:1"],
+  );
+  assert.equal(results[0].subtitle, "1 タブ · Maps");
+  assert.equal(
+    rankResults("zzz", { t, spaces: spaceItems("zzz", spaces, t) }).some((item) => item.kind === "space"),
+    false,
+  );
 });
 
 test("複数語は別々のフィールドにまたがって一致する", () => {

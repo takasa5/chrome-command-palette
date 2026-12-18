@@ -18,6 +18,7 @@ The extension does not send any data to the developer or to third parties. It do
 | Reading list | Show it as results, add pages, and mark them as read |
 | Tab group names | Find tabs by the name of their group, name the groups you create, and find a group with the same name when grouping tabs by domain |
 | Position and size of connected displays | Move the window to the next display |
+| Tabs saved as a space | Save the URLs and titles of the tabs in the current window (except pinned tabs), with their tab group names and colors, to reopen them all later |
 | Recently closed tabs | Show closed tabs that match what you type, and reopen a closed tab |
 | Tabs open on your other devices | Show them as results (the device name and page), and open one on this device. Read from the data your browser syncs; nothing is sent elsewhere |
 | Results you pick in the palette | Record how often and when you last picked them, to rank them higher |
@@ -26,9 +27,11 @@ The extension does not send any data to the developer or to third parties. It do
 
 What you enter on the settings page (how long before tabs are closed, Favorites, site search keywords, and so on) is stored in `chrome.storage.sync`. If sync is on in your browser, it is synced to your other devices through your browser account (a Google account in Chrome, a Microsoft account in Edge). The developer cannot see it. The theme you choose is also copied to the extension's `localStorage` on this device, so pages open in the right colors.
 
-The time you last viewed each tab is stored in `chrome.storage.session` and is cleared when you quit the browser.
+The time you last viewed each tab, and which space is open in which window, are stored in `chrome.storage.session` and are cleared when you quit the browser.
 
 The results you pick in the palette (page URLs, commands, and bookmark folders), with how often and when you last picked them, are stored in `chrome.storage.local` to rank them higher. They stay on this device and are not synced. Removing a page from your history also removes its record.
+
+Tabs you save as a space (URLs, titles, and tab group names and colors) are stored in `chrome.storage.local`. They stay on this device and are not synced. Deleting a space in the palette also deletes its saved tabs.
 
 ## Web search
 

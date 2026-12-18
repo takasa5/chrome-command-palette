@@ -17,13 +17,14 @@ const BONUS_PER_DOUBLING = 4;
 const HALF_LIFE_MS = 14 * 24 * 60 * 60 * 1000;
 const MAX_ENTRIES = 500;
 // 入力した語で作る URL（サイト内検索）や、中身が入れ替わるリーディングリストは記録しない。
-const RECORDED_KINDS = new Set<string | undefined>(["command", "favorite", "tab", "closedTab", "folder", "bookmark", "history", "url"]);
+const RECORDED_KINDS = new Set<string | undefined>(["command", "favorite", "tab", "closedTab", "folder", "bookmark", "history", "url", "space"]);
 
 // 同じページはタブ、ブックマーク、最近閉じたタブ、履歴のどれで選んでも同じものとして数える。
 export function usageKey(item: Item | null | undefined) {
   if (!item || !RECORDED_KINDS.has(item.kind)) return null;
   if (item.kind === "command") return `command:${item.command.id}`;
   if (item.kind === "folder") return `folder:${item.folder.id}`;
+  if (item.kind === "space") return `space:${item.space.name}`;
   return item.url ? `url:${item.url}` : null;
 }
 
