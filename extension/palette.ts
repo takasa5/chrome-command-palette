@@ -705,61 +705,53 @@ async function openInIncognito(item: Item | null | undefined) {
   }
 }
 
-// 履歴の候補を履歴から消す。パレットは閉じず、候補からも外して次の行を選ぶ。
-async function deleteFromHistory(item: ItemOf<"history">) {
+// 候補を消す操作（action）をして、成功したら候補から外して次の行を選ぶ。パレットは閉じない。
+// 失敗したときはメッセージを出し、候補は残す。消したものを覚えておく処理は、外して描き直す前に効くよう action の中で行う。
+async function removeResultAfter(item: Item, action: () => Promise<unknown>) {
   try {
-    await chrome.history.deleteUrl({ url: item.url });
+    await action();
   } catch (error) {
     showToast(errorMessage(error));
-    return;
+    return false;
   }
-  deletedUrls.add(item.url);
   ({ results, selectedKey } = removeResult(results, item.key, selectedKey));
   render();
+  return true;
 }
 
-// ブックマークの候補をブックマークから消す。履歴と同じく、候補から外して次の行を選ぶ。
+// 履歴の候補を履歴から消す。
+function deleteFromHistory(item: ItemOf<"history">) {
+  return removeResultAfter(item, async () => {
+    await chrome.history.deleteUrl({ url: item.url });
+    deletedUrls.add(item.url);
+  });
+}
+
+// ブックマークの候補をブックマークから消す。
 // 元の場所と中身を覚えておき、パレットを開いている間は Ctrl+Z で作り直せるようにする。
 async function deleteBookmark(item: ItemOf<"bookmark">) {
-  try {
+  const removed = await removeResultAfter(item, async () => {
     // 候補はパレットを開いたときに読んだものなので、位置は消す直前のものを使う。
     const [node] = await chrome.bookmarks.get(item.bookmarkId);
     await chrome.bookmarks.remove(node.id);
     deletedBookmarks.push(node);
-  } catch (error) {
-    showToast(errorMessage(error));
-    return;
-  }
-  deletedBookmarkIds.add(item.bookmarkId);
-  ({ results, selectedKey } = removeResult(results, item.key, selectedKey));
-  render();
-  showToast(t("bookmarkDeleted"), { notice: true });
+    deletedBookmarkIds.add(item.bookmarkId);
+  });
+  if (removed) showToast(t("bookmarkDeleted"), { notice: true });
 }
 
-// タブの候補のタブを閉じる。履歴と同じく、パレットは閉じず、候補から外して次の行を選ぶ。
+// タブの候補のタブを閉じる。
 // 閉じたタブは「閉じたタブを開き直す」で戻せるので、Ctrl+Z では戻さない。
-async function closeTabResult(item: ItemOf<"tab">) {
-  try {
-    await chrome.tabs.remove(item.tab.id);
-  } catch (error) {
-    showToast(errorMessage(error));
-    return;
-  }
-  ({ results, selectedKey } = removeResult(results, item.key, selectedKey));
-  render();
+function closeTabResult(item: ItemOf<"tab">) {
+  return removeResultAfter(item, () => chrome.tabs.remove(item.tab.id));
 }
 
-// スペースの候補を消す。履歴と同じく、パレットは閉じず、候補から外して次の行を選ぶ。
-async function deleteSpaceResult(item: ItemOf<"space">) {
-  try {
+// スペースの候補を消す。
+function deleteSpaceResult(item: ItemOf<"space">) {
+  return removeResultAfter(item, async () => {
     await deleteSpace(item.space.name);
-  } catch (error) {
-    showToast(errorMessage(error));
-    return;
-  }
-  spaces = spaces.filter((space) => space.name !== item.space.name);
-  ({ results, selectedKey } = removeResult(results, item.key, selectedKey));
-  render();
+    spaces = spaces.filter((space) => space.name !== item.space.name);
+  });
 }
 
 // 最後に消したブックマークを元の場所に作り直す。ID は新しくなる。
