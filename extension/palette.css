@@ -704,17 +704,7 @@ body:has(> .options) {
   opacity: 0;
 }
 
-/* 意味の近いタブの図。入力に当たった行の下に、意味の近いタブ（≈）が並ぶ。オフにすると消える。 */
-.similar-preview .mini-input > .mini-line,
-.similar-preview .mini-hit > .mini-line {
-  margin: 0;
-}
-
-.similar-preview .mini-hit > .mini-line {
-  margin-right: auto;
-  background: currentColor;
-}
-
+/* 意味の近いタブの図。入力の下に、意味の近いタブが並ぶ。オフにすると消える。 */
 .similar-preview .mini-hit {
   transition: opacity 0.15s;
 }

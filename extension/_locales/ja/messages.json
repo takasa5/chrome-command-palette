@@ -298,9 +298,6 @@
   "similarTabsLabel": {
     "message": "意味の近いタブも探す"
   },
-  "similarTabsNote": {
-    "message": "入力に当たる候補が少ないとき、タイトルの意味が近い開いているタブを下に足す。「税金」で確定申告のページが出る。タイトルは端末の中だけで調べ、外部へは送らない。"
-  },
   "newWindowPinsLabel": {
     "message": "New Window で今のウィンドウのピンも開く"
   },

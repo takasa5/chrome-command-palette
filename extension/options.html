@@ -76,15 +76,14 @@
       </section>
       <section>
         <div class="field">
-          <label class="switch"><input id="similar-tabs" type="checkbox" role="switch" aria-describedby="similar-tabs-note" /> <span data-i18n="similarTabsLabel"></span></label>
-          <p id="similar-tabs-note" class="note" data-i18n="similarTabsNote"></p>
+          <label class="switch"><input id="similar-tabs" type="checkbox" role="switch" /> <span data-i18n="similarTabsLabel"></span></label>
           <p class="saved" role="status" aria-live="polite" data-saved="similar-tabs"></p>
         </div>
         <div class="preview similar-preview" aria-hidden="true">
-          <div class="mini-input"><svg class="i"><use href="#i-search" /></svg><span class="mini-line"></span><span class="caret"></span></div>
-          <div class="mini-line"></div>
-          <div class="mini-hit"><svg class="i"><use href="#i-tab" /></svg><span class="mini-line"></span><span>≈</span></div>
-          <div class="mini-hit"><svg class="i"><use href="#i-tab" /></svg><span class="mini-line short"></span><span>≈</span></div>
+          <!-- どの言語でも英語の例を出す。どれも、実際に travel で出るタイトル -->
+          <div class="mini-input"><svg class="i"><use href="#i-search" /></svg><span class="query">travel</span><span class="caret"></span></div>
+          <div class="mini-hit"><svg class="i"><use href="#i-tab" /></svg><span class="title">Weekend trip</span></div>
+          <div class="mini-hit"><svg class="i"><use href="#i-tab" /></svg><span class="title">Flight tickets</span></div>
         </div>
       </section>
       <section>

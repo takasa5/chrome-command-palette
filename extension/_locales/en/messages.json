@@ -298,9 +298,6 @@
   "similarTabsLabel": {
     "message": "Find tabs by meaning"
   },
-  "similarTabsNote": {
-    "message": "When few results match, open tabs with a similar meaning appear below them, so “taxes” can find “File your income tax return”. Titles are compared on this device and never sent anywhere."
-  },
   "newWindowPinsLabel": {
     "message": "New Window also opens the current window's pinned tabs"
   },
