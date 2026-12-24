@@ -85,7 +85,7 @@ const LANGS = {
       "Find and run browser actions",
       "Browse bookmarks by folder",
       "Keyword + Tab for site search",
-      "Find tabs you only half remember",
+      "Find tabs by meaning, not exact words",
     ],
   },
 };
