@@ -9,12 +9,12 @@ const tab = (id: number, title: string | undefined = `Tab ${id}`, url = `https:/
 const row = (kind: Item["kind"], url?: string) => fakeItem({ kind, url } as Partial<Item>);
 const ids = (tabs: TabWithId[]) => tabs.map(({ id }) => id);
 
-test("設定は既定でオフ", async () => {
+test("設定は既定でオン", async () => {
   let stored = {};
   setChrome({ storage: { sync: { get: async (defaults: object) => ({ ...defaults, ...stored }) } } });
-  assert.equal(await getSimilarTabsEnabled(), false);
-  stored = { similarTabs: true };
   assert.equal(await getSimilarTabsEnabled(), true);
+  stored = { similarTabs: false };
+  assert.equal(await getSimilarTabsEnabled(), false);
 });
 
 test("入力に当たったページが 5 件以上あれば、意味の近いタブを探さない", () => {

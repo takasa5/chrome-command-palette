@@ -23,12 +23,7 @@ describe("例ベース", () => {
 
     const similarRow = (target: Page | Frame) => target.locator("#results li").filter({ has: target.locator(".kind", { hasText: "意味の近いタブ" }) });
 
-    test("設定でオンにすると、入力の語を含まないタブが候補の下に出て、選ぶとそのタブへ移る", async () => {
-      page = await browser.ctx.newPage();
-      await page.goto(browser.extensionUrl("options.html"));
-      await page.getByRole("switch", { name: "意味の近いタブも探す" }).click();
-      await page.locator('[data-saved="similar-tabs"]:not(:empty)').waitFor();
-
+    test("入力の語を含まないタブが候補の下に出て、選ぶとそのタブへ移る", async () => {
       page = await browser.openPalette();
       await page.keyboard.type("税金");
       await similarRow(page).waitFor();
@@ -44,7 +39,6 @@ describe("例ベース", () => {
 
     // ページに重ねたパレットは iframe の中で動くので、Worker とモデルを読めるかを別に確かめる。
     test("ページに重ねたパレットにも出る", async () => {
-      await browser.sw.evaluate(() => chrome.storage.sync.set({ similarTabs: true }));
       page = await browser.openPage("Host Page", HOST_ORIGIN);
       await browser.openOverlay(page);
       const frame = await browser.overlayFrame(page);
@@ -52,6 +46,19 @@ describe("例ベース", () => {
       await page.keyboard.type("税金");
       await similarRow(frame).waitFor();
       assert.deepEqual(await similarRow(frame).locator(".title").allTextContents(), [TITLE]);
+    });
+
+    test("設定でオフにすると出ない", async () => {
+      page = await browser.ctx.newPage();
+      await page.goto(browser.extensionUrl("options.html"));
+      await page.getByRole("switch", { name: "意味の近いタブも探す" }).click();
+      await page.locator('[data-saved="similar-tabs"]:not(:empty)').waitFor();
+
+      page = await browser.openPalette();
+      await page.keyboard.type("税金");
+      // オンなら 0.2 秒ほどで出る。
+      await page.waitForTimeout(1500);
+      assert.equal(await similarRow(page).count(), 0);
     });
   });
 });

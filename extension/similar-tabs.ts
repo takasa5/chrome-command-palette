@@ -7,7 +7,7 @@ import type { TitledTab } from "./semantic.ts";
 import { withDefaults } from "./settings.ts";
 
 // chrome.storage.sync のキーと既定値。
-const SIMILAR_SETTINGS = { similarTabs: false };
+const SIMILAR_SETTINGS = { similarTabs: true };
 
 export function getSimilarTabsEnabled(): Promise<boolean> {
   return chrome.storage.sync.get(SIMILAR_SETTINGS).then((stored) => withDefaults(stored, SIMILAR_SETTINGS).similarTabs);

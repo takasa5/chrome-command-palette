@@ -285,7 +285,6 @@ async function capture(lang: keyof typeof LANGS) {
     await shoot(palette, ["Tab"]);
 
     // 5. 意味の近いタブを探す。ほかの画面に写らないよう、タブはここで開く
-    await sw.evaluate(() => chrome.storage.sync.set({ similarTabs: true }));
     for (const [url] of meaning.tabs) {
       const page = await ctx.newPage();
       await page.goto(url, { waitUntil: "load" });
