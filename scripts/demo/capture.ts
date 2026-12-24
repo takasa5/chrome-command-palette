@@ -152,12 +152,14 @@ const CAP = {
     tab: "Jump straight to an open tab",
     folder: "Browse bookmarks by folder",
     site: "Keyword + Tab for site search",
+    meaning: "Find tabs by meaning, not exact words",
   },
   ja: {
     open: "「新しいタブ」を置き換え",
     tab: "開いているタブへすぐ移動",
     folder: "ブックマークをフォルダ階層でたどる",
     site: "キーワード + Tab でサイト内検索",
+    meaning: "うろ覚えでもタブが開ける",
   },
 }[lang];
 
@@ -206,6 +208,22 @@ await palette.waitForURL(/github\.com\/search/);
 await palette.waitForLoadState("load");
 await settle(2500);
 await snap(palette, 1.8, { caption: CAP.site, keys: ["Enter"], event: "switch" });
+
+// 5. 意味の近いタブ。開いてある YouTube のタブを、タイトルにない言葉で探す。
+palette = await openPalette();
+await snap(palette, 0.45, { caption: CAP.meaning, keys: ["⌘", "T"], event: "open" });
+await type(palette, lang === "ja" ? "動画" : "video", { caption: CAP.meaning });
+await palette.locator("#results li", { hasText: "YouTube" }).waitFor();
+await snap(palette, 1.2, { caption: CAP.meaning });
+// 入力に当たった候補の下に出るので、そこまで選択を動かす。
+while (!(await palette.locator('#results li[aria-selected="true"]', { hasText: "YouTube" }).count())) {
+  await palette.keyboard.press("ArrowDown");
+  await settle(100);
+  await snap(palette, 0.5, { caption: CAP.meaning, keys: ["↓"], event: "key" });
+}
+await palette.keyboard.press("Enter");
+await settle(500);
+await snap(tabs[2], 1.8, { caption: CAP.meaning, keys: ["Enter"], event: "switch" });
 
 // タブ列に出す favicon を拡張機能のページから読む。
 const reader = await ctx.newPage();
