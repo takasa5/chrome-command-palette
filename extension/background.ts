@@ -10,7 +10,9 @@ const paletteUrl = paletteUrlOf(chrome.runtime.id);
 // サイトが palette.html を読み込んで拡張機能を入れているか調べることはできない。
 const embedUrl = chrome.runtime.getURL("palette.html");
 
-// 今のページの上にパレットを開く。chrome:// などスクリプトを入れられないページでは、新しいタブで開く。
+// 今のページの上にパレットを開く。次のときは、新しいタブで開く。
+// - chrome:// など、スクリプトを入れられないページ
+// - アドレスバーなど、ページの外にフォーカスがあるとき。Chrome はページにフォーカスを奪わせないので、重ねても入力できない
 // パレットには一度だけ使える合言葉で開いたタブを渡し、他のサイトに埋め込まれたときは動かないようにする。
 chrome.commands.onCommand.addListener((command, tab) => void openPalette(command, tab));
 
@@ -21,16 +23,20 @@ async function openPalette(command: string, tab: chrome.tabs.Tab | undefined) {
   const key = `overlay:${token}`;
   // ページに重ねたパレットは localStorage が分けられることがあるので、テーマは URL で渡す。
   const [theme] = await Promise.all([getTheme(), chrome.storage.session.set({ [key]: tab.id })]);
+  const result = await runToggleOverlay(tab.id, [`${embedUrl}?overlay=${token}&theme=${theme}`, colorScheme(theme)]);
+  if (result === "opened") return;
+  await chrome.storage.session.remove(key);
+  if (result === "closed") return;
+  await chrome.tabs.create({ url: `${paletteUrl}?focus`, windowId: tab.windowId, index: tab.index + 1 });
+}
+
+// スクリプトを入れられないページでは "blocked" を返す。
+async function runToggleOverlay(tabId: number, args: Parameters<typeof toggleOverlay>) {
   try {
-    const [{ result }] = await chrome.scripting.executeScript({
-      target: { tabId: tab.id },
-      func: toggleOverlay,
-      args: [`${embedUrl}?overlay=${token}&theme=${theme}`, colorScheme(theme)],
-    });
-    if (result === "closed") await chrome.storage.session.remove(key);
+    const [{ result }] = await chrome.scripting.executeScript({ target: { tabId }, func: toggleOverlay, args });
+    return result;
   } catch {
-    await chrome.storage.session.remove(key);
-    await chrome.tabs.create({ url: `${paletteUrl}?focus`, windowId: tab.windowId, index: tab.index + 1 });
+    return "blocked";
   }
 }
 

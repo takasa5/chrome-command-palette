@@ -20,42 +20,42 @@ stateDiagram-v2
     s6 : フォルダ Docs・入力なし<br/>Tab / 何もしない
     s7 : フォルダ Docs・入力「specs」<br/>Tab / 何もしない
     s8 : フォルダ Docs / Specs・入力なし<br/>Tab / 何もしない
-    s9 : フォルダ Docs / Specs・入力「guide」<br/>ブックマークを選んで Ctrl+Enter / 何もしない<br/>Tab / 何もしない
-    s0 --> s6 : フォルダ名 + Enter
-    s6 --> s2 : Backspace
+    s9 : フォルダ Docs / Specs・入力「guide」<br/>Tab / 何もしない<br/>ブックマークを選んで Ctrl+Enter / 何もしない
+    s0 --> s4 : gh + Tab
     s0 --> s5 : グループに入れるコマンド + Enter
     s5 --> s0 : Backspace
-    s0 --> s4 : gh + Tab
+    s0 --> s6 : フォルダ名 + Enter
     s0 --> s3 : Tab
-    s3 --> s5 : グループに入れるコマンド + Enter
     s4 --> s1 : Backspace
-    s6 --> s8 : フォルダ名 + Enter
-    s2 --> s5 : グループに入れるコマンド + Enter
-    s1 --> s0 : 入力を消す
-    s8 --> s9 : ブックマークを選んで Ctrl+Enter
-    s3 --> s0 : Backspace
-    s2 --> s6 : フォルダ名 + Enter
-    s1 --> s5 : グループに入れるコマンド + Enter
-    s8 --> s7 : Backspace
-    s7 --> s6 : 入力を消す
     s1 --> s4 : gh + Tab
-    s2 --> s0 : 入力を消す
-    s7 --> s8 : フォルダ名 + Enter
-    s9 --> s8 : 入力を消す
+    s3 --> s5 : グループに入れるコマンド + Enter
+    s3 --> s0 : Backspace
+    s6 --> s8 : フォルダ名 + Enter
+    s1 --> s0 : 入力を消す
+    s6 --> s2 : Backspace
     s2 --> s4 : gh + Tab
     s1 --> s6 : フォルダ名 + Enter
+    s2 --> s6 : フォルダ名 + Enter
+    s8 --> s9 : ブックマークを選んで Ctrl+Enter
+    s9 --> s8 : 入力を消す
+    s2 --> s0 : 入力を消す
+    s8 --> s7 : Backspace
+    s1 --> s5 : グループに入れるコマンド + Enter
+    s2 --> s5 : グループに入れるコマンド + Enter
+    s7 --> s8 : フォルダ名 + Enter
+    s7 --> s6 : 入力を消す
   }
-  s2 --> closed : 履歴を選んで Enter
-  s0 --> closed : タブを選んで Enter
-  s4 --> closed : 検索語 + Enter
-  s5 --> closed : グループ名 + Enter
   s0 --> closed : 履歴を選んで Enter
-  s1 --> closed : 履歴を選んで Enter
+  s4 --> closed : 検索語 + Enter
+  s0 --> closed : タブを選んで Enter
   s8 --> closed : ブックマークを選んで Enter
+  s5 --> closed : グループ名 + Enter
   s1 --> closed : タブを選んで Enter
   s2 --> closed : タブを選んで Enter
+  s2 --> closed : 履歴を選んで Enter
   s9 --> closed : ブックマークを選んで Enter
-  closed --> s0 : Cmd+T / Cmd+Shift+S
+  s1 --> closed : 履歴を選んで Enter
+  closed --> s0 : Cmd+T / Cmd+Shift+S / アドレスバーから Cmd+Shift+S
   開いている --> closed : Esc
 ```
 
@@ -63,6 +63,7 @@ stateDiagram-v2
 | --- | --- | --- | --- |
 | 閉じている | Cmd+T | 入力なし |  |
 | 閉じている | Cmd+Shift+S | 入力なし |  |
+| 閉じている | アドレスバーから Cmd+Shift+S | 入力なし |  |
 | 入力なし | フォルダ名 + Enter | フォルダ Docs・入力なし |  |
 | 入力なし | Tab | コマンドに絞り込み・入力なし |  |
 | 入力なし | gh + Tab | サイト内検索 gh・入力なし |  |
@@ -117,4 +118,4 @@ stateDiagram-v2
 | フォルダ Docs / Specs・入力「guide」 | Esc | 閉じている |  |
 | フォルダ Docs / Specs・入力「guide」 | ブックマークを選んで Enter | 閉じている |  |
 
-E2E では、上の遷移を開き方ごとにすべて通す 11 本の操作列（[paths.json](paths.json)、計 244 操作）を実物で再生する。
+E2E では、上の遷移を開き方ごとにすべて通す 11 本の操作列（[paths.json](paths.json)、計 241 操作）を実物で再生する。

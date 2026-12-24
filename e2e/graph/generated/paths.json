@@ -8,6 +8,20 @@
    "query": ""
   },
   {
+   "action": "openNewTab",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "escape",
+   "mode": "closed",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
    "action": "openOverlay",
    "mode": "overlay",
    "folders": [],
@@ -15,8 +29,106 @@
    "query": ""
   },
   {
+   "action": "openHistory",
+   "mode": "closed",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "openFromAddressBar",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "ignoredBackspace",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterSiteScope",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "gh",
+   "query": ""
+  },
+  {
+   "action": "ignoredTab",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "gh",
+   "query": ""
+  },
+  {
+   "action": "runSiteSearch",
+   "mode": "closed",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "openNewTab",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterCommandScope",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "commands",
+   "query": ""
+  },
+  {
+   "action": "escape",
+   "mode": "closed",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "openNewTab",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "openHistory",
+   "mode": "closed",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "openNewTab",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "switchTab",
+   "mode": "closed",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "openNewTab",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
    "action": "enterFolder",
-   "mode": "overlay",
+   "mode": "newTab",
    "folders": [
     "Docs"
    ],
@@ -25,7 +137,7 @@
   },
   {
    "action": "ignoredTab",
-   "mode": "overlay",
+   "mode": "newTab",
    "folders": [
     "Docs"
    ],
@@ -33,14 +145,26 @@
    "query": ""
   },
   {
-   "action": "exitFolder",
-   "mode": "overlay",
-   "folders": [],
+   "action": "enterFolder",
+   "mode": "newTab",
+   "folders": [
+    "Docs",
+    "Specs"
+   ],
    "scope": "none",
-   "query": "work"
+   "query": ""
   },
   {
-   "action": "openHistory",
+   "action": "escape",
+   "mode": "closed",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  }
+ ],
+ [
+  {
+   "action": "init",
    "mode": "closed",
    "folders": [],
    "scope": "none",
@@ -61,85 +185,29 @@
    "query": ""
   },
   {
-   "action": "ignoredTab",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "group",
-   "query": ""
-  },
-  {
    "action": "exitScope",
    "mode": "newTab",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterCommandScope",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "commands",
-   "query": ""
-  },
-  {
-   "action": "ignoredTab",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "commands",
-   "query": ""
-  },
-  {
-   "action": "enterGroupScope",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "group",
-   "query": ""
-  },
-  {
-   "action": "escape",
-   "mode": "closed",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openOverlay",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "switchTab",
-   "mode": "closed",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openOverlay",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterGroupScope",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "group",
-   "query": ""
-  },
-  {
-   "action": "exitScope",
-   "mode": "overlay",
    "folders": [],
    "scope": "none",
    "query": ""
   },
   {
    "action": "enterSiteScope",
-   "mode": "overlay",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "gh",
+   "query": ""
+  },
+  {
+   "action": "exitScope",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": "gh"
+  },
+  {
+   "action": "enterSiteScope",
+   "mode": "newTab",
    "folders": [],
    "scope": "gh",
    "query": ""
@@ -150,15 +218,6 @@
    "folders": [],
    "scope": "none",
    "query": ""
-  }
- ],
- [
-  {
-   "action": "init",
-   "mode": "closed",
-   "folders": [],
-   "scope": "none",
-   "query": ""
   },
   {
    "action": "openOverlay",
@@ -168,49 +227,21 @@
    "query": ""
   },
   {
-   "action": "escape",
-   "mode": "closed",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openOverlay",
+   "action": "enterGroupScope",
    "mode": "overlay",
    "folders": [],
-   "scope": "none",
+   "scope": "group",
    "query": ""
   },
   {
-   "action": "enterCommandScope",
+   "action": "ignoredTab",
    "mode": "overlay",
    "folders": [],
-   "scope": "commands",
+   "scope": "group",
    "query": ""
   },
   {
-   "action": "escape",
-   "mode": "closed",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openOverlay",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openHistory",
-   "mode": "closed",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openOverlay",
+   "action": "exitScope",
    "mode": "overlay",
    "folders": [],
    "scope": "none",
@@ -240,201 +271,14 @@
    "query": ""
   },
   {
-   "action": "openNewTab",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterFolder",
-   "mode": "newTab",
-   "folders": [
-    "Docs"
-   ],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "exitFolder",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "none",
-   "query": "work"
-  },
-  {
-   "action": "openHistory",
-   "mode": "closed",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openNewTab",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "escape",
-   "mode": "closed",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openNewTab",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "ignoredBackspace",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openHistory",
-   "mode": "closed",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  }
- ],
- [
-  {
-   "action": "init",
-   "mode": "closed",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openNewTab",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterSiteScope",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "gh",
-   "query": ""
-  },
-  {
-   "action": "runSiteSearch",
-   "mode": "closed",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openNewTab",
-   "mode": "newTab",
+   "action": "openOverlay",
+   "mode": "overlay",
    "folders": [],
    "scope": "none",
    "query": ""
   },
   {
    "action": "switchTab",
-   "mode": "closed",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openOverlay",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterFolder",
-   "mode": "overlay",
-   "folders": [
-    "Docs"
-   ],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterFolder",
-   "mode": "overlay",
-   "folders": [
-    "Docs",
-    "Specs"
-   ],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "ignoredTab",
-   "mode": "overlay",
-   "folders": [
-    "Docs",
-    "Specs"
-   ],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openBookmark",
-   "mode": "closed",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openOverlay",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterGroupScope",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "group",
-   "query": ""
-  },
-  {
-   "action": "ignoredTab",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "group",
-   "query": ""
-  },
-  {
-   "action": "groupTab",
-   "mode": "closed",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openOverlay",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterGroupScope",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "group",
-   "query": ""
-  },
-  {
-   "action": "escape",
    "mode": "closed",
    "folders": [],
    "scope": "none",
@@ -460,6 +304,20 @@
    "folders": [],
    "scope": "none",
    "query": ""
+  },
+  {
+   "action": "openOverlay",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "escape",
+   "mode": "closed",
+   "folders": [],
+   "scope": "none",
+   "query": ""
   }
  ],
  [
@@ -478,77 +336,7 @@
    "query": ""
   },
   {
-   "action": "enterSiteScope",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "gh",
-   "query": ""
-  },
-  {
-   "action": "exitScope",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": "gh"
-  },
-  {
-   "action": "escape",
-   "mode": "closed",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openOverlay",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterSiteScope",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "gh",
-   "query": ""
-  },
-  {
-   "action": "ignoredTab",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "gh",
-   "query": ""
-  },
-  {
-   "action": "exitScope",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": "gh"
-  },
-  {
-   "action": "openHistory",
-   "mode": "closed",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openOverlay",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
    "action": "enterCommandScope",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "commands",
-   "query": ""
-  },
-  {
-   "action": "ignoredTab",
    "mode": "overlay",
    "folders": [],
    "scope": "commands",
@@ -562,44 +350,7 @@
    "query": ""
   },
   {
-   "action": "exitScope",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterCommandScope",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "commands",
-   "query": ""
-  },
-  {
-   "action": "exitScope",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterFolder",
-   "mode": "overlay",
-   "folders": [
-    "Docs"
-   ],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "exitFolder",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": "work"
-  },
-  {
-   "action": "switchTab",
+   "action": "escape",
    "mode": "closed",
    "folders": [],
    "scope": "none",
@@ -610,6 +361,13 @@
    "mode": "newTab",
    "folders": [],
    "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterCommandScope",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "commands",
    "query": ""
   },
   {
@@ -625,15 +383,6 @@
    "folders": [],
    "scope": "none",
    "query": ""
-  }
- ],
- [
-  {
-   "action": "init",
-   "mode": "closed",
-   "folders": [],
-   "scope": "none",
-   "query": ""
   },
   {
    "action": "openNewTab",
@@ -664,6 +413,20 @@
    "query": ""
   },
   {
+   "action": "ignoredTab",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "commands",
+   "query": ""
+  },
+  {
+   "action": "enterGroupScope",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "group",
+   "query": ""
+  },
+  {
    "action": "escape",
    "mode": "closed",
    "folders": [],
@@ -679,6 +442,168 @@
   },
   {
    "action": "enterFolder",
+   "mode": "newTab",
+   "folders": [
+    "Docs"
+   ],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "exitFolder",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": "work"
+  },
+  {
+   "action": "enterSiteScope",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "gh",
+   "query": ""
+  },
+  {
+   "action": "exitScope",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": "gh"
+  },
+  {
+   "action": "clearQuery",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterFolder",
+   "mode": "newTab",
+   "folders": [
+    "Docs"
+   ],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "escape",
+   "mode": "closed",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  }
+ ],
+ [
+  {
+   "action": "init",
+   "mode": "closed",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "openNewTab",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterGroupScope",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "group",
+   "query": ""
+  },
+  {
+   "action": "ignoredTab",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "group",
+   "query": ""
+  },
+  {
+   "action": "exitScope",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterSiteScope",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "gh",
+   "query": ""
+  },
+  {
+   "action": "exitScope",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": "gh"
+  },
+  {
+   "action": "enterFolder",
+   "mode": "newTab",
+   "folders": [
+    "Docs"
+   ],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterFolder",
+   "mode": "newTab",
+   "folders": [
+    "Docs",
+    "Specs"
+   ],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "openBookmarkInBackground",
+   "mode": "newTab",
+   "folders": [
+    "Docs",
+    "Specs"
+   ],
+   "scope": "none",
+   "query": "guide"
+  },
+  {
+   "action": "clearQuery",
+   "mode": "newTab",
+   "folders": [
+    "Docs",
+    "Specs"
+   ],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "ignoredTab",
+   "mode": "newTab",
+   "folders": [
+    "Docs",
+    "Specs"
+   ],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "exitFolder",
+   "mode": "newTab",
+   "folders": [
+    "Docs"
+   ],
+   "scope": "none",
+   "query": "specs"
+  },
+  {
+   "action": "clearQuery",
    "mode": "newTab",
    "folders": [
     "Docs"
@@ -704,125 +629,21 @@
    "query": ""
   },
   {
-   "action": "openNewTab",
-   "mode": "newTab",
+   "action": "openOverlay",
+   "mode": "overlay",
    "folders": [],
    "scope": "none",
    "query": ""
-  },
-  {
-   "action": "enterFolder",
-   "mode": "newTab",
-   "folders": [
-    "Docs"
-   ],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "ignoredTab",
-   "mode": "newTab",
-   "folders": [
-    "Docs"
-   ],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "escape",
-   "mode": "closed",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openNewTab",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterSiteScope",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "gh",
-   "query": ""
-  },
-  {
-   "action": "exitScope",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "none",
-   "query": "gh"
   },
   {
    "action": "enterGroupScope",
-   "mode": "newTab",
+   "mode": "overlay",
    "folders": [],
    "scope": "group",
    "query": ""
   },
   {
-   "action": "exitScope",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterSiteScope",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "gh",
-   "query": ""
-  },
-  {
-   "action": "escape",
-   "mode": "closed",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  }
- ],
- [
-  {
-   "action": "init",
-   "mode": "closed",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openNewTab",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterSiteScope",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "gh",
-   "query": ""
-  },
-  {
-   "action": "ignoredTab",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "gh",
-   "query": ""
-  },
-  {
-   "action": "exitScope",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "none",
-   "query": "gh"
-  },
-  {
-   "action": "switchTab",
+   "action": "groupTab",
    "mode": "closed",
    "folders": [],
    "scope": "none",
@@ -845,14 +666,7 @@
    "query": ""
   },
   {
-   "action": "exitFolder",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": "work"
-  },
-  {
-   "action": "enterFolder",
+   "action": "ignoredTab",
    "mode": "overlay",
    "folders": [
     "Docs"
@@ -861,101 +675,14 @@
    "query": ""
   },
   {
-   "action": "exitFolder",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": "work"
-  },
-  {
-   "action": "clearQuery",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
    "action": "enterFolder",
    "mode": "overlay",
    "folders": [
-    "Docs"
+    "Docs",
+    "Specs"
    ],
    "scope": "none",
    "query": ""
-  },
-  {
-   "action": "exitFolder",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": "work"
-  },
-  {
-   "action": "enterSiteScope",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "gh",
-   "query": ""
-  },
-  {
-   "action": "exitScope",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": "gh"
-  },
-  {
-   "action": "clearQuery",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterFolder",
-   "mode": "overlay",
-   "folders": [
-    "Docs"
-   ],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "exitFolder",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": "work"
-  },
-  {
-   "action": "enterGroupScope",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "group",
-   "query": ""
-  },
-  {
-   "action": "exitScope",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterFolder",
-   "mode": "overlay",
-   "folders": [
-    "Docs"
-   ],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "exitFolder",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": "work"
   },
   {
    "action": "escape",
@@ -1002,6 +729,34 @@
    "folders": [],
    "scope": "none",
    "query": "work"
+  },
+  {
+   "action": "escape",
+   "mode": "closed",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "openOverlay",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterSiteScope",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "gh",
+   "query": ""
+  },
+  {
+   "action": "exitScope",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": "gh"
   },
   {
    "action": "enterFolder",
@@ -1033,6 +788,37 @@
    "query": "guide"
   },
   {
+   "action": "clearQuery",
+   "mode": "overlay",
+   "folders": [
+    "Docs",
+    "Specs"
+   ],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "openBookmark",
+   "mode": "closed",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "openOverlay",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterSiteScope",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "gh",
+   "query": ""
+  },
+  {
    "action": "escape",
    "mode": "closed",
    "folders": [],
@@ -1041,6 +827,92 @@
   },
   {
    "action": "openOverlay",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterSiteScope",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "gh",
+   "query": ""
+  },
+  {
+   "action": "ignoredTab",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "gh",
+   "query": ""
+  },
+  {
+   "action": "exitScope",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": "gh"
+  },
+  {
+   "action": "enterGroupScope",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "group",
+   "query": ""
+  },
+  {
+   "action": "exitScope",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterCommandScope",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "commands",
+   "query": ""
+  },
+  {
+   "action": "ignoredTab",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "commands",
+   "query": ""
+  },
+  {
+   "action": "escape",
+   "mode": "closed",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  }
+ ],
+ [
+  {
+   "action": "init",
+   "mode": "closed",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "openOverlay",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterCommandScope",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "commands",
+   "query": ""
+  },
+  {
+   "action": "exitScope",
    "mode": "overlay",
    "folders": [],
    "scope": "none",
@@ -1075,255 +947,7 @@
    "query": "specs"
   },
   {
-   "action": "clearQuery",
-   "mode": "overlay",
-   "folders": [
-    "Docs"
-   ],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterFolder",
-   "mode": "overlay",
-   "folders": [
-    "Docs",
-    "Specs"
-   ],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "escape",
-   "mode": "closed",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openOverlay",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterSiteScope",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "gh",
-   "query": ""
-  },
-  {
-   "action": "exitScope",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": "gh"
-  },
-  {
-   "action": "switchTab",
-   "mode": "closed",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openOverlay",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterSiteScope",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "gh",
-   "query": ""
-  },
-  {
-   "action": "exitScope",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": "gh"
-  },
-  {
-   "action": "enterFolder",
-   "mode": "overlay",
-   "folders": [
-    "Docs"
-   ],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterFolder",
-   "mode": "overlay",
-   "folders": [
-    "Docs",
-    "Specs"
-   ],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openBookmarkInBackground",
-   "mode": "overlay",
-   "folders": [
-    "Docs",
-    "Specs"
-   ],
-   "scope": "none",
-   "query": "guide"
-  },
-  {
-   "action": "openBookmarkInBackground",
-   "mode": "overlay",
-   "folders": [
-    "Docs",
-    "Specs"
-   ],
-   "scope": "none",
-   "query": "guide"
-  },
-  {
-   "action": "clearQuery",
-   "mode": "overlay",
-   "folders": [
-    "Docs",
-    "Specs"
-   ],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openBookmarkInBackground",
-   "mode": "overlay",
-   "folders": [
-    "Docs",
-    "Specs"
-   ],
-   "scope": "none",
-   "query": "guide"
-  },
-  {
-   "action": "openBookmark",
-   "mode": "closed",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  }
- ],
- [
-  {
-   "action": "init",
-   "mode": "closed",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openOverlay",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterSiteScope",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "gh",
-   "query": ""
-  },
-  {
-   "action": "exitScope",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": "gh"
-  },
-  {
-   "action": "enterSiteScope",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "gh",
-   "query": ""
-  },
-  {
-   "action": "exitScope",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": "gh"
-  },
-  {
-   "action": "enterGroupScope",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "group",
-   "query": ""
-  },
-  {
-   "action": "exitScope",
-   "mode": "overlay",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterFolder",
-   "mode": "overlay",
-   "folders": [
-    "Docs"
-   ],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterFolder",
-   "mode": "overlay",
-   "folders": [
-    "Docs",
-    "Specs"
-   ],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openBookmarkInBackground",
-   "mode": "overlay",
-   "folders": [
-    "Docs",
-    "Specs"
-   ],
-   "scope": "none",
-   "query": "guide"
-  },
-  {
    "action": "ignoredTab",
-   "mode": "overlay",
-   "folders": [
-    "Docs",
-    "Specs"
-   ],
-   "scope": "none",
-   "query": "guide"
-  },
-  {
-   "action": "clearQuery",
-   "mode": "overlay",
-   "folders": [
-    "Docs",
-    "Specs"
-   ],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "exitFolder",
    "mode": "overlay",
    "folders": [
     "Docs"
@@ -1346,20 +970,46 @@
    "query": ""
   },
   {
-   "action": "enterFolder",
+   "action": "enterSiteScope",
    "mode": "newTab",
-   "folders": [
-    "Docs"
-   ],
+   "folders": [],
+   "scope": "gh",
+   "query": ""
+  },
+  {
+   "action": "exitScope",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": "gh"
+  },
+  {
+   "action": "switchTab",
+   "mode": "closed",
+   "folders": [],
    "scope": "none",
    "query": ""
   },
   {
-   "action": "exitFolder",
+   "action": "openNewTab",
    "mode": "newTab",
    "folders": [],
    "scope": "none",
-   "query": "work"
+   "query": ""
+  },
+  {
+   "action": "enterSiteScope",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "gh",
+   "query": ""
+  },
+  {
+   "action": "exitScope",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": "gh"
   },
   {
    "action": "enterGroupScope",
@@ -1376,66 +1026,18 @@
    "query": ""
   },
   {
-   "action": "enterFolder",
+   "action": "enterSiteScope",
    "mode": "newTab",
-   "folders": [
-    "Docs"
-   ],
-   "scope": "none",
+   "folders": [],
+   "scope": "gh",
    "query": ""
   },
   {
-   "action": "exitFolder",
+   "action": "exitScope",
    "mode": "newTab",
    "folders": [],
    "scope": "none",
-   "query": "work"
-  },
-  {
-   "action": "enterFolder",
-   "mode": "newTab",
-   "folders": [
-    "Docs"
-   ],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "exitFolder",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "none",
-   "query": "work"
-  },
-  {
-   "action": "ignoredTab",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "none",
-   "query": "work"
-  },
-  {
-   "action": "clearQuery",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterFolder",
-   "mode": "newTab",
-   "folders": [
-    "Docs"
-   ],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "exitFolder",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "none",
-   "query": "work"
+   "query": "gh"
   },
   {
    "action": "escape",
@@ -1459,66 +1061,6 @@
    "folders": [],
    "scope": "none",
    "query": ""
-  },
-  {
-   "action": "enterFolder",
-   "mode": "newTab",
-   "folders": [
-    "Docs"
-   ],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "exitFolder",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "none",
-   "query": "work"
-  },
-  {
-   "action": "switchTab",
-   "mode": "closed",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openNewTab",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterFolder",
-   "mode": "newTab",
-   "folders": [
-    "Docs"
-   ],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "exitFolder",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "none",
-   "query": "work"
-  },
-  {
-   "action": "enterSiteScope",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "gh",
-   "query": ""
-  },
-  {
-   "action": "exitScope",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "none",
-   "query": "gh"
   },
   {
    "action": "enterSiteScope",
@@ -1558,17 +1100,53 @@
    "query": ""
   },
   {
+   "action": "exitFolder",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": "work"
+  },
+  {
    "action": "enterFolder",
    "mode": "newTab",
    "folders": [
-    "Docs",
-    "Specs"
+    "Docs"
    ],
    "scope": "none",
    "query": ""
   },
   {
-   "action": "escape",
+   "action": "exitFolder",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": "work"
+  },
+  {
+   "action": "clearQuery",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterFolder",
+   "mode": "newTab",
+   "folders": [
+    "Docs"
+   ],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "exitFolder",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": "work"
+  },
+  {
+   "action": "switchTab",
    "mode": "closed",
    "folders": [],
    "scope": "none",
@@ -1580,6 +1158,128 @@
    "folders": [],
    "scope": "none",
    "query": ""
+  },
+  {
+   "action": "enterFolder",
+   "mode": "newTab",
+   "folders": [
+    "Docs"
+   ],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "exitFolder",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": "work"
+  },
+  {
+   "action": "openHistory",
+   "mode": "closed",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "openNewTab",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterFolder",
+   "mode": "newTab",
+   "folders": [
+    "Docs"
+   ],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "exitFolder",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": "work"
+  },
+  {
+   "action": "enterGroupScope",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "group",
+   "query": ""
+  },
+  {
+   "action": "exitScope",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterFolder",
+   "mode": "newTab",
+   "folders": [
+    "Docs"
+   ],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "exitFolder",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": "work"
+  },
+  {
+   "action": "escape",
+   "mode": "closed",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  }
+ ],
+ [
+  {
+   "action": "init",
+   "mode": "closed",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "openNewTab",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterFolder",
+   "mode": "newTab",
+   "folders": [
+    "Docs"
+   ],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "exitFolder",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": "work"
+  },
+  {
+   "action": "ignoredTab",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": "work"
   },
   {
    "action": "enterFolder",
@@ -1611,7 +1311,363 @@
    "query": "guide"
   },
   {
+   "action": "ignoredTab",
+   "mode": "newTab",
+   "folders": [
+    "Docs",
+    "Specs"
+   ],
+   "scope": "none",
+   "query": "guide"
+  },
+  {
    "action": "escape",
+   "mode": "closed",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "openOverlay",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterFolder",
+   "mode": "overlay",
+   "folders": [
+    "Docs"
+   ],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterFolder",
+   "mode": "overlay",
+   "folders": [
+    "Docs",
+    "Specs"
+   ],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "ignoredTab",
+   "mode": "overlay",
+   "folders": [
+    "Docs",
+    "Specs"
+   ],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "openBookmarkInBackground",
+   "mode": "overlay",
+   "folders": [
+    "Docs",
+    "Specs"
+   ],
+   "scope": "none",
+   "query": "guide"
+  },
+  {
+   "action": "ignoredTab",
+   "mode": "overlay",
+   "folders": [
+    "Docs",
+    "Specs"
+   ],
+   "scope": "none",
+   "query": "guide"
+  },
+  {
+   "action": "openBookmarkInBackground",
+   "mode": "overlay",
+   "folders": [
+    "Docs",
+    "Specs"
+   ],
+   "scope": "none",
+   "query": "guide"
+  },
+  {
+   "action": "openBookmark",
+   "mode": "closed",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "openOverlay",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterFolder",
+   "mode": "overlay",
+   "folders": [
+    "Docs"
+   ],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "exitFolder",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": "work"
+  },
+  {
+   "action": "clearQuery",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterFolder",
+   "mode": "overlay",
+   "folders": [
+    "Docs"
+   ],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "exitFolder",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": "work"
+  },
+  {
+   "action": "enterSiteScope",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "gh",
+   "query": ""
+  },
+  {
+   "action": "exitScope",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": "gh"
+  },
+  {
+   "action": "escape",
+   "mode": "closed",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  }
+ ],
+ [
+  {
+   "action": "init",
+   "mode": "closed",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "openOverlay",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterFolder",
+   "mode": "overlay",
+   "folders": [
+    "Docs"
+   ],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "exitFolder",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": "work"
+  },
+  {
+   "action": "switchTab",
+   "mode": "closed",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "openOverlay",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterFolder",
+   "mode": "overlay",
+   "folders": [
+    "Docs"
+   ],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "exitFolder",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": "work"
+  },
+  {
+   "action": "enterGroupScope",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "group",
+   "query": ""
+  },
+  {
+   "action": "exitScope",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterFolder",
+   "mode": "overlay",
+   "folders": [
+    "Docs"
+   ],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "exitFolder",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": "work"
+  },
+  {
+   "action": "enterFolder",
+   "mode": "overlay",
+   "folders": [
+    "Docs"
+   ],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "exitFolder",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": "work"
+  },
+  {
+   "action": "openHistory",
+   "mode": "closed",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "openOverlay",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterSiteScope",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "gh",
+   "query": ""
+  },
+  {
+   "action": "exitScope",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": "gh"
+  },
+  {
+   "action": "switchTab",
+   "mode": "closed",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "openOverlay",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterSiteScope",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "gh",
+   "query": ""
+  },
+  {
+   "action": "exitScope",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": "gh"
+  },
+  {
+   "action": "enterSiteScope",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "gh",
+   "query": ""
+  },
+  {
+   "action": "exitScope",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": "gh"
+  },
+  {
+   "action": "clearQuery",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterSiteScope",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "gh",
+   "query": ""
+  },
+  {
+   "action": "exitScope",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": "gh"
+  },
+  {
+   "action": "openHistory",
    "mode": "closed",
    "folders": [],
    "scope": "none",
@@ -1653,35 +1709,6 @@
    "query": ""
   },
   {
-   "action": "exitFolder",
-   "mode": "newTab",
-   "folders": [
-    "Docs"
-   ],
-   "scope": "none",
-   "query": "specs"
-  },
-  {
-   "action": "enterFolder",
-   "mode": "newTab",
-   "folders": [
-    "Docs",
-    "Specs"
-   ],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "ignoredTab",
-   "mode": "newTab",
-   "folders": [
-    "Docs",
-    "Specs"
-   ],
-   "scope": "none",
-   "query": ""
-  },
-  {
    "action": "openBookmarkInBackground",
    "mode": "newTab",
    "folders": [
@@ -1690,26 +1717,6 @@
    ],
    "scope": "none",
    "query": "guide"
-  },
-  {
-   "action": "openBookmarkInBackground",
-   "mode": "newTab",
-   "folders": [
-    "Docs",
-    "Specs"
-   ],
-   "scope": "none",
-   "query": "guide"
-  },
-  {
-   "action": "clearQuery",
-   "mode": "newTab",
-   "folders": [
-    "Docs",
-    "Specs"
-   ],
-   "scope": "none",
-   "query": ""
   },
   {
    "action": "openBookmarkInBackground",
@@ -1736,69 +1743,6 @@
    "query": ""
   },
   {
-   "action": "enterSiteScope",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "gh",
-   "query": ""
-  },
-  {
-   "action": "exitScope",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "none",
-   "query": "gh"
-  },
-  {
-   "action": "clearQuery",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterSiteScope",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "gh",
-   "query": ""
-  },
-  {
-   "action": "exitScope",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "none",
-   "query": "gh"
-  },
-  {
-   "action": "escape",
-   "mode": "closed",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openNewTab",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterSiteScope",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "gh",
-   "query": ""
-  },
-  {
-   "action": "exitScope",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "none",
-   "query": "gh"
-  },
-  {
    "action": "enterFolder",
    "mode": "newTab",
    "folders": [
@@ -1809,36 +1753,6 @@
   },
   {
    "action": "enterFolder",
-   "mode": "newTab",
-   "folders": [
-    "Docs",
-    "Specs"
-   ],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openBookmarkInBackground",
-   "mode": "newTab",
-   "folders": [
-    "Docs",
-    "Specs"
-   ],
-   "scope": "none",
-   "query": "guide"
-  },
-  {
-   "action": "ignoredTab",
-   "mode": "newTab",
-   "folders": [
-    "Docs",
-    "Specs"
-   ],
-   "scope": "none",
-   "query": "guide"
-  },
-  {
-   "action": "clearQuery",
    "mode": "newTab",
    "folders": [
     "Docs",
@@ -1855,6 +1769,110 @@
    ],
    "scope": "none",
    "query": "specs"
+  },
+  {
+   "action": "escape",
+   "mode": "closed",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "openNewTab",
+   "mode": "newTab",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterFolder",
+   "mode": "newTab",
+   "folders": [
+    "Docs"
+   ],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterFolder",
+   "mode": "newTab",
+   "folders": [
+    "Docs",
+    "Specs"
+   ],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "exitFolder",
+   "mode": "newTab",
+   "folders": [
+    "Docs"
+   ],
+   "scope": "none",
+   "query": "specs"
+  },
+  {
+   "action": "ignoredTab",
+   "mode": "newTab",
+   "folders": [
+    "Docs"
+   ],
+   "scope": "none",
+   "query": "specs"
+  },
+  {
+   "action": "enterFolder",
+   "mode": "newTab",
+   "folders": [
+    "Docs",
+    "Specs"
+   ],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "escape",
+   "mode": "closed",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "openOverlay",
+   "mode": "overlay",
+   "folders": [],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterFolder",
+   "mode": "overlay",
+   "folders": [
+    "Docs"
+   ],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "enterFolder",
+   "mode": "overlay",
+   "folders": [
+    "Docs",
+    "Specs"
+   ],
+   "scope": "none",
+   "query": ""
+  },
+  {
+   "action": "openBookmarkInBackground",
+   "mode": "overlay",
+   "folders": [
+    "Docs",
+    "Specs"
+   ],
+   "scope": "none",
+   "query": "guide"
   },
   {
    "action": "escape",
@@ -1908,50 +1926,8 @@
    "query": "specs"
   },
   {
-   "action": "ignoredTab",
-   "mode": "overlay",
-   "folders": [
-    "Docs"
-   ],
-   "scope": "none",
-   "query": "specs"
-  },
-  {
    "action": "enterFolder",
    "mode": "overlay",
-   "folders": [
-    "Docs",
-    "Specs"
-   ],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openBookmark",
-   "mode": "closed",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "openNewTab",
-   "mode": "newTab",
-   "folders": [],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterFolder",
-   "mode": "newTab",
-   "folders": [
-    "Docs"
-   ],
-   "scope": "none",
-   "query": ""
-  },
-  {
-   "action": "enterFolder",
-   "mode": "newTab",
    "folders": [
     "Docs",
     "Specs"
@@ -1961,16 +1937,7 @@
   },
   {
    "action": "exitFolder",
-   "mode": "newTab",
-   "folders": [
-    "Docs"
-   ],
-   "scope": "none",
-   "query": "specs"
-  },
-  {
-   "action": "ignoredTab",
-   "mode": "newTab",
+   "mode": "overlay",
    "folders": [
     "Docs"
    ],
@@ -1979,7 +1946,7 @@
   },
   {
    "action": "clearQuery",
-   "mode": "newTab",
+   "mode": "overlay",
    "folders": [
     "Docs"
    ],

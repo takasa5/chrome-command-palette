@@ -34,6 +34,8 @@ module palette {
   action openNewTab = all { mode == "closed", start("newTab") }
   // Cmd+Shift+S で見ているページに重ねる
   action openOverlay = all { mode == "closed", start("overlay") }
+  // アドレスバーにフォーカスがあるときに Cmd+Shift+S を押すと、重ねずに新しいタブで開く
+  action openFromAddressBar = all { mode == "closed", start("newTab") }
 
   // ---- 画面の中の操作 ----
 
@@ -107,7 +109,7 @@ module palette {
   action groupTab = all { isOpen, scope == "group", reset }
 
   action step = any {
-    openNewTab, openOverlay,
+    openNewTab, openOverlay, openFromAddressBar,
     clearQuery, enterFolder, exitFolder, enterCommandScope, enterSiteScope, enterGroupScope, exitScope, openBookmarkInBackground,
     ignoredBackspace, ignoredTab,
     escape, switchTab, openHistory, openBookmark, runSiteSearch, groupTab,

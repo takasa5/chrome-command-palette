@@ -3,6 +3,7 @@ export const ACTIONS = {
   init: "始める",
   openNewTab: "Cmd+T",
   openOverlay: "Cmd+Shift+S",
+  openFromAddressBar: "アドレスバーから Cmd+Shift+S",
   clearQuery: "入力を消す",
   enterFolder: "フォルダ名 + Enter",
   exitFolder: "Backspace",
