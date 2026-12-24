@@ -72,6 +72,9 @@
   "kindOtherWindowTab": {
     "message": "Tab in Another Window"
   },
+  "kindSimilarTab": {
+    "message": "Similar Tab"
+  },
   "otherWindowHint": {
     "message": "Enter Go to Window / Shift+Enter $ACTION$",
     "placeholders": {
@@ -291,6 +294,9 @@
   },
   "sourcesLabel": {
     "message": "Show in palette results"
+  },
+  "similarTabsLabel": {
+    "message": "Find tabs by meaning"
   },
   "newWindowPinsLabel": {
     "message": "New Window also opens the current window's pinned tabs"

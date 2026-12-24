@@ -20,6 +20,7 @@ import { syncTheme } from "./theme.ts";
 import { USAGE_STORAGE_KEY, sortByUsage, usageKey, type Usage } from "./usage.ts";
 import { byId, errorMessage } from "./dom.ts";
 import { deleteSpace, loadSpaces, openSpace, spaceItems, type Space } from "./spaces.ts";
+import { addSimilarTabs, getSimilarTabsEnabled, similarCandidates, similarTabSearch } from "./similar-tabs.ts";
 
 const DEBOUNCE_MS = 80;
 const RECENT_TAB_COUNT = 5;
@@ -107,6 +108,11 @@ let spaces: Space[] = [];
 let commandSettings: Record<string, boolean> = {};
 // 候補に出す種類の、オンかオフか（sources.ts）。
 let sourceSettings: Record<string, boolean> = {};
+// 意味の近いタブを出す設定と、最後に見つけた意味の近いタブの ID。
+// 打鍵ごとに行が消えて出るちらつきを防ぐため、次の結果が届くまで前の ID を使う。
+let similarTabsEnabled = false;
+let similarTabIds: number[] = [];
+const searchSimilarTabs = similarTabSearch(() => new Worker("semantic-worker.js", { type: "module" }));
 // パレットで候補を選んだ記録。よく選ぶ候補を上に出すのに使う。
 let usage: Usage = {};
 const scopeIcons = new WeakMap<Scope, HTMLElement>();
@@ -184,12 +190,13 @@ function otherTabs() {
 // 設定画面で編集されたときに追いつけるよう、サイト内検索と一緒に読み直す。
 async function refreshScopes() {
   const settingKeys = COMMANDS.flatMap((command) => command.enabledBy ?? []);
-  [scopes, favorites, commandSettings, sourceSettings, spaces] = await Promise.all([
+  [scopes, favorites, commandSettings, sourceSettings, spaces, similarTabsEnabled] = await Promise.all([
     getEngines().then((engines) => engines.map((engine) => siteSearchScope(engine, t))),
     getFavorites(),
     chrome.storage.sync.get(settingKeys).then((stored) => withDefaults(stored, Object.fromEntries(settingKeys.map((key) => [key, true])))),
     getSourceSettings(),
     loadSpaces(),
+    getSimilarTabsEnabled(),
   ]);
   // キーワードを打ち終える前に読み込んでおき、ヒントと同時に出せるようにする。
   scopes.forEach((scope) => scopeIcon(scope, scope.findVisitedPage));
@@ -266,8 +273,9 @@ function isOtherWindowTab(item: Item): item is ItemOf<"tab"> {
 }
 
 function kindLabel(item: Item) {
-  if (!isOtherWindowTab(item)) return t(KIND_LABELS[item.kind]);
-  if (item.key !== selectedKey) return t("kindOtherWindowTab");
+  const similar = item.kind === "tab" && item.similar;
+  if (!isOtherWindowTab(item)) return t(similar ? "kindSimilarTab" : KIND_LABELS[item.kind]);
+  if (item.key !== selectedKey) return t(similar ? "kindSimilarTab" : "kindOtherWindowTab");
   return t("otherWindowHint", t(item.tab.pinned ? "otherWindowOpenHere" : "otherWindowMoveHere"));
 }
 
@@ -463,6 +471,7 @@ async function update({ keepSelection = false } = {}) {
     return;
   }
   if (!query.trim()) {
+    similarTabIds = [];
     results = emptyQueryResults();
     render();
     return;
@@ -470,7 +479,7 @@ async function update({ keepSelection = false } = {}) {
   // 手元にある候補（コマンド、タブ、読んでおいたブックマークと閉じたタブ、最近の履歴）は打鍵と同時に描く。
   // 打鍵ごとにブックマークや履歴の行がいったん消えて、すぐ戻るちらつきを防ぐ。Enter を素早く押しても待たされない。
   // 同じ入力の検索結果が手元にあれば、それも入れる。タブの変化で出し直すときに、選んだ履歴の行が消えないようにする。
-  const cached = historyCache?.query === query ? historyCache.pages : [];
+  const cached = cachedHistory(query);
   const shown = { bookmarks: loadedBookmarks, sessions: recentlyClosed, deviceTabs };
   results = rankLocal(query, cached);
   render();
@@ -492,15 +501,38 @@ async function update({ keepSelection = false } = {}) {
     results = rankLocal(query, cached);
     render();
   }
-  if (!showsSource(sourceSettings, "history")) return;
+  if (showsSource(sourceSettings, "history") && !(await updateHistory(query, seq))) return;
+  await updateSimilarTabs(query, seq);
+}
 
+function cachedHistory(query: string) {
+  return historyCache?.query === query ? historyCache.pages : [];
+}
+
+// 履歴を検索して候補を出し直す。待つ間に入力が変わっていたら、何もせずに false を返す。
+async function updateHistory(query: string, seq: number) {
   const history = await searchHistory(
     () => chrome.history.search({ text: query.trim(), startTime: 0, maxResults: BROWSER_RESULT_LIMIT }),
     () => seq === searchSeq,
   );
-  if (history === null || seq !== searchSeq) return;
+  if (history === null || seq !== searchSeq) return false;
   historyCache = { query, pages: withHistorySearchText(history) };
   results = rankLocal(query, history);
+  render();
+  return true;
+}
+
+function showsSimilarTabs() {
+  return similarTabsEnabled && showsSource(sourceSettings, "tabs");
+}
+
+// ほかの候補が出そろってから、少なければ意味の近いタブを探して下に足す。
+async function updateSimilarTabs(query: string, seq: number) {
+  if (!showsSimilarTabs()) return;
+  const found = await searchSimilarTabs(query, similarCandidates(results, otherTabs()));
+  if (seq !== searchSeq || found.join() === similarTabIds.join()) return;
+  similarTabIds = found;
+  results = rankLocal(query, cachedHistory(query));
   render();
 }
 
@@ -511,7 +543,7 @@ function rankLocal(query: string, history: chrome.history.HistoryItem[] = []) {
   const sources = filterSources({ t, commands: availableCommands(), favorites, tabs: otherTabs(), usage }, sourceSettings);
   const showsHistory = showsSource(sourceSettings, "history");
   const known = showsHistory ? matchHistory(query, [...(historyCache?.pages ?? []), ...recentHistory], BROWSER_RESULT_LIMIT) : [];
-  return rankResults(query, {
+  const ranked = rankResults(query, {
     ...sources,
     bookmarks: showsSource(sourceSettings, "bookmarks") ? loadedBookmarks : [],
     // パレット自身も「閉じたタブ」に記録される。新しいタブで開いても redirect.ts で移るので、拡張機能の URL で記録される。
@@ -520,6 +552,7 @@ function rankLocal(query: string, history: chrome.history.HistoryItem[] = []) {
     history: showsHistory ? visibleHistory([...known, ...history]) : [],
     spaces: spaceItems(query, spaces, t),
   });
+  return showsSimilarTabs() ? addSimilarTabs(ranked, otherTabs(), similarTabIds) : ranked;
 }
 
 // 読めなかったときは、検索の結果だけを出す。

@@ -72,6 +72,9 @@
   "kindOtherWindowTab": {
     "message": "別ウィンドウのタブ"
   },
+  "kindSimilarTab": {
+    "message": "意味の近いタブ"
+  },
   "otherWindowHint": {
     "message": "Enter そのウィンドウへ / Shift+Enter $ACTION$",
     "placeholders": {
@@ -291,6 +294,9 @@
   },
   "sourcesLabel": {
     "message": "パレットの候補に出すもの"
+  },
+  "similarTabsLabel": {
+    "message": "意味の近いタブも探す"
   },
   "newWindowPinsLabel": {
     "message": "New Window で今のウィンドウのピンも開く"

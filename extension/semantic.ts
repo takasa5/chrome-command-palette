@@ -1,0 +1,166 @@
+// 短い文の意味の近さを、端末の中だけで計算する。Chrome API に依存しない。
+// モデルは「語 → 意味を表す 256 個の数」の辞書で、文を語に区切り、語ごとの数を足し合わせたものを文の意味とする。
+// 辞書（semantic-model.bin）は scripts/semantic/build-model.ts で作る。約 50 万語を文字列のまま持つと
+// メモリを 200 MB ほど使うので、語はハッシュだけにし、数は 1 つ 2 ビットに縮めてある。
+
+const DIMENSIONS = 256;
+const VECTOR_BYTES = DIMENSIONS / 4;
+// 語ごとに、ハッシュ（4 + 2 バイト）、区切り方を決める点数、数の倍率、意味を表す数を持つ。
+const WORD_BYTES = 4 + 4 + 4 + 2 + VECTOR_BYTES;
+// 辞書を引く語の長さの上限。これより長い語は約 50 万語のうち 52 語だけで、記号の並びや連結された単語など、タイトルにまず出ないもの。
+const MAX_WORD_LENGTH = 32;
+// 辞書にない文字の点数は、辞書の一番低い点数からこれだけ下げる（元のモデルの区切り方と同じ）。
+const UNKNOWN_PENALTY = 10;
+// これより近いタブだけを出す。日本語と英語の見本で、正しい候補を残しつつ、無関係な候補がほとんど出ない値にした。
+const MIN_SIMILARITY = 0.25;
+const MAX_SIMILAR = 3;
+
+export interface Model {
+  // 語のハッシュ。小さい順に並び、ほかの配列も同じ順に並ぶ。
+  hashes: Uint32Array;
+  // 同じハッシュの別の語と取り違えないための、もう 1 つのハッシュ。
+  checks: Uint16Array;
+  scores: Float32Array;
+  scales: Float32Array;
+  vectors: Uint8Array;
+  unknownScore: number;
+}
+
+export function parseModel(buffer: ArrayBuffer): Model {
+  const words = buffer.byteLength / WORD_BYTES;
+  if (!Number.isInteger(words)) throw new Error("モデルのファイルが壊れている");
+  const scores = new Float32Array(buffer, words * 4, words);
+  return {
+    hashes: new Uint32Array(buffer, 0, words),
+    scores,
+    scales: new Float32Array(buffer, words * 8, words),
+    checks: new Uint16Array(buffer, words * 12, words),
+    vectors: new Uint8Array(buffer, words * 14),
+    unknownScore: scores.reduce((lowest, score) => Math.min(lowest, score)) - UNKNOWN_PENALTY,
+  };
+}
+
+// 1 文字ずつ足していけるハッシュ。文の中のすべての区間を、作り直さずに順に引けるようにする。
+interface HashState {
+  a: number;
+  b: number;
+}
+const startHash = (): HashState => ({ a: 0x811c9dc5, b: 0x9e3779b9 });
+
+function addToHash(state: HashState, code: number) {
+  state.a = Math.imul(state.a ^ code, 0x01000193);
+  const b = Math.imul(state.b ^ code, 0x85ebca6b);
+  state.b = b ^ (b >>> 13);
+}
+
+function finishHash({ a, b }: HashState) {
+  const mixed = Math.imul(a ^ (a >>> 16), 0xc2b2ae35);
+  return { hash: (mixed ^ (mixed >>> 15)) >>> 0, check: b >>> 16 };
+}
+
+export function hashWord(word: string) {
+  const state = startHash();
+  for (let i = 0; i < word.length; i++) addToHash(state, word.charCodeAt(i));
+  return finishHash(state);
+}
+
+// 辞書での語の番号。なければ -1。
+function findWord({ hashes, checks }: Model, state: HashState) {
+  const { hash, check } = finishHash(state);
+  let low = 0;
+  let high = hashes.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if (hashes[middle] < hash) low = middle + 1;
+    else high = middle;
+  }
+  for (let word = low; hashes[word] === hash; word++) {
+    if (checks[word] === check) return word;
+  }
+  return -1;
+}
+
+// 元のモデルと同じ形に文を揃える。辞書の語は、空白を ▁ で表し、記号を前後の語から離して作られている。
+export function normalizeText(text: string) {
+  const spaced = text
+    .normalize("NFKC")
+    // 制御文字は元のモデルと同じく捨てる。
+    .replace(/[\u0000-\u0008\u000b\u000e-\u001f\u007f]/g, "")
+    .replace(/[\u200b-\u200f\ufeff]/g, " ")
+    .replace(/[!-/:-@[-`{-~]/g, " $& ")
+    .trim()
+    .replace(/\s+/g, "▁");
+  return `▁${spaced}`;
+}
+
+// 文を辞書の語に区切り、語の番号を並べて返す。点数の合計が一番高い区切り方を選ぶ。辞書にない文字は飛ばす。
+export function splitWords(model: Model, text: string): number[] {
+  const normalized = normalizeText(text);
+  // paths[i] は、先頭から i 文字目までの一番よい区切り方。
+  const paths: ({ score: number; from: number; word: number } | undefined)[] = [];
+  const offer = (end: number, score: number, from: number, word: number) => {
+    const best = paths[end];
+    if (!best || score > best.score) paths[end] = { score, from, word };
+  };
+  let start = 0;
+  for (const character of normalized) {
+    const score = paths[start]?.score ?? 0;
+    const next = start + character.length;
+    const state = startHash();
+    // 辞書にない文字の点数はどの語より低いので、辞書の語で区切れるときは選ばれない。
+    offer(next, score + model.unknownScore, start, -1);
+    for (let end = start + 1; end <= Math.min(normalized.length, start + MAX_WORD_LENGTH); end++) {
+      addToHash(state, normalized.charCodeAt(end - 1));
+      const word = findWord(model, state);
+      if (word !== -1) offer(end, score + model.scores[word], start, word);
+    }
+    start = next;
+  }
+  const words: number[] = [];
+  for (let end = normalized.length; end > 0; ) {
+    const path = paths[end];
+    if (!path) break;
+    if (path.word !== -1) words.unshift(path.word);
+    end = path.from;
+  }
+  return words;
+}
+
+// 文の意味を表す、長さ 1 のベクトル。知っている語が 1 つもなければ、すべて 0 になる。
+export function embed(model: Model, text: string): Float32Array {
+  const sum = new Float32Array(DIMENSIONS);
+  for (const word of splitWords(model, text)) {
+    for (let i = 0; i < DIMENSIONS; i++) {
+      // 2 ビットの 0〜3 は、-1.5、-0.5、0.5、1.5 を表す。
+      const bits = (model.vectors[word * VECTOR_BYTES + (i >> 2)] >> ((i & 3) * 2)) & 3;
+      sum[i] += (bits - 1.5) * model.scales[word];
+    }
+  }
+  const length = Math.hypot(...sum);
+  return length === 0 ? sum : sum.map((value) => value / length);
+}
+
+function similarity(a: Float32Array, b: Float32Array) {
+  return a.reduce((sum, value, i) => sum + value * b[i], 0);
+}
+
+export interface TitledTab {
+  id: number;
+  title: string;
+}
+
+// 意味の近いタブの ID を、近い順に返す関数を作る。
+// タイトルのベクトルは打鍵ごとに作り直さないよう、次の検索まで持っておく。なくなったタイトルの分は捨てる。
+export function similarTabFinder(model: Model, toVector: (model: Model, text: string) => Float32Array = embed) {
+  let vectors = new Map<string, Float32Array>();
+  return (query: string, tabs: TitledTab[]): number[] => {
+    vectors = new Map(tabs.map(({ title }) => [title, vectors.get(title) ?? toVector(model, title)]));
+    const target = toVector(model, query);
+    return tabs
+      .map(({ id, title }) => ({ id, score: similarity(target, vectors.get(title) ?? target) }))
+      .filter(({ score }) => score >= MIN_SIMILARITY)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, MAX_SIMILAR)
+      .map(({ id }) => id);
+  };
+}

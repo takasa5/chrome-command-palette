@@ -31,7 +31,8 @@ export type Item =
   | (ItemBase & { kind: "command"; command: Command })
   | (ItemBase & { kind: "favorite"; url: string; favorite: Favorite })
   | (ItemBase & { kind: "space"; space: Space })
-  | (ItemBase & { kind: "tab"; tab: TabWithId })
+  // similar は、入力の語ではなくタイトルの意味の近さで出した行（similar-tabs.ts）。
+  | (ItemBase & { kind: "tab"; tab: TabWithId; similar?: boolean })
   | (ItemBase & { kind: "folder"; folder: FlatBookmark })
   | (ItemBase & { kind: "bookmark"; url: string; bookmarkId: string })
   | (ItemBase & { kind: "closedTab"; url: string; sessionId: string })

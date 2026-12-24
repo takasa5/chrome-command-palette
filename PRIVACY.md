@@ -12,7 +12,7 @@ The extension does not send any data to the developer or to third parties. It do
 
 | Data | Use |
 |---|---|
-| URLs and titles of open tabs | Show them as results, switch to the tab you choose, and run tab actions (close, pin, move, and so on) |
+| URLs and titles of open tabs | Show them as results, switch to the tab you choose, and run tab actions (close, pin, move, and so on). Also show tabs whose titles are similar in meaning to what you type (you can turn this off in settings). This is computed on your device with a model included in the extension, and the results are not stored |
 | Browsing history | Show pages that match what you type, and remove a page you choose from your history |
 | Bookmarks | Show bookmarks that match what you type or a folder name, bookmark the current page, and remove a bookmark you choose (or put it back) |
 | Reading list | Show it as results, add pages, and mark them as read |

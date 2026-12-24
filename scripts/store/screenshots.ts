@@ -23,6 +23,10 @@ const SITES: Record<string, { color: string; letter: string }> = {
   "nodejs.org": { color: "#5fa04e", letter: "N" },
   "caniuse.com": { color: "#c9502a", letter: "C" },
   "kubernetes.io": { color: "#326ce5", letter: "K" },
+  "tax.example": { color: "#1d4ed8", letter: "T" },
+  "recipe.example": { color: "#be123c", letter: "R" },
+  "guide.example": { color: "#15803d", letter: "G" },
+  "air.example": { color: "#0284c7", letter: "A" },
 };
 
 const OPEN_TABS: [url: string, title: string][] = [
@@ -38,26 +42,46 @@ const HISTORY: [url: string, title: string][] = [
   ["https://developer.mozilla.org/docs/Web/JavaScript", "JavaScript | MDN"],
 ];
 
-// 言語ごとの、ブックマークのフォルダ名、コマンドを探す語、台紙の説明。
+// 言語ごとの、ブックマークのフォルダ名、コマンドを探す語、意味の近いタブを探す語と開いておくタブ、台紙の説明。例はどの言語も同じ内容にする。
 const LANGS = {
   ja: {
     folders: { work: "仕事", frontend: "フロントエンド", libraries: "ライブラリ", backend: "バックエンド", infra: "インフラ" },
     command: "閉じる",
+    meaning: {
+      query: "旅行",
+      tabs: [
+        ["https://guide.example/", "京都の観光スポット 10 選"],
+        ["https://air.example/", "大阪行きの航空券を比較"],
+        ["https://tax.example/", "確定申告書等作成コーナー - 国税庁"],
+        ["https://recipe.example/", "鶏むね肉の人気レシピ"],
+      ],
+    },
     captions: [
       "タブ、ブックマーク、履歴をまとめて検索",
       "ブラウザの操作を日本語でも探して実行",
       "ブックマークをフォルダ階層でたどる",
       "キーワード + Tab でサイト内検索",
+      "うろ覚えでもタブが開ける",
     ],
   },
   en: {
     folders: { work: "Work", frontend: "Frontend", libraries: "Libraries", backend: "Backend", infra: "Infrastructure" },
     command: "close",
+    meaning: {
+      query: "travel",
+      tabs: [
+        ["https://guide.example/", "10 best places to visit in Kyoto"],
+        ["https://air.example/", "Cheap flights to Osaka"],
+        ["https://tax.example/", "File your income tax return online"],
+        ["https://recipe.example/", "Easy chicken dinner recipes"],
+      ],
+    },
     captions: [
       "Search tabs, bookmarks, and history at once",
       "Find and run browser actions",
       "Browse bookmarks by folder",
       "Keyword + Tab for site search",
+      "Find tabs by meaning, not exact words",
     ],
   },
 };
@@ -129,9 +153,9 @@ const stage = ({ shot, caption, keys }: { shot: string; caption: string; keys: s
 </div>`;
 
 async function capture(lang: keyof typeof LANGS) {
-  const { folders, command, captions } = LANGS[lang];
+  const { folders, command, meaning, captions } = LANGS[lang];
   const tree = bookmarkTree(folders);
-  const titles = new Map([...OPEN_TABS, ...HISTORY, ...collectUrls(tree)]);
+  const titles = new Map([...OPEN_TABS, ...HISTORY, ...collectUrls(tree), ...(meaning.tabs as [string, string][])]);
   const out = join(root, "docs", "store", lang);
 
   const fakeSite = (route: Route) => {
@@ -255,6 +279,16 @@ async function capture(lang: keyof typeof LANGS) {
     await settle(200);
     await palette.keyboard.type("playwright");
     await shoot(palette, ["Tab"]);
+
+    // 5. 意味の近いタブを探す。ほかの画面に写らないよう、タブはここで開く
+    for (const [url] of meaning.tabs) {
+      const page = await ctx.newPage();
+      await page.goto(url, { waitUntil: "load" });
+      await settle(150);
+    }
+    palette = await openPalette();
+    await palette.keyboard.type(meaning.query);
+    await shoot(palette, []);
   } finally {
     await ctx.close();
     rmSync(profile, { recursive: true, force: true });

@@ -704,7 +704,22 @@ body:has(> .options) {
   opacity: 0;
 }
 
+/* 意味の近いタブの図。入力の下に、意味の近いタブが並ぶ。オフにすると消える。 */
+/* 行がほかの図より多いので、中身に高さを合わせる */
+.similar-preview {
+  height: auto;
+}
+
+.similar-preview .similar {
+  transition: opacity 0.15s;
+}
+
+.similar-preview:not(.on) .similar {
+  opacity: 0;
+}
+
 /* お気に入りとサイト内検索の図。登録した最初の項目を、パレットの縮小版で見せる。 */
+.similar-preview,
 .favorites-preview,
 .site-search-preview {
   display: flex;

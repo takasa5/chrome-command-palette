@@ -2,12 +2,15 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { findMissingFiles, isPackageName, manifestReferences, selectPackageFiles, sourceReferences } from "../scripts/store/package-files.ts";
 
-test("selectPackageFiles は extension/ 直下のページとスクリプト、manifest.json、icons の PNG、_locales の文言だけを選ぶ", () => {
+test("selectPackageFiles は extension/ 直下のページとスクリプト、意味の近いタブを探すモデル、manifest.json、icons の PNG、_locales の文言だけを選ぶ", () => {
   const files = [
     "palette.js",
     "palette.html",
     "palette.css",
     "icon.svg",
+    "semantic-model.bin",
+    "semantic-model.LICENSE.txt",
+    "other.bin",
     "manifest.json",
     "icons/icon-128.png",
     "_locales/en/messages.json",
@@ -26,6 +29,8 @@ test("selectPackageFiles は extension/ 直下のページとスクリプト、m
     "palette.css",
     "palette.html",
     "palette.js",
+    "semantic-model.LICENSE.txt",
+    "semantic-model.bin",
   ]);
 });
 
@@ -58,7 +63,7 @@ test("sourceReferences は HTML の src と href を拾い、外部の URL は�
   assert.deepEqual(sourceReferences(html), ["redirect.js", "icon.svg"]);
 });
 
-test("sourceReferences は JS の import、files、url、getURL を拾い、クエリと先頭の ./ を落とす", () => {
+test("sourceReferences は JS の import、files、url、getURL、Worker、fetch を拾い、クエリと先頭の ./ を落とす", () => {
   const js = [
     `import { a } from "./search.js";`,
     `const m = await import("./translate.js");`,
@@ -70,9 +75,11 @@ test("sourceReferences は JS の import、files、url、getURL を拾い、ク�
     `chrome.runtime.getURL("/_favicon/");`,
     `chrome.tabs.create({ url: "https://mail.google.com/" });`,
     `const labels = { url: "URL" };`,
+    `new Worker("semantic-worker.js", { type: "module" });`,
+    `fetch("semantic-model.bin");`,
     `import { chromium } from "playwright-core";`,
   ].join("\n");
-  assert.deepEqual(sourceReferences(js), ["search.js", "playwright-core", "focus.js", "translate.js", "palette.html", "options.html", "translate-page.js", "offscreen.html"]);
+  assert.deepEqual(sourceReferences(js), ["search.js", "playwright-core", "focus.js", "translate.js", "palette.html", "options.html", "semantic-worker.js", "semantic-model.bin", "translate-page.js", "offscreen.html"]);
 });
 
 test("findMissingFiles は zip に入らない参照を重複なく返す", () => {

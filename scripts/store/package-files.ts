@@ -1,6 +1,6 @@
 // ストアに上げる zip に入れるファイルを決める。テストや開発用のファイルは入れない。
 
-// files は build/extension/ からの相対パス。拡張機能が読み込むのは、直下のページとスクリプト、manifest.json、icons/ の PNG、_locales/ の文言だけ。
+// files は build/extension/ からの相対パス。拡張機能が読み込むのは、直下のページとスクリプト、意味の近いタブを探すモデル、manifest.json、icons/ の PNG、_locales/ の文言だけ。
 // extension/ 直下に開発用のスクリプトを置くとそれもビルドされて入るので、開発用は extension/ の外に置く。
 export function selectPackageFiles(files: string[]) {
   return files
@@ -8,6 +8,8 @@ export function selectPackageFiles(files: string[]) {
       (file) =>
         file === "manifest.json" ||
         /^[^/]+\.(js|html|css|svg)$/.test(file) ||
+        // 意味の近いタブを探すモデルと、そのライセンス
+        /^semantic-model\.(bin|LICENSE\.txt)$/.test(file) ||
         /^icons\/[^/]+\.png$/.test(file) ||
         /^_locales\/[^/]+\/messages\.json$/.test(file),
     )
@@ -38,7 +40,7 @@ export function manifestReferences(manifest: Manifest) {
   ].filter((reference): reference is string => Boolean(reference));
 }
 
-// HTML の src と href、JS の import、files: [...]、url: "..."、getURL(...) が指す、拡張機能の中のファイル。
+// HTML の src と href、JS の import、files: [...]、url: "..."、getURL(...)、new Worker(...)、fetch(...) が指す、拡張機能の中のファイル。
 // palette.html?focus のような後ろの指定と、先頭の ./ や / は落とす。
 // import "playwright-core" のようなパッケージ名も返す。拡張機能では読み込めないので、isPackageName で見分けて止める。
 export function sourceReferences(text: string) {
@@ -48,6 +50,8 @@ export function sourceReferences(text: string) {
     /\bimport\s+"([^"]+)"/g,
     /\bimport\s*\(\s*"([^"]+)"\s*\)/g,
     /\bgetURL\(\s*"([^"]+)"/g,
+    /\bnew\s+Worker\(\s*"([^"]+)"/g,
+    /\bfetch\(\s*"([^"]+)"/g,
     /\bfiles:\s*\[\s*"([^"]+)"/g,
     // url: はタブやメニューの種類名にも使うので、拡張機能のページを指すものだけを見る。
     /\burl:\s*"([^"]+\.html(?:[?#][^"]*)?)"/g,

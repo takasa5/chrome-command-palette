@@ -31,9 +31,17 @@
     "reason": "空の URL は直後の url && で比べないので、集合に入っても結果は変わらない",
     "where": "extension/merge-windows.ts:19:30 (self?.tabs ?? []).filter((tab) => tab.pinned).map(pinUrl).… -> (self?.tabs ?? []).filter((tab) => tab.pinned).map(pinUrl)"
   },
+  "1fwopc1456p": {
+    "reason": "Float32Array の範囲外への書き込みは無視されるので、結果は変わらない",
+    "where": "extension/semantic.ts:133:21 i < DIMENSIONS -> i <= DIMENSIONS"
+  },
   "1hpjup62t0v": {
     "reason": "同じドメインどうしは次の比較で 1 を返し、V8 の安定ソートでは今の順のまま残る",
     "where": "extension/sort-tabs.ts:19:9 a.domain === b.domain -> false"
+  },
+  "1imzssu5tkg": {
+    "reason": "解決済みの Promise をもう一度解決しても何も起きないので、残しても結果は変わらない（メモリを空けるためだけに消す）",
+    "where": "extension/similar-tabs.ts:77:7 waiting.clear(); -> ;"
   },
   "1klhcc5iav": {
     "reason": "URL の protocol は必ず : で終わり、: を 1 つしか含まないので $ の有無で結果は変わらない",
@@ -63,6 +71,10 @@
     "reason": "比べる関数が正の値を返すと V8 のソートは今の順を保つので、足しても結果は変わらない",
     "where": "extension/usage.ts:64:42 a.index - b.index -> a.index + b.index"
   },
+  "26befm9k52f": {
+    "reason": "Worker は同じ番号に 2 度返事をしないので、残しても結果は変わらない（メモリを空けるためだけに消す）",
+    "where": "extension/similar-tabs.ts:72:7 waiting.delete(data.request); -> ;"
+  },
   "26z0mwi4zod": {
     "reason": "extra が空なら [...page, ...extra] は page と同じ点数になる（1 回だけ数えるための分岐）",
     "where": "extension/search.ts:245:17 extra.length > 0 -> extra.length >= 0"
@@ -90,6 +102,10 @@
   "5mvr0rs5t2": {
     "reason": "URL の protocol は必ず : で終わり、: を 1 つしか含まないので $ の有無で結果は変わらない",
     "where": "extension/tab-groups.ts:19:8 /^https?:$/ -> /^https?:/"
+  },
+  "7as7zd38mu": {
+    "reason": "0 文字目には区切り方がないので、end が 0 になった時点でどちらも抜ける",
+    "where": "extension/semantic.ts:120:37 end > 0 -> end >= 0"
   },
   "848g3qchy9": {
     "reason": "別名のないコマンドの既定値。中身は検索語がその文字列のときしか当たらないので結果は変わらない",
