@@ -48,7 +48,7 @@ Partner Center に入力する内容と、上げるファイルをまとめる�
 2. タブを閉じる、ピン留め、ミュートなどの操作を探して実行
 3. ブックマークをフォルダ階層でたどる
 4. キーワード + Tab でサイト内検索
-5. タイトルと違う言葉でも、意味の近いタブを探す（設定でオンにする）
+5. うろ覚えでもタブが開ける（設定でオンにする）
 
 **説明**:
 
@@ -78,7 +78,7 @@ Partner Center に入力する内容と、上げるファイルをまとめる�
 2. Find and run browser actions like closing, pinning, or muting tabs
 3. Browse bookmarks by folder from the keyboard
 4. Type a keyword and press Tab to search a site
-5. Find open tabs by meaning, not exact words (turn it on in settings)
+5. Find tabs you only half remember (turn it on in settings)
 
 **説明**:
 

@@ -65,7 +65,7 @@ const LANGS = {
       "ブラウザの操作を日本語でも探して実行",
       "ブックマークをフォルダ階層でたどる",
       "キーワード + Tab でサイト内検索",
-      "タイトルと違う言葉でも、意味でタブが見つかる",
+      "うろ覚えでもタブが開ける",
     ],
   },
   en: {
@@ -85,7 +85,7 @@ const LANGS = {
       "Find and run browser actions",
       "Browse bookmarks by folder",
       "Keyword + Tab for site search",
-      "Find tabs by meaning, not exact words",
+      "Find tabs you only half remember",
     ],
   },
 };
