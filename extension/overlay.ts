@@ -22,7 +22,8 @@ export function mergeBufferedKeys(keys: string[], typed: string) {
   return { value: text + typed, search: text !== "" || typed === "", submit };
 }
 
-// 開いていれば閉じる。パレットの iframe とは chrome.runtime のメッセージでやり取りし、ページからは偽装できないようにする。
+// 開いていれば閉じる。ページの外にフォーカスがあれば、何もせずに返す。
+// パレットの iframe とは chrome.runtime のメッセージでやり取りし、ページからは偽装できないようにする。
 // colorScheme は iframe の color-scheme。パレットのテーマと揃える（theme.ts の colorScheme）。
 declare global {
   interface Window {
@@ -36,6 +37,11 @@ export function toggleOverlay(src: string, colorScheme = "light dark") {
     window.__commandPalette.close();
     return "closed";
   }
+  // フォーカスのあった iframe が消えると（重ねたパレットを閉じた直後など）、ページにフォーカスが残っていても hasFocus は false になる。
+  // window.focus() で直してから判定する。アドレスバーにあるフォーカスは奪えないので、そのときは false のまま。
+  if (!document.hasFocus()) window.focus();
+  // 重ねてもフォーカスを移せないので、background.ts が新しいタブで開く。
+  if (!document.hasFocus()) return "unfocused";
 
   const html = document.documentElement;
   const active = document.activeElement;

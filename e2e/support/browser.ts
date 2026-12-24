@@ -60,6 +60,28 @@ export async function launch() {
 
   const extId = new URL(sw.url()).host;
 
+  // before になかったパレットのタブが現れ、候補が出るのを待つ。
+  async function waitForPalette(before: Set<Page>) {
+    const until = Date.now() + 10000;
+    let page: Page | undefined;
+    while (!(page = ctx.pages().find((p) => !before.has(p) && p.url().includes("palette.html?focus")))) {
+      if (Date.now() > until) throw new Error("新しいタブにパレットが開かない");
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    await page.waitForSelector("#results li");
+    return page;
+  }
+
+  // Cmd+Shift+S と同じ処理を起こす。ブラウザのショートカットは Playwright から押せないので、onCommand を直接起こす。
+  async function pressShortcut(page: Page) {
+    await page.bringToFront();
+    await sw.evaluate(async () => {
+      const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+      // dispatch は型にない、イベントを起こすための Chrome の内部のメソッド。
+      (chrome.commands.onCommand as unknown as { dispatch: (command: string, tab?: chrome.tabs.Tab) => void }).dispatch("open-palette", tab);
+    });
+  }
+
   return {
     ctx,
     sw,
@@ -75,25 +97,25 @@ export async function launch() {
     async openPalette(windowId?: number) {
       const before = new Set(ctx.pages());
       await sw.evaluate((windowId) => chrome.tabs.create(windowId === undefined ? {} : { windowId }), windowId);
-      const until = Date.now() + 10000;
-      let page: Page | undefined;
-      while (!(page = ctx.pages().find((p) => !before.has(p) && p.url().includes("palette.html?focus")))) {
-        if (Date.now() > until) throw new Error("新しいタブにパレットが開かない");
-        await new Promise((resolve) => setTimeout(resolve, 50));
-      }
-      await page.waitForSelector("#results li");
-      return page;
+      return waitForPalette(before);
     },
-    // Cmd+Shift+S と同じく page の上にパレットを重ねる。ブラウザのショートカットは Playwright から押せないので、onCommand を直接起こす。
+    // Cmd+Shift+S と同じく page の上にパレットを重ねる。
     // page は HOST_ORIGIN に置く（prepareExtension を参照）。
     async openOverlay(page: Page) {
+      await pressShortcut(page);
+      await page.waitForSelector("command-palette-overlay", { state: "attached" });
+    },
+    // アドレスバーにフォーカスがあるときに Cmd+Shift+S を押したのと同じく、新しいタブにパレットを開く。
+    // Playwright はページにいつもフォーカスがあるように見せるので、拡張機能から見える document.hasFocus だけを差し替える。
+    async openPaletteFromAddressBar(page: Page) {
       await page.bringToFront();
       await sw.evaluate(async () => {
         const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-        // dispatch は型にない、イベントを起こすための Chrome の内部のメソッド。
-        (chrome.commands.onCommand as unknown as { dispatch: (command: string, tab?: chrome.tabs.Tab) => void }).dispatch("open-palette", tab);
+        await chrome.scripting.executeScript({ target: { tabId: tab!.id! }, func: () => void (document.hasFocus = () => false) });
       });
-      await page.waitForSelector("command-palette-overlay", { state: "attached" });
+      const before = new Set(ctx.pages());
+      await pressShortcut(page);
+      return waitForPalette(before);
     },
     // 重ねたパレットの iframe。閉じた Shadow DOM の中にあるので、フレームの一覧から探す。
     async overlayFrame(page: Page): Promise<Frame> {

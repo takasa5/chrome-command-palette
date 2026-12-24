@@ -72,5 +72,19 @@ describe("例ベース", () => {
       const titles = (await browser.tabs()).map((tab) => tab.title);
       assert.ok(titles.includes("Keep Page"));
     });
+
+    test("アドレスバーにフォーカスがあるときは重ねずに隣のタブで開き、Esc で元のページへ戻る", async () => {
+      const host = await browser.openPage("Address Bar Page", HOST);
+      page = await browser.openPaletteFromAddressBar(host);
+
+      assert.equal(await overlayOpen(host), false);
+      const tabs = await browser.tabs();
+      const opened = tabs.findIndex((tab) => tab.active);
+      assert.equal(tabs[opened]?.url, page.url());
+      assert.equal(tabs[opened - 1]?.title, "Address Bar Page");
+
+      await pressToClose(page, "Escape");
+      assert.equal((await browser.activeTab()).title, "Address Bar Page");
+    });
   });
 });
