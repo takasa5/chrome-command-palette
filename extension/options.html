@@ -80,10 +80,11 @@
           <p class="saved" role="status" aria-live="polite" data-saved="similar-tabs"></p>
         </div>
         <div class="preview similar-preview" aria-hidden="true">
-          <!-- どの言語でも英語の例を出す。どれも、実際に travel で出るタイトル -->
+          <!-- どの言語でも英語の例を出す。1 件目は travel を含むので、設定にかかわらず出る。残りは意味が近くて出る -->
           <div class="mini-input"><svg class="i"><use href="#i-search" /></svg><span class="query">travel</span><span class="caret"></span></div>
-          <div class="mini-hit"><svg class="i"><use href="#i-tab" /></svg><span class="title">Weekend trip</span></div>
-          <div class="mini-hit"><svg class="i"><use href="#i-tab" /></svg><span class="title">Flight tickets</span></div>
+          <div class="mini-hit"><svg class="i"><use href="#i-tab" /></svg><span class="title">Travel checklist</span></div>
+          <div class="mini-hit similar"><svg class="i"><use href="#i-tab" /></svg><span class="title">Weekend trip</span></div>
+          <div class="mini-hit similar"><svg class="i"><use href="#i-tab" /></svg><span class="title">Flight tickets</span></div>
         </div>
       </section>
       <section>

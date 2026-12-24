@@ -705,11 +705,16 @@ body:has(> .options) {
 }
 
 /* 意味の近いタブの図。入力の下に、意味の近いタブが並ぶ。オフにすると消える。 */
-.similar-preview .mini-hit {
+/* 行がほかの図より多いので、中身に高さを合わせる */
+.similar-preview {
+  height: auto;
+}
+
+.similar-preview .similar {
   transition: opacity 0.15s;
 }
 
-.similar-preview:not(.on) .mini-hit {
+.similar-preview:not(.on) .similar {
   opacity: 0;
 }
 
