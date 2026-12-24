@@ -806,7 +806,9 @@ body:has(> .options) {
   cursor: pointer;
 }
 
+/* 行がほかの図より多いので、中身に高さを合わせる */
 .sources-preview {
+  height: auto;
   display: flex;
   flex-direction: column;
   justify-content: center;
