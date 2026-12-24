@@ -72,6 +72,9 @@
   "kindOtherWindowTab": {
     "message": "Tab in Another Window"
   },
+  "kindSimilarTab": {
+    "message": "Similar Tab"
+  },
   "otherWindowHint": {
     "message": "Enter Go to Window / Shift+Enter $ACTION$",
     "placeholders": {
@@ -291,6 +294,12 @@
   },
   "sourcesLabel": {
     "message": "Show in palette results"
+  },
+  "similarTabsLabel": {
+    "message": "Find tabs by meaning"
+  },
+  "similarTabsNote": {
+    "message": "When few results match, open tabs with a similar meaning appear below them, so “taxes” can find “File your income tax return”. Titles are compared on this device and never sent anywhere."
   },
   "newWindowPinsLabel": {
     "message": "New Window also opens the current window's pinned tabs"

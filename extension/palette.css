@@ -704,7 +704,27 @@ body:has(> .options) {
   opacity: 0;
 }
 
+/* 意味の近いタブの図。入力に当たった行の下に、意味の近いタブ（≈）が並ぶ。オフにすると消える。 */
+.similar-preview .mini-input > .mini-line,
+.similar-preview .mini-hit > .mini-line {
+  margin: 0;
+}
+
+.similar-preview .mini-hit > .mini-line {
+  margin-right: auto;
+  background: currentColor;
+}
+
+.similar-preview .mini-hit {
+  transition: opacity 0.15s;
+}
+
+.similar-preview:not(.on) .mini-hit {
+  opacity: 0;
+}
+
 /* お気に入りとサイト内検索の図。登録した最初の項目を、パレットの縮小版で見せる。 */
+.similar-preview,
 .favorites-preview,
 .site-search-preview {
   display: flex;

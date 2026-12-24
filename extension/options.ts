@@ -4,6 +4,7 @@ import { isJapanese, t } from "./i18n.ts";
 import { favoritePreview, formatHours, siteSearchPreview, staleTabsPreview } from "./options-preview.ts";
 import { createSavedNotice } from "./saved-notice.ts";
 import { formatEngines, getEngines, parseEngines, type SiteSearchEngine } from "./site-search.ts";
+import { getSimilarTabsEnabled } from "./similar-tabs.ts";
 import { getSourceSettings } from "./sources.ts";
 import { getStaleSettings } from "./stale-tabs.ts";
 import { getTheme, syncTheme } from "./theme.ts";
@@ -16,6 +17,7 @@ const staleEnabled = byId("stale-enabled", HTMLInputElement);
 const stalePinned = byId("stale-pinned", HTMLInputElement);
 const staleGrouped = byId("stale-grouped", HTMLInputElement);
 const newWindowPins = byId("new-window-pins", HTMLInputElement);
+const similarTabs = byId("similar-tabs", HTMLInputElement);
 const siteSearch = byId("site-search", HTMLTextAreaElement);
 const siteSearchErrors = byId("site-search-errors", HTMLElement);
 const favorites = byId("favorites", HTMLTextAreaElement);
@@ -25,6 +27,7 @@ const staleHoursError = byId("stale-hours-error", HTMLElement);
 const swatches = [...document.querySelectorAll<HTMLElement>("[data-theme-value]")];
 const stalePreview = bySelector(".stale-preview", HTMLElement);
 const pinsPreview = bySelector(".pins-preview", HTMLElement);
+const similarPreview = bySelector(".similar-preview", HTMLElement);
 const favoritesPreview = bySelector(".favorites-preview", HTMLElement);
 const siteSearchPreviewBox = bySelector(".site-search-preview", HTMLElement);
 const sourceSwitches = [...document.querySelectorAll<HTMLInputElement>("#sources [data-source]")];
@@ -102,6 +105,11 @@ function drawPins() {
   pinsPreview.classList.toggle("on", newWindowPins.checked);
 }
 
+// オフのときは、意味の近いタブの行を図から消す。
+function drawSimilarTabs() {
+  similarPreview.classList.toggle("on", similarTabs.checked);
+}
+
 // 登録がないときは、図を空にせず、見本を薄く出す。
 function drawFavorites(list: Favorite[]) {
   const preview = favoritePreview(list);
@@ -149,6 +157,7 @@ input.value = String(staleSettings.staleHours);
 stalePinned.checked = staleSettings.staleIncludePinned;
 staleGrouped.checked = staleSettings.staleIncludeGrouped;
 newWindowPins.checked = await getNewWindowPins();
+similarTabs.checked = await getSimilarTabsEnabled();
 const sourceSettings = await getSourceSettings();
 for (const checkbox of sourceSwitches) checkbox.checked = sourceSettings[dataOf(checkbox, "source")];
 siteSearch.value = formatEngines(savedEngines);
@@ -156,6 +165,7 @@ favorites.value = formatFavorites(await getFavorites());
 drawTheme();
 drawStaleTabs();
 drawPins();
+drawSimilarTabs();
 drawSources();
 drawSiteSearch(savedEngines);
 
@@ -177,6 +187,11 @@ for (const checkbox of sourceSwitches) {
     saved("sources", chrome.storage.sync.set({ [dataOf(checkbox, "source")]: checkbox.checked })).catch(console.error);
   });
 }
+
+similarTabs.addEventListener("change", () => {
+  drawSimilarTabs();
+  saved("similar-tabs", chrome.storage.sync.set({ similarTabs: similarTabs.checked })).catch(console.error);
+});
 
 newWindowPins.addEventListener("change", () => {
   drawPins();

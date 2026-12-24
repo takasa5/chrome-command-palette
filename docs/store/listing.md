@@ -8,7 +8,7 @@
 |---|---|---|
 | パッケージ | `command-palette-<version>.zip` | GitHub のリリース `v<version>` に添付されたものを落とす（下の「GitHub のリリース」） |
 | アイコン（128×128） | `extension/icons/icon-128.png` | `npm run icons`（`extension/icon.svg` から作る） |
-| スクリーンショット（1280×800） | `docs/store/<lang>/screenshot-1.png` 〜 `screenshot-4.png` | `npm run store-assets` |
+| スクリーンショット（1280×800） | `docs/store/<lang>/screenshot-1.png` 〜 `screenshot-5.png` | `npm run store-assets` |
 | 小さいプロモーション タイル（440×280） | `docs/store/<lang>/promo-small.png` | `npm run store-assets` |
 
 スクリーンショットとタイルは、日本語（`ja/`）と英語（`en/`）で文言が違う。ダッシュボードで言語ごとに上げられるなら、その言語のものを上げる。1 組しか上げられないときは英語のものを上げる。
@@ -48,6 +48,7 @@ Arc の名前は説明の中で 1 回だけ出し、関係がないことを書�
 > Arc ブラウザのコマンドバーの操作感を、Chrome で使えるようにします（The Browser Company とは関係ありません）。
 >
 > ・開いているタブ、ブックマーク、閲覧履歴をまとめて検索し、Enter で移動
+> ・設定でオンにすると、入力した言葉がタイトルになくても、意味の近いタブを表示（端末の中だけで調べます）
 > ・タブを閉じる、ピン留め、ミュート、別ウィンドウへ移動などのブラウザ操作を、英語でも日本語でも検索して実行
 > ・ブックマークをフォルダ名で絞り込み、フォルダの中へ入ってたどる
 > ・Gmail やカレンダーなどのお気に入りを別名でも呼び出し、開いているタブがあればそこへ移動
@@ -75,6 +76,7 @@ Arc の名前は説明の中で 1 回だけ出し、関係がないことを書�
 > Brings the feel of Arc browser's command bar to Chrome. (Not affiliated with The Browser Company.)
 >
 > • Search open tabs, bookmarks, and history in one place, and press Enter to jump there
+> • Turn on meaning search in settings to find open tabs even when the title doesn't contain your words (runs entirely on your device)
 > • Find and run browser actions like closing, pinning, muting, or moving a tab to a new window
 > • Narrow bookmarks by folder name, and step into a folder to browse it
 > • Open Favorites like Gmail or Calendar by name or alias, and switch to the tab if it's already open
@@ -103,7 +105,7 @@ Arc の名前は説明の中で 1 回だけ出し、関係がないことを書�
 
 | 権限 | 理由 |
 |---|---|
-| `tabs` | 開いているタブの URL とタイトルを検索の候補に出し、選んだタブへの移動、閉じる、ピン、ミュート、別ウィンドウへの移動などのコマンドを実行するため |
+| `tabs` | 開いているタブの URL とタイトルを検索の候補に出し（設定でオンにすると、意味の近いタイトルのタブも端末の中だけで探して出し）、選んだタブへの移動、閉じる、ピン、ミュート、別ウィンドウへの移動などのコマンドを実行するため |
 | `history` | 入力した語に合う閲覧履歴を候補に出すため。候補で選んだページを履歴から消すため。履歴から消したページを、パレットで選んだ記録からも消すため |
 | `bookmarks` | ブックマークをタイトルやフォルダ名で検索し、今のページをブックマークに加えるため。候補で選んだブックマークを消し、消したものを元に戻すため |
 | `sessions` | 入力した語に合う最近閉じたタブを候補に出し、選んだタブを開き直すため。「Reopen Closed Tab」コマンドで、直前に閉じたタブを開き直すため。同期している他のデバイスで開いているタブを候補に出し、今のデバイスで開くため |

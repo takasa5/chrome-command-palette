@@ -8,6 +8,7 @@
     "extension/theme-init.ts",
     "extension/focus.ts",
     "extension/localize.ts",
+    "extension/semantic-worker.ts",
     "tests/**/*.test.ts",
     "e2e/**/*.e2e.ts",
     "e2e/graph/scripts/*.ts",

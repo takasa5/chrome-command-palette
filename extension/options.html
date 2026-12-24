@@ -76,6 +76,19 @@
       </section>
       <section>
         <div class="field">
+          <label class="switch"><input id="similar-tabs" type="checkbox" role="switch" aria-describedby="similar-tabs-note" /> <span data-i18n="similarTabsLabel"></span></label>
+          <p id="similar-tabs-note" class="note" data-i18n="similarTabsNote"></p>
+          <p class="saved" role="status" aria-live="polite" data-saved="similar-tabs"></p>
+        </div>
+        <div class="preview similar-preview" aria-hidden="true">
+          <div class="mini-input"><svg class="i"><use href="#i-search" /></svg><span class="mini-line"></span><span class="caret"></span></div>
+          <div class="mini-line"></div>
+          <div class="mini-hit"><svg class="i"><use href="#i-tab" /></svg><span class="mini-line"></span><span>≈</span></div>
+          <div class="mini-hit"><svg class="i"><use href="#i-tab" /></svg><span class="mini-line short"></span><span>≈</span></div>
+        </div>
+      </section>
+      <section>
+        <div class="field">
           <label class="switch"><input id="stale-enabled" type="checkbox" role="switch" /> <span data-i18n="staleEnabledLabel"></span></label>
           <label for="stale-hours" data-i18n="staleHoursLabel"></label>
           <div class="inline">
