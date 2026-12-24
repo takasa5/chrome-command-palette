@@ -51,6 +51,8 @@ describe("例ベース", () => {
     test("設定でオフにすると出ない", async () => {
       page = await browser.ctx.newPage();
       await page.goto(browser.extensionUrl("options.html"));
+      // 図が描かれるのは、設定を読み終えたあと。その前に押すと、読んだ値で元に戻る。
+      await page.locator(".similar-preview.on").waitFor();
       await page.getByRole("switch", { name: "意味の近いタブも探す" }).click();
       await page.locator('[data-saved="similar-tabs"]:not(:empty)').waitFor();
 
