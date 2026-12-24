@@ -107,15 +107,21 @@ export async function launch() {
     },
     // アドレスバーにフォーカスがあるときに Cmd+Shift+S を押したのと同じく、新しいタブにパレットを開く。
     // Playwright はページにいつもフォーカスがあるように見せるので、拡張機能から見える document.hasFocus だけを差し替える。
+    // 同じページでそのあと重ねて開けるよう、開いたら元に戻す。
     async openPaletteFromAddressBar(page: Page) {
       await page.bringToFront();
-      await sw.evaluate(async () => {
+      const tabId = await sw.evaluate(async () => {
         const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
         await chrome.scripting.executeScript({ target: { tabId: tab!.id! }, func: () => void (document.hasFocus = () => false) });
+        return tab!.id!;
       });
       const before = new Set(ctx.pages());
-      await pressShortcut(page);
-      return waitForPalette(before);
+      try {
+        await pressShortcut(page);
+        return await waitForPalette(before);
+      } finally {
+        await sw.evaluate((tabId) => chrome.scripting.executeScript({ target: { tabId }, func: () => void Reflect.deleteProperty(document, "hasFocus") }), tabId);
+      }
     },
     // 重ねたパレットの iframe。閉じた Shadow DOM の中にあるので、フレームの一覧から探す。
     async overlayFrame(page: Page): Promise<Frame> {

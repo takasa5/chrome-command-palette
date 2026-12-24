@@ -119,6 +119,10 @@ const ACTIONS: Record<Action, (next: ModelState) => unknown> = {
     await frame.locator("#results li").first().waitFor();
     palette = { frame, page: host, keyboard: host.keyboard };
   },
+  openFromAddressBar: async () => {
+    const page = await browser.openPaletteFromAddressBar(host);
+    palette = { frame: page, page, keyboard: page.keyboard };
+  },
   clearQuery,
   enterFolder: (next) => pick(FOLDER_QUERIES[next.folders.at(-1)!], { title: next.folders.at(-1) }),
   exitFolder: () => palette!.keyboard.press("Backspace"),
