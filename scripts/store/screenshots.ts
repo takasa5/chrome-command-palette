@@ -24,10 +24,7 @@ const SITES: Record<string, { color: string; letter: string }> = {
   "caniuse.com": { color: "#c9502a", letter: "C" },
   "kubernetes.io": { color: "#326ce5", letter: "K" },
   "tax.example": { color: "#1d4ed8", letter: "T" },
-  "city.example": { color: "#0f766e", letter: "C" },
-  "furusato.example": { color: "#ea580c", letter: "F" },
   "recipe.example": { color: "#be123c", letter: "R" },
-  "stay.example": { color: "#7c3aed", letter: "S" },
   "guide.example": { color: "#15803d", letter: "G" },
   "air.example": { color: "#0284c7", letter: "A" },
 };
@@ -45,19 +42,18 @@ const HISTORY: [url: string, title: string][] = [
   ["https://developer.mozilla.org/docs/Web/JavaScript", "JavaScript | MDN"],
 ];
 
-// 言語ごとの、ブックマークのフォルダ名、コマンドを探す語、意味の近いタブを探す語と開いておくタブ、台紙の説明。
+// 言語ごとの、ブックマークのフォルダ名、コマンドを探す語、意味の近いタブを探す語と開いておくタブ、台紙の説明。例はどの言語も同じ内容にする。
 const LANGS = {
   ja: {
     folders: { work: "仕事", frontend: "フロントエンド", libraries: "ライブラリ", backend: "バックエンド", infra: "インフラ" },
     command: "閉じる",
     meaning: {
-      query: "税金",
+      query: "旅行",
       tabs: [
+        ["https://guide.example/", "京都の観光スポット 10 選"],
+        ["https://air.example/", "大阪行きの航空券を比較"],
         ["https://tax.example/", "確定申告書等作成コーナー - 国税庁"],
-        ["https://city.example/", "住民税の納付方法 - 市役所"],
-        ["https://furusato.example/", "ふるさと納税の控除上限を計算"],
         ["https://recipe.example/", "鶏むね肉の人気レシピ"],
-        ["https://stay.example/", "京都の宿を予約"],
       ],
     },
     captions: [
@@ -72,7 +68,7 @@ const LANGS = {
     folders: { work: "Work", frontend: "Frontend", libraries: "Libraries", backend: "Backend", infra: "Infrastructure" },
     command: "close",
     meaning: {
-      query: "trip",
+      query: "travel",
       tabs: [
         ["https://guide.example/", "10 best places to visit in Kyoto"],
         ["https://air.example/", "Cheap flights to Osaka"],

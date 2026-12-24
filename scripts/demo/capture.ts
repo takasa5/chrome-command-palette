@@ -25,10 +25,20 @@ writeFileSync(join(ext, "manifest.json"), JSON.stringify({ ...manifest, default_
 rmSync(raw, { recursive: true, force: true });
 mkdirSync(raw, { recursive: true });
 
+// 意味の近いタブの例にするページ。どの言語も同じ内容にする。実在のサイトは題名が変わるので、その場で作って返す。
+const TRAVEL = {
+  en: { query: "travel", sight: "10 best places to visit in Kyoto", flight: "Cheap flights to Osaka" },
+  ja: { query: "旅行", sight: "京都の観光スポット 10 選", flight: "大阪行きの航空券を比較" },
+}[lang];
+const TRAVEL_PAGES: Record<string, { title: string; color: string; letter: string }> = {
+  "guide.example": { title: TRAVEL.sight, color: "#15803d", letter: "G" },
+  "air.example": { title: TRAVEL.flight, color: "#0284c7", letter: "A" },
+};
+
 const OPEN_TABS = [
   "https://github.com/takasa5/chrome-command-palette",
-  "https://news.ycombinator.com/",
-  "https://www.youtube.com/",
+  "https://guide.example/",
+  "https://air.example/",
   lang === "ja" ? "https://developer.mozilla.org/ja/" : "https://developer.mozilla.org/en-US/",
 ];
 // 仕事 / フロントエンド / ライブラリ のように階層をたどれるようにする。
@@ -65,6 +75,21 @@ const ctx = await chromium.launchPersistentContext(profile, {
 });
 const sw = ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
 const extId = new URL(sw.url()).host;
+
+await ctx.route(/^https:\/\/\w+\.example\//, (route) => {
+  const url = new URL(route.request().url());
+  const { title, color, letter } = TRAVEL_PAGES[url.host];
+  if (url.pathname === "/favicon.svg") {
+    const body = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="${color}"/><text x="16" y="23" font-family="sans-serif" font-size="19" font-weight="700" fill="#fff" text-anchor="middle">${letter}</text></svg>`;
+    return route.fulfill({ contentType: "image/svg+xml", body });
+  }
+  const card = '<div style="height:110px;border-radius:10px;background:#26272d"></div>';
+  const body = `<!doctype html><title>${title}</title><link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<body style="margin:0;background:#17181c;color:#f0f0f5;font-family:-apple-system,'Hiragino Sans',sans-serif">
+<h1 style="margin:0;padding:72px 40px;background:linear-gradient(120deg,${color},#17181c);font-size:30px">${title}</h1>
+<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:16px;padding:28px 40px">${card.repeat(6)}</div>`;
+  return route.fulfill({ contentType: "text/html; charset=utf-8", body });
+});
 
 const settle = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const blank = ctx.pages()[0];
@@ -209,14 +234,14 @@ await palette.waitForLoadState("load");
 await settle(2500);
 await snap(palette, 1.8, { caption: CAP.site, keys: ["Enter"], event: "switch" });
 
-// 5. 意味の近いタブ。開いてある YouTube のタブを、タイトルにない言葉で探す。
+// 5. 意味の近いタブ。開いてある航空券のタブを、タイトルにない言葉で探す。
 palette = await openPalette();
 await snap(palette, 0.45, { caption: CAP.meaning, keys: ["⌘", "T"], event: "open" });
-await type(palette, lang === "ja" ? "動画" : "video", { caption: CAP.meaning });
-await palette.locator("#results li", { hasText: "YouTube" }).waitFor();
+await type(palette, TRAVEL.query, { caption: CAP.meaning });
+await palette.locator("#results li", { hasText: TRAVEL.flight }).waitFor();
 await snap(palette, 1.2, { caption: CAP.meaning });
 // 入力に当たった候補の下に出るので、そこまで選択を動かす。
-while (!(await palette.locator('#results li[aria-selected="true"]', { hasText: "YouTube" }).count())) {
+while (!(await palette.locator('#results li[aria-selected="true"]', { hasText: TRAVEL.flight }).count())) {
   await palette.keyboard.press("ArrowDown");
   await settle(100);
   await snap(palette, 0.5, { caption: CAP.meaning, keys: ["↓"], event: "key" });
