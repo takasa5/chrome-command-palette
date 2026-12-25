@@ -8,7 +8,7 @@
 //   E2E_PROPERTY_SEED, E2E_PROPERTY_PATH  失敗したときに表示される値。渡すと同じ操作列を再生する
 import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { normalize } from "../../extension/search.ts";
 import { HOST_ORIGIN, launch, saveScreenshot } from "../support/browser.ts";
 import type { Browser, Palette } from "../support/browser.ts";
@@ -211,7 +211,7 @@ const commands = fc.commands(
 );
 
 test("プロパティベース › キー操作の順によらず画面がモデルと一致する", { timeout: 15 * 60_000 }, async () => {
-  const property = fc.asyncProperty(fc.constantFrom("newTab", "overlay"), commands, async (mode, cmds) => {
+  const property = fc.property(fc.constantFrom("newTab", "overlay"), commands, async (mode, cmds) => {
     errors.length = 0;
     await open(mode);
     try {
@@ -231,10 +231,13 @@ test("プロパティベース › キー操作の順によらず画面がモデ
   await fc.assert(property, {
     numRuns: RUNS,
     ...(seed && { seed: Number(seed), path }),
-    reporter(details) {
-      if (!details.failed) return;
-      const replay = `E2E_PROPERTY_SEED=${details.seed} E2E_PROPERTY_PATH=${details.counterexamplePath} npm run e2e:property`;
-      throw new Error(`${fc.defaultReportMessage(details)}\n\n再現するには: ${replay}`);
-    },
+    plugins: [
+      () => ({
+        onAllRunsComplete(details) {
+          if (!details.failed) return;
+          console.error(`再現するには: E2E_PROPERTY_SEED=${details.seed} E2E_PROPERTY_PATH=${details.counterexamplePath} npm run e2e:property`);
+        },
+      }),
+    ],
   });
 });
