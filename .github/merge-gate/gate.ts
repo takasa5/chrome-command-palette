@@ -143,10 +143,10 @@ function mark(perFile: Paths["files"], path: string) {
 
 // dependabot の PR のうち、人間が見なくてよいものを見分ける。
 // - GitHub Actions: ワークフローの `uses:` と actions.lock の付け替えだけ
-// - npm: 下の NPM_DIRS の devDependencies の付け替えだけ。package.json と package-lock.json の、
-//   そのパッケージの version / resolved / integrity の行しか変わっていないこと（依存の追加や削除、
-//   install スクリプトの有無の変化などが 1 行でもあれば人間が見る）
-// どちらも、メジャーバージョン（0.x ならマイナーまで）が変わらないなら通す。
+// - npm: 下の NPM_DIRS の devDependencies の付け替えだけ。package.json は付け替えた行しか変わっていないこと。
+//   package-lock.json で足されたり版が変わったりしたパッケージ（間接的な依存も含む）は、どれも npm の公式レジストリの
+//   tarball で、install スクリプトがなく、公開から MIN_AGE_DAYS 日以上経っていること（lockChanges と publishedAt で確かめる）
+// どちらも、直接の依存のメジャーバージョン（0.x ならマイナーまで）が変わらないなら通す。
 export const DEPENDABOT = "dependabot[bot]";
 const WORKFLOW = /^\.github\/workflows\/[^/]+\.ya?ml$/;
 const LOCK = ".github/workflows/actions.lock";
@@ -168,11 +168,9 @@ const BUMP_LINES: Record<"workflow" | "lock", RegExp[]> = {
 };
 // package.json と package-lock.json の devDependencies の行（"name": "1.2.3"）。
 const NPM_DEP_LINE = new RegExp(`^\\s*"(${NPM_NAME})":\\s*"(${SEMVER})",?\\s*$`);
-// package-lock.json の packages の中の、パッケージごとのキーの行と、変わってよい行。
-const NPM_LOCK_KEY = new RegExp(`^\\s*"node_modules/(${NPM_NAME})":\\s*\\{\\s*$`);
-const NPM_LOCK_VERSION = new RegExp(`^\\s*"version":\\s*"(${SEMVER})",?\\s*$`);
-const NPM_LOCK_RESOLVED = new RegExp(`^\\s*"resolved":\\s*"https://registry\\.npmjs\\.org/(${NPM_NAME})/-/([a-z0-9._~-]+)-(${SEMVER})\\.tgz",?\\s*$`);
-const NPM_LOCK_INTEGRITY = /^\s*"integrity":\s*"sha512-[A-Za-z0-9+/]+={0,2}",?\s*$/;
+// package-lock.json で足されたり版が変わったりしたパッケージは、公開からこの日数が経っていること。
+// dependabot の cooldown は直接の依存にしか効かないので、間接的な依存もここで同じだけ待つ。
+export const MIN_AGE_DAYS = 7;
 // 0.x はマイナーが上がると互換が崩れることがあるので、メジャーと同じに扱う。
 const major = (version: string) => {
   const [x, y] = version.replace(/^v/, "").split(".");
@@ -202,25 +200,71 @@ function npmFileOf(filename: string) {
   return { dir: match[1], kind: match[2] === "package" ? ("package" as const) : ("lock" as const) };
 }
 
-// package.json か package-lock.json の差分から、パッケージごとのバージョンの付け替えを集める。
-// 付け替え以外の行があれば false を返す。
-function npmBumps(patch: string, kind: "package" | "lock", versions: Versions) {
-  for (const { sign, text, context } of changedLines(patch)) {
-    // version / resolved / integrity は、package-lock.json の "node_modules/<名前>": { のすぐ後の行だけ認める。
-    const entry = kind === "lock" ? context.match(NPM_LOCK_KEY)?.[1] : undefined;
-    if (entry) {
-      const version = text.match(NPM_LOCK_VERSION);
-      const resolved = text.match(NPM_LOCK_RESOLVED);
-      if (version) record(versions, entry, sign, version[1]);
-      else if (resolved && resolved[1] === entry && resolved[2] === entry.split("/").pop()) record(versions, entry, sign, resolved[3]);
-      else if (!NPM_LOCK_INTEGRITY.test(text)) return false;
-      continue;
-    }
+// package.json の差分から、パッケージごとのバージョンの付け替えを集める。付け替え以外の行があれば false を返す。
+function npmBumps(patch: string, versions: Versions) {
+  for (const { sign, text } of changedLines(patch)) {
     const dep = text.match(NPM_DEP_LINE);
     if (!dep) return false;
     record(versions, dep[1], sign, dep[2]);
   }
   return true;
+}
+
+// package-lock.json の packages の 1 件。読むのは確かめる項目だけ。
+type LockEntry = { version?: string; resolved?: string; integrity?: string; hasInstallScript?: boolean; link?: boolean; name?: string; devDependencies?: Record<string, string>; [key: string]: unknown };
+type Lock = { lockfileVersion?: number; packages?: Record<string, LockEntry>; [key: string]: unknown } | null;
+// 足されたか版が変わったパッケージ。
+export interface LockPackage {
+  name: string;
+  version: string;
+}
+const NPM_NAME_ONLY = new RegExp(`^${NPM_NAME}$`);
+const INTEGRITY = /^sha512-[A-Za-z0-9+/]+={0,2}$/;
+
+// base と head の package-lock.json を比べる。
+// changed: 足されたか版が変わったパッケージ（重複なし）。rootDev: ルートの devDependencies の付け替え。
+// concerns: 人間が見るべき理由（空なら問題なし）。
+export function lockChanges(base: Lock, head: Lock) {
+  const concerns: string[] = [];
+  const changed = new Map<string, LockPackage>();
+  const rootDev: Versions = new Map();
+  const basePackages = base?.packages;
+  const headPackages = head?.packages;
+  if (!basePackages || !headPackages) return { changed: [], rootDev, concerns: ["package-lock.json を読めない"] };
+  const { packages: _b, ...baseRest } = base!;
+  const { packages: _h, ...headRest } = head!;
+  if (!same(baseRest, headRest)) concerns.push("package-lock.json の packages 以外が変わる");
+  const { devDependencies: baseDev = {}, ...baseRoot } = basePackages[""] ?? {};
+  const { devDependencies: headDev = {}, ...headRoot } = headPackages[""] ?? {};
+  if (!same(baseRoot, headRoot)) concerns.push("package-lock.json のルートの devDependencies 以外が変わる");
+  for (const name of new Set([...Object.keys(baseDev), ...Object.keys(headDev)])) {
+    if (baseDev[name] === headDev[name]) continue;
+    if (baseDev[name] !== undefined) record(rootDev, name, "-", baseDev[name]);
+    if (headDev[name] !== undefined) record(rootDev, name, "+", headDev[name]);
+  }
+  for (const [key, entry] of Object.entries(headPackages)) {
+    if (key === "") continue;
+    const before = basePackages[key];
+    if (before && same(before, entry)) continue;
+    const name = key.split("node_modules/").pop()!;
+    if (!key.startsWith("node_modules/") || !NPM_NAME_ONLY.test(name)) {
+      concerns.push(`package-lock.json の ${key} は node_modules の下のパッケージではない`);
+      continue;
+    }
+    const tarball = `https://registry.npmjs.org/${name}/-/${name.split("/").pop()}-${entry.version}.tgz`;
+    if (entry.link || entry.name !== undefined || entry.resolved !== tarball || !INTEGRITY.test(entry.integrity ?? "")) {
+      concerns.push(`package-lock.json の ${key} が npm のレジストリの ${name} の tarball を指していない`);
+    } else if (entry.hasInstallScript) {
+      concerns.push(`package-lock.json の ${key} に install スクリプトがある`);
+    } else if (before?.version !== entry.version) {
+      changed.set(`${name}@${entry.version}`, { name, version: entry.version! });
+    } else if (before.resolved !== entry.resolved || before.integrity !== entry.integrity) {
+      // 同じ版の中身が変わるのはおかしいので、人間が見る
+      concerns.push(`package-lock.json の ${key} が版を変えずに中身（integrity）が変わる`);
+    }
+    // 版も中身も同じで、peer や libc などの付記だけが変わるものは見なくてよい。新しく入る依存は、それ自身の項目で確かめる。
+  }
+  return { changed: [...changed.values()], rootDev, concerns };
 }
 
 // 付け替えたものがメジャー更新や追加・削除なら、その説明を返す。
@@ -234,23 +278,31 @@ function bumpConcern(versions: Versions) {
 }
 
 // author: PR の作者のログイン名。files: compare API のファイル一覧（filename, status, patch）。
-// headPackages: NPM_DIRS のディレクトリごとの、head の package.json（npm のファイルが変わるときだけ要る）。
+// npm のファイルが変わるときは、NPM_DIRS のディレクトリごとに次も要る。
+// headPackages: head の package.json。locks: base と head の package-lock.json。
+// publishedAt: lockChanges の changed の "名前@版" ごとの公開日時（npm の packument の time）。now: 今の時刻。
 // dependabot の PR でなければ null。そうなら { ok, reason } を返す。
 export function dependabotBump({
   author,
   files,
   headPackages = new Map(),
+  locks = new Map(),
+  publishedAt = new Map(),
+  now = new Date(),
 }: {
   author: string;
   files: PrFile[];
   headPackages?: Map<string, PackageJson>;
+  locks?: Map<string, { base: Lock; head: Lock }>;
+  publishedAt?: Map<string, string>;
+  now?: Date;
 }): Dependabot {
   if (author !== DEPENDABOT) return null;
   const ng = (reason: string) => ({ ok: false, reason: `dependabot の PR だが、${reason}` });
   if (files.length === 0) return ng("変わったファイルがない");
   const actions: Versions = new Map();
-  // ディレクトリごとに、package.json と package-lock.json それぞれの付け替え
-  const npm = new Map<string, Record<"package" | "lock", Versions | null>>();
+  // ディレクトリごとに、package.json の付け替えと、package-lock.json が変わったか
+  const npm = new Map<string, { package: Versions | null; lock: boolean }>();
   for (const f of files) {
     const npmFile = npmFileOf(f.filename);
     const type = f.filename === LOCK ? "lock" : WORKFLOW.test(f.filename) ? "workflow" : npmFile ? "npm" : null;
@@ -259,10 +311,15 @@ export function dependabotBump({
     if (typeof f.patch !== "string") return ng(`${f.filename} の差分を読めない`);
     if (type === "npm") {
       const { dir, kind } = npmFile!;
+      if (!npm.has(dir)) npm.set(dir, { package: null, lock: false });
+      // package-lock.json は差分の行ではなく、base と head の中身を比べる（下の lockChanges）
+      if (kind === "lock") {
+        npm.get(dir)!.lock = true;
+        continue;
+      }
       const versions: Versions = new Map();
-      if (!npmBumps(f.patch, kind, versions)) return ng(`${f.filename} に devDependencies の付け替え以外の変更がある`);
-      if (!npm.has(dir)) npm.set(dir, { package: null, lock: null });
-      npm.get(dir)![kind] = versions;
+      if (!npmBumps(f.patch, versions)) return ng(`${f.filename} に devDependencies の付け替え以外の変更がある`);
+      npm.get(dir)!.package = versions;
       continue;
     }
     for (const { sign, text } of changedLines(f.patch)) {
@@ -276,18 +333,25 @@ export function dependabotBump({
   const names: string[] = [...actions.keys()];
   const concern = bumpConcern(actions);
   if (concern) return ng(concern);
-  for (const [dir, { package: pkg, lock }] of npm) {
-    if (!pkg || !lock) return ng(`${dir}package.json と ${dir}package-lock.json の片方だけが変わる`);
-    const concern = bumpConcern(pkg) ?? bumpConcern(lock);
+  for (const [dir, { package: pkg, lock: lockChanged }] of npm) {
+    if (!pkg || !lockChanged) return ng(`${dir}package.json と ${dir}package-lock.json の片方だけが変わる`);
+    const concern = bumpConcern(pkg);
     if (concern) return ng(concern);
     const dev = (headPackages.get(dir)?.devDependencies ?? {}) as Record<string, unknown>;
     for (const [name, { added }] of pkg) {
       // package.json の付け替えは devDependencies のものだけ（dependencies は拡張機能に入りうる）
       if (added.size !== 1 || dev[name] !== [...added][0]) return ng(`${name} は ${dir}package.json の devDependencies の更新ではない`);
     }
-    // lockfile で付け替わるのは、package.json で付け替えたものだけ（間接的な依存が変わるなら人間が見る）
-    for (const [name, { added }] of lock) {
-      if (!pkg.has(name) || [...added].some((v) => !pkg.get(name)!.added.has(v))) return ng(`${dir}package-lock.json で ${name} も変わる`);
+    const { changed, rootDev, concerns } = lockChanges(locks.get(dir)?.base ?? null, locks.get(dir)?.head ?? null);
+    if (concerns.length) return ng(`${dir}${concerns[0]}`);
+    // lockfile のルートで付け替わるのは、package.json で付け替えたものと同じ
+    const summary = (v: Versions) => JSON.stringify([...v].map(([name, { removed, added }]) => [name, [...removed], [...added]]).sort());
+    if (summary(rootDev) !== summary(pkg)) return ng(`${dir}package-lock.json のルートの devDependencies が package.json と合わない`);
+    const limit = now.getTime() - MIN_AGE_DAYS * 24 * 60 * 60 * 1000;
+    for (const { name, version } of changed) {
+      const time = Date.parse(publishedAt.get(`${name}@${version}`) ?? "");
+      if (Number.isNaN(time)) return ng(`${name}@${version} の公開日時が分からない`);
+      if (time > limit) return ng(`${name}@${version} は公開から ${MIN_AGE_DAYS} 日経っていない`);
     }
     names.push(...[...pkg.keys()].map((name) => (dir ? `${name}（${dir}）` : name)));
   }
