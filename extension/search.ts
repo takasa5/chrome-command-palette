@@ -67,8 +67,8 @@ interface Field {
 }
 interface NormalizedField {
   text: string;
-  // 送り仮名を落とした形（dropOkurigana）。
-  stem: string;
+  // 送り仮名を落とした形（normalizeWithStem）。送り仮名の揺れを見ない検索では持たせない。
+  stem?: string;
   weight: number;
 }
 interface SearchText {
@@ -122,11 +122,13 @@ export function normalize(text: string | null | undefined) {
   return katakanaToHiragana(unifyWidthAndCase(text));
 }
 
-// normalize に加えて、漢字のすぐ後のひらがなを落とす。「打合せ」と「打ち合わせ」がどちらも「打合」になる。
+// normalize した形（text）と、さらに漢字のすぐ後のひらがなを落とした形（stem）を返す。「打合せ」と「打ち合わせ」の stem は、どちらも「打合」になる。
 // 送り仮名より長い 4 文字以上のひらがなは、別の語とみなして残す。
 // カタカナは送り仮名ではないので、ひらがなにする前に落とす（「会議メモ」の「メモ」は残す）。
-export function dropOkurigana(text: string | null | undefined) {
-  return katakanaToHiragana(unifyWidthAndCase(text).replace(/(?<=\p{Script=Han})[ぁ-ゖ]{1,3}(?![ぁ-ゖ])/gu, ""));
+export function normalizeWithStem(text: string | null | undefined) {
+  const unified = unifyWidthAndCase(text);
+  const withoutOkurigana = unified.replace(/(?<=\p{Script=Han})[ぁ-ゖ]{1,3}(?![ぁ-ゖ])/gu, "");
+  return { text: katakanaToHiragana(unified), stem: katakanaToHiragana(withoutOkurigana) };
 }
 
 // 漢字が 1 文字の語は、送り仮名を落とすと別の語と同じ形になる（「生きる」と「生まれる」）ので、揺れを探さない。
@@ -168,12 +170,13 @@ function splitQuery(query: string): Query {
 
 // 送り仮名の揺れも探すときの入力。候補ごとに同じ入力を正規化し直さないよう、rankResults などで 1 回だけ作る。
 function prepareQuery(query: string): Query {
-  return { ...splitQuery(query), stems: dropOkurigana(query).split(/\s+/).map(searchableStem) };
+  const { text, stem } = normalizeWithStem(query);
+  return { text, tokens: text.split(/\s+/), stems: stem.split(/\s+/).map(searchableStem) };
 }
 
 // 送り仮名を落とした形は、そのままでは当たらない欄だけで比べる。
 function scoreField(token: string, stem: string | null | undefined, field: NormalizedField, fuzzy: boolean) {
-  const score = scoreToken(token, field.text, fuzzy) || (stem && field.stem.includes(stem) ? SCORE_STEM : 0);
+  const score = scoreToken(token, field.text, fuzzy) || (stem && field.stem?.includes(stem) ? SCORE_STEM : 0);
   return score * field.weight;
 }
 
@@ -197,13 +200,14 @@ function scoreNormalized(query: Query, fields: NormalizedField[], fuzzy = false)
 }
 
 function normalizeFields(fields: Field[]): NormalizedField[] {
-  return fields.map((f) => ({ text: normalize(f.text), stem: dropOkurigana(f.text), weight: f.weight ?? 1 }));
+  return fields.map((f) => ({ ...normalizeWithStem(f.text), weight: f.weight ?? 1 }));
 }
 
 // fields は { text, weight } の配列。トークンがどれか 1 つでも当たらなければ 0 を返す。
 // 送り仮名の揺れは見ない。スペースはほかのどの候補よりも上に出るので、揺れで当たったものが直接当たった候補を追い越してしまう。
 export function scoreFields(query: string, fields: Field[], { fuzzy = false } = {}) {
-  return scoreNormalized(splitQuery(query), normalizeFields(fields), fuzzy);
+  const normalized = fields.map((f) => ({ text: normalize(f.text), weight: f.weight ?? 1 }));
+  return scoreNormalized(splitQuery(query), normalized, fuzzy);
 }
 
 export function stripUrl(url: string | null | undefined) {

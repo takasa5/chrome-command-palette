@@ -4,7 +4,7 @@ import { describe, it } from "vitest";
 import { translator } from "./support/i18n.ts";
 import { fakeBookmark, fakeTab } from "./support/fakes.ts";
 import { COMMANDS } from "../extension/commands.ts";
-import { dropOkurigana, flattenBookmarks, matchHistory, rankFolderContents, rankResults, scoreFields, withHistorySearchText, withSearchText, type Sources } from "../extension/search.ts";
+import { flattenBookmarks, matchHistory, normalizeWithStem, rankFolderContents, rankResults, scoreFields, withHistorySearchText, withSearchText, type Sources } from "../extension/search.ts";
 
 const t = translator("ja");
 const tab = (id: number, title: string) => fakeTab({ id, title, url: `https://site${id}.test/` });
@@ -14,23 +14,23 @@ const keys = (query: string, sources: Sources) =>
     .filter((key) => key !== "search");
 const matches = (query: string, title: string) => keys(query, { tabs: [tab(1, title)] }).length > 0;
 
-describe("dropOkurigana", () => {
+describe("normalizeWithStem", () => {
   it("漢字のすぐ後のひらがなを落とす", () => {
-    assert.equal(dropOkurigana("打ち合わせ議事録"), "打合議事録");
-    assert.equal(dropOkurigana("お問い合わせ"), "お問合");
+    assert.equal(normalizeWithStem("打ち合わせ議事録").stem, "打合議事録");
+    assert.equal(normalizeWithStem("お問い合わせ").stem, "お問合");
   });
 
   it("3 文字までを送り仮名とみなし、4 文字以上のひらがなは残す", () => {
-    assert.equal(dropOkurigana("問い合わせる"), "問合");
-    assert.equal(dropOkurigana("東京のおすすめ"), "東京のおすすめ");
+    assert.equal(normalizeWithStem("問い合わせる").stem, "問合");
+    assert.equal(normalizeWithStem("東京のおすすめ").stem, "東京のおすすめ");
   });
 
   it("カタカナは残してひらがなにし、全角半角と大文字小文字もそろえる", () => {
-    assert.equal(dropOkurigana(" 会議メモ ＡＢＣ "), "会議めも abc");
+    assert.equal(normalizeWithStem(" 会議メモ ＡＢＣ ").stem, "会議めも abc");
   });
 
   it("文字がなければ空文字", () => {
-    assert.equal(dropOkurigana(undefined), "");
+    assert.equal(normalizeWithStem(undefined).stem, "");
   });
 });
 
