@@ -9,6 +9,7 @@
 // PR の中身は API で読むだけで、checkout も実行もしない。
 import { appendFileSync, readFileSync } from "node:fs";
 import { runClaude } from "./claude.ts";
+import type { PrFile } from "./gate.ts";
 import {
   CONTEXT,
   MARKER,
@@ -17,14 +18,16 @@ import {
   checkboxApproval,
   commentBody,
   decide,
+  DEPENDABOT,
   dependabotBump,
   judgeInput,
+  lockChanges,
   NPM_DIRS,
   parseApprove,
   parseVerdict,
   shaMatches,
 } from "./gate.ts";
-import { api, apiAll, gh, packageJson, prChanges, prDiff } from "./github.ts";
+import { api, apiAll, gh, npmPublishedAt, packageJson, packageLock, prChanges, prDiff } from "./github.ts";
 
 const BOT = "github-actions[bot]";
 // compare API が返すファイルの上限。これに届いたら全部は見えていない。
@@ -68,9 +71,19 @@ function load() {
   const eligible = pr.user.login === owner && pr.head.repo?.full_name === repo;
   // fork からの PR は dependabot の名前でも扱わない。ファイルが多すぎて全部見えないときも扱わない。
   const sameRepo = pr.head.repo?.full_name === repo;
-  const headPackages = new Map(NPM_DIRS.filter((dir) => files.some((f) => f.filename === `${dir}package.json`)).map((dir) => [dir, packageJson(repo, sha, dir)]));
-  const dependabot = sameRepo && files.length < MAX_FILES ? dependabotBump({ author: pr.user.login, files, headPackages }) : null;
+  const dependabot = sameRepo && files.length < MAX_FILES ? dependabotInputs(pr.user.login, files, mergeBase, sha) : null;
   return { event, number, pr, sha, mergeBase, paths, gateComment, approval, checkedBy, eligible, dependabot, cached: cachedVerdict(gateComment?.body, sha) };
+}
+
+// dependabot の PR なら、npm のファイルの中身と公開日時も集めて判定する。
+function dependabotInputs(author: string, files: PrFile[], mergeBase: string, sha: string) {
+  if (author !== DEPENDABOT) return null;
+  const dirs = NPM_DIRS.filter((dir) => files.some((f) => f.filename === `${dir}package.json` || f.filename === `${dir}package-lock.json`));
+  const headPackages = new Map(dirs.map((dir) => [dir, packageJson(repo, sha, dir)]));
+  const locks = new Map(dirs.map((dir) => [dir, { base: packageLock(repo, mergeBase, dir), head: packageLock(repo, sha, dir) }]));
+  const changed = [...locks.values()].flatMap(({ base, head }) => lockChanges(base, head).changed);
+  const publishedAt = npmPublishedAt(changed);
+  return dependabotBump({ author, files, headPackages, locks, publishedAt });
 }
 
 function classify() {
