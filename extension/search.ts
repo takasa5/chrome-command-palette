@@ -67,6 +67,8 @@ interface Field {
 }
 interface NormalizedField {
   text: string;
+  // 送り仮名を落とした形（dropOkurigana）。
+  stem: string;
   weight: number;
 }
 interface SearchText {
@@ -76,6 +78,8 @@ interface SearchText {
 interface Query {
   text: string;
   tokens: string[];
+  // tokens と同じ順の、送り仮名を落とした形。送り仮名の揺れを探さない語は null。揺れを見ない検索では持たせない。
+  stems?: (string | null)[];
 }
 
 // 検索に使う欄を持たせたタブとブックマーク。
@@ -100,15 +104,34 @@ const SCORE_URL_ITEM = 85;
 // （選んだ回数のボーナスを足しても 80 点に届かない）の上に出す。よく出る語でも、検索の行が埋もれないようにする。
 const SCORE_SEARCH_ITEM = 80;
 const SCORE_API_FLOOR = 10;
+// 送り仮名を落とすと当たる語の点数。どの当たり方（URL の途中でも 28 点）よりも低くする。
+const SCORE_STEM = 20;
 const MAX_RESULTS = 30;
+
+// 全角半角と大文字小文字をそろえる。
+function unifyWidthAndCase(text: string | null | undefined) {
+  return (text ?? "").normalize("NFKC").toLowerCase().trim();
+}
+
+function katakanaToHiragana(text: string) {
+  return text.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
+}
 
 // 全角半角と大文字小文字をそろえ、カタカナはひらがなにして「しーくれっと」でも引けるようにする。
 export function normalize(text: string | null | undefined) {
-  return (text ?? "")
-    .normalize("NFKC")
-    .toLowerCase()
-    .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
-    .trim();
+  return katakanaToHiragana(unifyWidthAndCase(text));
+}
+
+// normalize に加えて、漢字のすぐ後のひらがなを落とす。「打合せ」と「打ち合わせ」がどちらも「打合」になる。
+// 送り仮名より長い 4 文字以上のひらがなは、別の語とみなして残す。
+// カタカナは送り仮名ではないので、ひらがなにする前に落とす（「会議メモ」の「メモ」は残す）。
+export function dropOkurigana(text: string | null | undefined) {
+  return katakanaToHiragana(unifyWidthAndCase(text).replace(/(?<=\p{Script=Han})[ぁ-ゖ]{1,3}(?![ぁ-ゖ])/gu, ""));
+}
+
+// 漢字が 1 文字の語は、送り仮名を落とすと別の語と同じ形になる（「生きる」と「生まれる」）ので、揺れを探さない。
+function searchableStem(stem: string) {
+  return /\p{Script=Han}.*\p{Script=Han}/u.test(stem) ? stem : null;
 }
 
 function isWordStart(text: string, index: number) {
@@ -140,10 +163,17 @@ function scoreToken(token: string, text: string, fuzzy: boolean) {
 // 入力を正規化して語に分ける。候補ごとに同じ入力を正規化し直さないよう、rankResults で 1 回だけ作る。
 function prepareQuery(query: string): Query {
   const text = normalize(query);
-  return { text, tokens: text.split(/\s+/) };
+  const tokens = text.split(/\s+/);
+  return { text, tokens, stems: dropOkurigana(query).split(/\s+/).map(searchableStem) };
 }
 
-// fields は正規化済みの { text, weight } の配列。
+// 送り仮名を落とした形は、そのままでは当たらない欄だけで比べる。
+function scoreField(token: string, stem: string | null | undefined, field: NormalizedField, fuzzy: boolean) {
+  const score = scoreToken(token, field.text, fuzzy) || (stem && field.stem.includes(stem) ? SCORE_STEM : 0);
+  return score * field.weight;
+}
+
+// fields は正規化済みの欄の配列。
 function scoreNormalized(query: Query, fields: NormalizedField[], fuzzy = false) {
   const q = query.text;
   if (!q) return 0;
@@ -153,9 +183,9 @@ function scoreNormalized(query: Query, fields: NormalizedField[], fuzzy = false)
     else if (f.text.startsWith(q)) whole = Math.max(whole, 90 * f.weight);
   }
   let sum = 0;
-  for (const token of query.tokens) {
+  for (const [i, token] of query.tokens.entries()) {
     let best = 0;
-    for (const f of fields) best = Math.max(best, scoreToken(token, f.text, fuzzy) * f.weight);
+    for (const f of fields) best = Math.max(best, scoreField(token, query.stems?.[i], f, fuzzy));
     if (best === 0) return whole;
     sum += best;
   }
@@ -163,12 +193,14 @@ function scoreNormalized(query: Query, fields: NormalizedField[], fuzzy = false)
 }
 
 function normalizeFields(fields: Field[]): NormalizedField[] {
-  return fields.map((f) => ({ text: normalize(f.text), weight: f.weight ?? 1 }));
+  return fields.map((f) => ({ text: normalize(f.text), stem: dropOkurigana(f.text), weight: f.weight ?? 1 }));
 }
 
 // fields は { text, weight } の配列。トークンがどれか 1 つでも当たらなければ 0 を返す。
+// 送り仮名の揺れは見ない。スペースはほかのどの候補よりも上に出るので、揺れで当たったものが直接当たった候補を追い越してしまう。
 export function scoreFields(query: string, fields: Field[], { fuzzy = false } = {}) {
-  return scoreNormalized(prepareQuery(query), normalizeFields(fields), fuzzy);
+  const { text, tokens } = prepareQuery(query);
+  return scoreNormalized({ text, tokens }, normalizeFields(fields), fuzzy);
 }
 
 export function stripUrl(url: string | null | undefined) {
@@ -241,7 +273,7 @@ export function flattenBookmarks(
     const own = () => ({ ...node, folders, searchText: makeSearchText(node, normalizedFolders) });
     if (node.url) return [own()];
     if (depth < 2) return flattenBookmarks(node.children ?? [], depth + 1, folders, normalizedFolders);
-    const childFolders = [...normalizedFolders, { text: normalize(node.title), weight: 0.8 }];
+    const childFolders = [...normalizedFolders, ...normalizeFields(folderFields({ folders: [node.title] }))];
     return [own(), ...flattenBookmarks(node.children ?? [], depth + 1, [...folders, node.title], childFolders)];
   });
 }
