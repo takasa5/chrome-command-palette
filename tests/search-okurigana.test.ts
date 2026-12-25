@@ -69,7 +69,8 @@ describe("送り仮名の揺れ", () => {
     assert.deepEqual(keys("打合せ", { favorites: [{ title: "打ち合わせ", url: "https://f.test/", keywords: [] }] }), ["favorite:https://f.test/"]);
     const pages = withHistorySearchText([{ id: "5", title: "打ち合わせ", url: "https://h.test/" }, { id: "6", title: "議事録", url: "https://i.test/" }]);
     assert.deepEqual(matchHistory("打合せ", pages, 10).map((page) => page.id), ["5"]);
-    assert.ok(keys("並替え", { commands: [{ ...COMMANDS[0], id: "sort", ja: "並べ替える" }] }).includes("command:sort"));
+    // コマンドは離れた文字でも当たるので、入力のほうに送り仮名が多い組で、揺れだけで当たることを見る
+    assert.deepEqual(keys("並べ替え", { commands: [{ ...COMMANDS[0], ja: "並替" }] }), [`command:${COMMANDS[0].id}`]);
   });
 
   it("フォルダの中の絞り込みでも当たる", () => {

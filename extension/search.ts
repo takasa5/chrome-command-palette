@@ -160,11 +160,15 @@ function scoreToken(token: string, text: string, fuzzy: boolean) {
   return fuzzy && token.length >= 2 && isSubsequence(token, text) ? 30 : 0;
 }
 
-// 入力を正規化して語に分ける。候補ごとに同じ入力を正規化し直さないよう、rankResults で 1 回だけ作る。
-function prepareQuery(query: string): Query {
+// 入力を正規化して語に分ける。
+function splitQuery(query: string): Query {
   const text = normalize(query);
-  const tokens = text.split(/\s+/);
-  return { text, tokens, stems: dropOkurigana(query).split(/\s+/).map(searchableStem) };
+  return { text, tokens: text.split(/\s+/) };
+}
+
+// 送り仮名の揺れも探すときの入力。候補ごとに同じ入力を正規化し直さないよう、rankResults などで 1 回だけ作る。
+function prepareQuery(query: string): Query {
+  return { ...splitQuery(query), stems: dropOkurigana(query).split(/\s+/).map(searchableStem) };
 }
 
 // 送り仮名を落とした形は、そのままでは当たらない欄だけで比べる。
@@ -199,8 +203,7 @@ function normalizeFields(fields: Field[]): NormalizedField[] {
 // fields は { text, weight } の配列。トークンがどれか 1 つでも当たらなければ 0 を返す。
 // 送り仮名の揺れは見ない。スペースはほかのどの候補よりも上に出るので、揺れで当たったものが直接当たった候補を追い越してしまう。
 export function scoreFields(query: string, fields: Field[], { fuzzy = false } = {}) {
-  const { text, tokens } = prepareQuery(query);
-  return scoreNormalized({ text, tokens }, normalizeFields(fields), fuzzy);
+  return scoreNormalized(splitQuery(query), normalizeFields(fields), fuzzy);
 }
 
 export function stripUrl(url: string | null | undefined) {
