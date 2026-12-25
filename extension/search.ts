@@ -20,6 +20,8 @@ interface ItemBase {
   url?: string;
   score?: number;
   boost?: number;
+  // 送り仮名を落とさないと当たらない行。そのまま当たった行と Web 検索の行より下に出す。
+  byStem?: boolean;
   // 履歴の訪問回数。同じ点数の候補を並べるときに使う。
   visitCount?: number;
 }
@@ -106,6 +108,8 @@ const SCORE_SEARCH_ITEM = 80;
 const SCORE_API_FLOOR = 10;
 // 送り仮名を落とすと当たる語の点数。どの当たり方（URL の途中でも 28 点）よりも低くする。
 const SCORE_STEM = 20;
+// 漢字のすぐ後のひらがなのうち、送り仮名とみなす 3 文字まで。助詞だけのもの（「女の子」の「の」、「東京では」の「では」）は除く。
+const OKURIGANA = /(?<=\p{Script=Han})(?!(?:から|まで|より|など|[のをはがとにへでもやか])+(?![ぁ-ゖ]))[ぁ-ゖ]{1,3}(?![ぁ-ゖ])/gu;
 const MAX_RESULTS = 30;
 
 // 全角半角と大文字小文字をそろえる。
@@ -122,12 +126,12 @@ export function normalize(text: string | null | undefined) {
   return katakanaToHiragana(unifyWidthAndCase(text));
 }
 
-// normalize した形（text）と、さらに漢字のすぐ後のひらがなを落とした形（stem）を返す。「打合せ」と「打ち合わせ」の stem は、どちらも「打合」になる。
+// normalize した形（text）と、さらに漢字のすぐ後の送り仮名を落とした形（stem）を返す。「打合せ」と「打ち合わせ」の stem は、どちらも「打合」になる。
 // 送り仮名より長い 4 文字以上のひらがなは、別の語とみなして残す。
 // カタカナは送り仮名ではないので、ひらがなにする前に落とす（「会議メモ」の「メモ」は残す）。
 export function normalizeWithStem(text: string | null | undefined) {
   const unified = unifyWidthAndCase(text);
-  const withoutOkurigana = unified.replace(/(?<=\p{Script=Han})[ぁ-ゖ]{1,3}(?![ぁ-ゖ])/gu, "");
+  const withoutOkurigana = unified.replace(OKURIGANA, "");
   return { text: katakanaToHiragana(unified), stem: katakanaToHiragana(withoutOkurigana) };
 }
 
@@ -197,6 +201,12 @@ function scoreNormalized(query: Query, fields: NormalizedField[], fuzzy = false)
     sum += best;
   }
   return Math.max(whole, sum / query.tokens.length);
+}
+
+// 点数と、送り仮名を落とさないと当たらないか（byStem）を返す。
+function matchFields(query: Query, fields: NormalizedField[], fuzzy = false) {
+  const score = scoreNormalized(query, fields, fuzzy);
+  return { score, byStem: score > 0 && scoreNormalized({ text: query.text, tokens: query.tokens }, fields, fuzzy) === 0 };
 }
 
 function normalizeFields(fields: Field[]): NormalizedField[] {
@@ -303,38 +313,38 @@ function groupFields(tab: Page): Field[] {
 // フォルダ名などがなければ同じ点数なので、1 回だけ数える。
 function pageAndExtraScores(query: Query, item: Page) {
   const { page, extra } = searchText(item);
-  const pageScore = scoreNormalized(query, page);
-  const score = extra.length > 0 ? scoreNormalized(query, [...page, ...extra]) : pageScore;
-  return { pageScore, score };
+  const pageMatch = matchFields(query, page);
+  const match = extra.length > 0 ? matchFields(query, [...page, ...extra]) : pageMatch;
+  return { pageScore: pageMatch.score, ...match };
 }
 
 // タブグループの名前でも引けるようにする。グループ名で当たった候補は、理由が分かるようにグループ名を併記する。
 function tabItem(query: Query, tab: SearchableTab): Item & { score: number } {
-  const { pageScore, score } = pageAndExtraScores(query, tab);
+  const { pageScore, score, byStem } = pageAndExtraScores(query, tab);
   const subtitle = score > pageScore ? `${tab.groupTitle} · ${stripUrl(tab.url)}` : stripUrl(tab.url);
-  return { kind: "tab", key: `tab:${tab.id}`, title: tab.title || tab.url || "", subtitle, url: tab.url, tab, score };
+  return { kind: "tab", key: `tab:${tab.id}`, title: tab.title || tab.url || "", subtitle, url: tab.url, tab, score, byStem };
 }
 
 function bookmarkItem(query: Query, bookmark: FlatBookmark & { url: string }): Item & { score: number } {
-  const { pageScore, score } = pageAndExtraScores(query, bookmark);
+  const { pageScore, score, byStem } = pageAndExtraScores(query, bookmark);
   // フォルダ名で当たった候補は、理由が分かるようにフォルダを併記する。
   const subtitle = score > pageScore ? `${bookmark.folders.join(" / ")} · ${stripUrl(bookmark.url)}` : stripUrl(bookmark.url);
-  return { kind: "bookmark", key: `bookmark:${bookmark.id}`, title: bookmark.title || bookmark.url || "", subtitle, url: bookmark.url, bookmarkId: bookmark.id, score };
+  return { kind: "bookmark", key: `bookmark:${bookmark.id}`, title: bookmark.title || bookmark.url || "", subtitle, url: bookmark.url, bookmarkId: bookmark.id, score, byStem };
 }
 
 // フォルダの行の点数。親フォルダの名前だけで数える。
 function parentFolderScore(query: Query, folder: FlatBookmark) {
   const parent = searchText(folder).extra.at(-1);
-  return parent ? scoreNormalized(query, [parent]) : 0;
+  return matchFields(query, parent ? [parent] : []);
 }
 
 export function linkCountLabel(count: number, t: Translate) {
   return count === 1 ? t("folderLinkCountOne") : t("folderLinkCount", count);
 }
 
-function folderItem(folder: FlatBookmark, score: number, t: Translate): Item & { score: number } {
+function folderItem(folder: FlatBookmark, match: { score: number; byStem?: boolean }, t: Translate): Item & { score: number } {
   const subtitle = [...folder.folders.slice(-1), linkCountLabel(countLinks(folder), t)].join(" · ");
-  return { kind: "folder", key: `folder:${folder.id}`, title: folder.title, subtitle, folder, score };
+  return { kind: "folder", key: `folder:${folder.id}`, title: folder.title, subtitle, folder, ...match };
 }
 
 // 一致の点数に、種類のボーナスと、よく選ぶ候補の点数（boost）を足して並べる。
@@ -342,8 +352,13 @@ function rankScore(item: Item) {
   return (item.score ?? 0) + (KIND_BONUS[item.kind] ?? 0) + (item.boost ?? 0);
 }
 
+// 送り仮名を落とさないと当たらない行を後ろにする。
+function stemOrder(item: Item) {
+  return item.byStem ? 1 : 0;
+}
+
 function byScore(a: Item, b: Item) {
-  return rankScore(b) - rankScore(a) || (b.visitCount ?? 0) - (a.visitCount ?? 0);
+  return stemOrder(a) - stemOrder(b) || rankScore(b) - rankScore(a) || (b.visitCount ?? 0) - (a.visitCount ?? 0);
 }
 
 function withUsage(items: Item[], usage: Usage, now: number) {
@@ -362,12 +377,12 @@ export function rankFolderContents(
   if (!q.text) {
     const direct = nodes.filter((node) => node.folders.length === 0);
     return [
-      ...direct.filter((node) => !node.url).map((node) => folderItem(node, 0, t)),
+      ...direct.filter((node) => !node.url).map((node) => folderItem(node, { score: 0 }, t)),
       ...direct.filter(hasUrl).map((node) => bookmarkItem(q, node)),
     ];
   }
   const items = nodes
-    .map((node) => (hasUrl(node) ? bookmarkItem(q, node) : folderItem(node, scoreNormalized(q, [searchText(node).page[0], ...searchText(node).extra]), t)))
+    .map((node) => (hasUrl(node) ? bookmarkItem(q, node) : folderItem(node, matchFields(q, [searchText(node).page[0], ...searchText(node).extra]), t)))
     .filter((item) => item.score > 0);
   return withUsage(items, usage, now).sort(byScore);
 }
@@ -427,17 +442,15 @@ export function sameSessions(a: chrome.sessions.Session[], b: chrome.sessions.Se
 }
 
 // お気に入り > 開いているタブ > ブックマーク > 最近閉じたタブ > 他のデバイスのタブ > 履歴 の順で同じ URL を 1 つにまとめる。
+// 送り仮名を落とさないと当たらない行よりも、そのまま当たった行を残す。
+// entries は、この順に並んでいる（rankResults が種類ごとに足す）。
 function dedupeByUrl(entries: Item[]) {
-  const order = ["favorite", "tab", "bookmark", "closedTab", "deviceTab", "history"];
   const seen = new Set<string | undefined>();
   const kept = new Set<Item>();
-  for (const kind of order) {
-    for (const entry of entries) {
-      if (entry.kind !== kind) continue;
-      if (seen.has(entry.url)) continue;
-      seen.add(entry.url);
-      kept.add(entry);
-    }
+  for (const entry of entries.toSorted((a, b) => stemOrder(a) - stemOrder(b))) {
+    if (seen.has(entry.url)) continue;
+    seen.add(entry.url);
+    kept.add(entry);
   }
   return entries.filter((entry) => !entry.url || kept.has(entry));
 }
@@ -472,13 +485,13 @@ export function rankResults(
   const q = prepareQuery(query);
   const entries: Item[] = [];
   for (const command of commands) {
-    const score = scoreNormalized(q, normalizeFields(commandFields(command)), true);
-    if (score > 0) entries.push(commandItem(command, t, score));
+    const { score, byStem } = matchFields(q, normalizeFields(commandFields(command)), true);
+    if (score > 0) entries.push({ ...commandItem(command, t, score), byStem });
   }
   for (const favorite of favorites) {
     // 別名も重みを下げず、同じ当たり方のタブやブックマークより上に出す。
-    const score = scoreNormalized(q, normalizeFields([{ text: favorite.title }, ...favorite.keywords.map((text) => ({ text }))]));
-    if (score > 0) entries.push({ kind: "favorite", key: `favorite:${favorite.url}`, title: favorite.title, subtitle: stripUrl(favorite.url), url: favorite.url, favorite, score });
+    const { score, byStem } = matchFields(q, normalizeFields([{ text: favorite.title }, ...favorite.keywords.map((text) => ({ text }))]));
+    if (score > 0) entries.push({ kind: "favorite", key: `favorite:${favorite.url}`, title: favorite.title, subtitle: stripUrl(favorite.url), url: favorite.url, favorite, score, byStem });
   }
   for (const tab of tabs) {
     const item = tabItem(q, tab);
@@ -490,17 +503,17 @@ export function rankResults(
     if (item.score > 0) entries.push(item);
   }
   for (const tab of closedTabs) {
-    const score = scoreNormalized(q, normalizeFields(pageFields(tab))) * CLOSED_TAB_FACTOR;
-    if (score > 0) entries.push({ kind: "closedTab", key: `closedTab:${tab.sessionId}`, title: tab.title || tab.url || "", subtitle: stripUrl(tab.url), url: tab.url, sessionId: tab.sessionId, score });
+    const { score, byStem } = matchFields(q, normalizeFields(pageFields(tab)));
+    if (score > 0) entries.push({ kind: "closedTab", key: `closedTab:${tab.sessionId}`, title: tab.title || tab.url, subtitle: stripUrl(tab.url), url: tab.url, sessionId: tab.sessionId, score: score * CLOSED_TAB_FACTOR, byStem });
   }
   for (const tab of deviceTabs) {
-    const score = scoreNormalized(q, normalizeFields(pageFields(tab))) * DEVICE_TAB_FACTOR;
-    if (score > 0) entries.push({ kind: "deviceTab", key: `deviceTab:${tab.url}`, title: tab.title, subtitle: `${tab.deviceName} · ${stripUrl(tab.url)}`, url: tab.url, score });
+    const { score, byStem } = matchFields(q, normalizeFields(pageFields(tab)));
+    if (score > 0) entries.push({ kind: "deviceTab", key: `deviceTab:${tab.url}`, title: tab.title, subtitle: `${tab.deviceName} · ${stripUrl(tab.url)}`, url: tab.url, score: score * DEVICE_TAB_FACTOR, byStem });
   }
   // url のない履歴は開けないので候補にしない。
   for (const page of history.filter(hasUrl)) {
-    const score = Math.max(scoreNormalized(q, normalizeFields(pageFields(page))), SCORE_API_FLOOR) * 0.9;
-    entries.push({ kind: "history", key: `history:${page.id}`, title: page.title || page.url || "", subtitle: stripUrl(page.url), url: page.url, visitCount: page.visitCount ?? 0, score });
+    const { score, byStem } = matchFields(q, normalizeFields(pageFields(page)));
+    entries.push({ kind: "history", key: `history:${page.id}`, title: page.title || page.url, subtitle: stripUrl(page.url), url: page.url, visitCount: page.visitCount ?? 0, score: Math.max(score, SCORE_API_FLOOR) * 0.9, byStem });
   }
 
   const ranked = withUsage(dedupeByUrl(entries), usage, now)
@@ -509,16 +522,16 @@ export function rankResults(
 
   const url = toUrl(query);
   if (url) insertAbove(ranked, { kind: "url", key: "url", title: t("openUrl", url), subtitle: "URL", url, score: SCORE_URL_ITEM }, SCORE_URL_ITEM);
-  // Enter で一番上の候補を開く動きは変えないよう、検索の行は先頭には出さない（ほかに候補がないときを除く）。
+  // Enter で一番上の候補を開く動きは変えないよう、検索の行は先頭には出さない（そのまま当たった候補がないときを除く）。
   const search: Item = { kind: "search", key: "search", title: t("searchFor", query.trim()), subtitle: t("defaultSearchEngine"), text: query.trim(), score: 0 };
-  insertAbove(ranked, search, SCORE_SEARCH_ITEM, 1);
+  insertAbove(ranked, search, SCORE_SEARCH_ITEM, ranked[0]?.byStem ? 0 : 1);
   // 名前で当たるスペースは、ほかのどの候補よりも上に出す。
   ranked.unshift(...spaces);
   return ranked;
 }
 
-// 点数が threshold より低い最初の候補の上に item を差し込む。ただし minIndex より上には入れない。
+// 点数が threshold より低いか、送り仮名を落とさないと当たらない、最初の候補の上に item を差し込む。ただし minIndex より上には入れない。
 function insertAbove(ranked: Item[], item: Item, threshold: number, minIndex = 0) {
-  const index = ranked.findIndex((entry) => rankScore(entry) < threshold);
+  const index = ranked.findIndex((entry) => entry.byStem || rankScore(entry) < threshold);
   ranked.splice(Math.max(minIndex, index === -1 ? ranked.length : index), 0, item);
 }
