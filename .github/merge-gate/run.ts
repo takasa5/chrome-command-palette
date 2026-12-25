@@ -128,6 +128,8 @@ function decideAndPost() {
   console.log(JSON.stringify({ sha: s.sha, verdict, result }, null, 2));
   // dependabot の PR は自分で auto-merge をオンにしないので、通ったもの（持ち主が承認したものも含む）は automerge ジョブでオンにする。
   output("automerge", Boolean(s.dependabot && result.state === "success"));
+  // automerge ジョブが、判定した commit のままのときだけマージするのに使う。
+  output("sha", s.sha);
 
   const runUrl = `${process.env.GITHUB_SERVER_URL}/${repo}/actions/runs/${process.env.GITHUB_RUN_ID}`;
   gh(["api", "-X", "POST", `repos/${repo}/statuses/${s.sha}`, "-f", `state=${result.state}`, "-f", `context=${CONTEXT}`, "-f", `description=${result.description}`, "-f", `target_url=${runUrl}`]);

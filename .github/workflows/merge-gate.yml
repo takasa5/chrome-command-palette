@@ -117,6 +117,7 @@ jobs:
       statuses: write
     outputs:
       automerge: ${{ steps.decide.outputs.automerge }}
+      sha: ${{ steps.decide.outputs.sha }}
     steps:
       - uses: actions/checkout@v7.0.1
         with:
@@ -131,7 +132,7 @@ jobs:
           VERDICT: ${{ needs.judge.outputs.verdict }}
           JUDGE_RESULT: ${{ needs.judge.result }}
 
-  # dependabot の PR が通ったら（マイナー更新か、持ち主が /approve したとき）、auto-merge をオンにする。
+  # dependabot の PR が通ったら（マイナー更新か、持ち主が /approve したとき）、auto-merge をオンにする（CI がもう通っていれば、すぐマージする）。
   # マージは CI と merge-gate が通ったあとに GitHub がする。checkout はせず、gh で API を呼ぶだけ。
   # GITHUB_TOKEN でマージするので、main への push で動くワークフローはこのマージでは動かない。
   # always() がないと、上流の judge がスキップされたとき（dependabot の PR や /approve の後など）にこのジョブもスキップされる。
@@ -144,8 +145,18 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - run: gh pr merge "$PR" --repo "$REPO" --auto --merge
+      # CI がもう通っている PR（持ち主が後から承認したときなど）は、GitHub が auto-merge を付けさせない
+      # （"Pull request is in clean status"）。そのときは、判定した commit のままであることを確かめて、すぐマージする。
+      - run: |
+          if out=$(gh pr merge "$PR" --repo "$REPO" --auto --merge --match-head-commit "$SHA" 2>&1); then
+            echo "$out"
+            exit 0
+          fi
+          echo "$out"
+          grep -q "clean status" <<< "$out" || exit 1
+          gh pr merge "$PR" --repo "$REPO" --merge --match-head-commit "$SHA"
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR: ${{ github.event.pull_request.number || github.event.issue.number }}
+          SHA: ${{ needs.decide.outputs.sha }}
