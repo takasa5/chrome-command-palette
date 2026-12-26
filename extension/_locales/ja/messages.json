@@ -619,15 +619,13 @@
   "spaceNoTabs": {
     "message": "保存するタブがありません（固定したタブは保存しません）"
   },
-  "spaceOpenElsewhere": {
-    "message": "「$NAME$」は別のウィンドウで開いています",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
+  "spaceNotOpen": {
+    "message": "このウィンドウではスペースを開いていません。先にスペースを開くか、保存してください"
   },
   "command_save_space": {
     "message": "タブをスペースとして保存"
+  },
+  "command_sync_space": {
+    "message": "スペースをウィンドウ間で同期"
   }
 }

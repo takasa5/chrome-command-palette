@@ -6,7 +6,7 @@ import {
   deleteSpace,
   forgetSpace,
   forgetWindow,
-  isOpenElsewhere,
+  linksOf,
   loadSpaces,
   matchSpaces,
   openSpace,
@@ -18,7 +18,7 @@ import {
   spaceItems,
   spaceSubtitle,
   upsertSpace,
-  withSpaceWindow,
+  withSavedWindow,
   type Space,
 } from "../extension/spaces.ts";
 import { fakeContext, fakeGroup, fakeTab, recordChrome, recordLeave } from "./support/fakes.ts";
@@ -89,22 +89,26 @@ describe("スペースの一覧の書き換え", () => {
 });
 
 describe("スペースを開いているウィンドウの記録", () => {
-  it("withSpaceWindow は、ほかのウィンドウで同じスペースを開いていた記録と、このウィンドウの前の記録を置き換える", () => {
-    assert.deepEqual(withSpaceWindow({ 1: "a", 2: "b", 3: "c" }, 2, "a"), { 2: "a", 3: "c" });
-    assert.deepEqual(withSpaceWindow({}, 5, "a"), { 5: "a" });
+  const open = (name: string, ...ids: number[]) => ({ name, tabs: ids.map((id) => ({ id, url: `https://${id}.test/` })) });
+
+  it("linksOf はタブの ID と URL だけを残す", () => {
+    const tabs = [{ id: 1, url: "https://1.test/", group: 0 }];
+    assert.deepEqual(linksOf(tabs), [{ id: 1, url: "https://1.test/" }]);
+  });
+
+  it("withSavedWindow は、別のスペースとして保存したウィンドウの記録を置き換え、同じ名前を開いていたほかのウィンドウの記録を消す", () => {
+    assert.deepEqual(withSavedWindow({ 1: open("a"), 2: open("b"), 3: open("c") }, 2, open("a", 5)), { 2: open("a", 5), 3: open("c") });
+    assert.deepEqual(withSavedWindow({}, 5, open("a", 5)), { 5: open("a", 5) });
+  });
+
+  it("withSavedWindow は、そのスペースをもう開いているウィンドウから上書きしたら、前に揃えたときの記録を残す", () => {
+    const windows = { 1: open("a", 1), 2: open("a", 2) };
+    assert.equal(withSavedWindow(windows, 1, open("a", 9)), windows);
   });
 
   it("forgetSpace と forgetWindow は、そのスペースとウィンドウの記録だけを外す", () => {
-    assert.deepEqual(forgetSpace({ 1: "a", 2: "b" }, "a"), { 2: "b" });
-    assert.deepEqual(forgetWindow({ 1: "a", 2: "b" }, 2), { 1: "a" });
-  });
-
-  it("isOpenElsewhere は、今のウィンドウ以外の開いているウィンドウだけを数える", () => {
-    const windows = { 1: "a", 2: "b", 9: "c" };
-    assert.equal(isOpenElsewhere(windows, "b", 1, [1, 2]), true);
-    assert.equal(isOpenElsewhere(windows, "a", 1, [1, 2]), false);
-    assert.equal(isOpenElsewhere(windows, "c", 1, [1, 2]), false);
-    assert.equal(isOpenElsewhere(windows, "z", 1, [1, 2]), false);
+    assert.deepEqual(forgetSpace({ 1: open("a"), 2: open("b") }, "a"), { 2: open("b") });
+    assert.deepEqual(forgetWindow({ 1: open("a"), 2: open("b") }, 2), { 1: open("a") });
   });
 });
 
@@ -211,6 +215,7 @@ describe("Chrome とのやり取り", () => {
           type: "save-space",
           space: { name: "仕事", tabs: [{ url: "https://1.test/", title: "T1", group: 0 }], groups: [{ title: "G", color: "blue", collapsed: false }] },
           windowId: 1,
+          tabs: [{ id: 1, url: "https://1.test/" }],
         },
       ],
     ]);
@@ -239,33 +244,34 @@ describe("Chrome とのやり取り", () => {
     ],
   };
   let nextId = 200;
-  const responses = (spaceWindows: Record<string, string> = {}) => ({
-    "storage.session.get": () => ({ spaceWindows }),
-    "windows.getAll": () => [{ id: 1 }, { id: 2 }, {}],
+  const responses = () => ({
     "tabs.create": () => ({ id: nextId++ }),
     "tabs.group": () => 77,
   });
 
   it("openSpace はタブを順に開いてグループを戻し、固定していないタブを閉じてから、最初のタブへ移ってパレットを閉じる", async () => {
     nextId = 200;
-    const calls = recordChrome(responses({ 1: "仕事", 2: "趣味" }));
+    const calls = recordChrome(responses());
     const { left, leave } = recordLeave(calls);
     const ctx = fakeContext({ self: { id: 100, windowId: 1 }, windowTabs: [tab(1, { pinned: true }), tab(2), tab(3)], leave });
     await openSpace(ctx, saved);
     assert.deepEqual(calls, [
-      ["storage.session.get", "spaceWindows"],
-      ["windows.getAll"],
       ["tabs.create", { windowId: 1, url: "https://a.test/", active: false }],
       ["tabs.create", { windowId: 1, url: "https://b.test/", active: false }],
       ["tabs.create", { windowId: 1, url: "https://c.test/", active: false }],
       ["tabs.group", { tabIds: [200, 202], createProperties: { windowId: 1 } }],
       ["tabGroups.update", 77, { title: "G", color: "green", collapsed: true }],
-      ["runtime.sendMessage", { type: "open-space", name: "仕事", windowId: 1 }],
+      ["runtime.sendMessage", {
+        type: "open-space",
+        name: "仕事",
+        windowId: 1,
+        tabs: [{ id: 200, url: "https://a.test/" }, { id: 201, url: "https://b.test/" }, { id: 202, url: "https://c.test/" }],
+      }],
       ["tabs.remove", [2, 3]],
     ]);
     assert.deepEqual(left, [200]);
-    // 最初に読む 2 つのほかは、1 つずつ終わるのを待って呼ぶ
-    assert.deepEqual(calls.overlapped(), ["windows.getAll"]);
+    // 1 つずつ終わるのを待って呼ぶ
+    assert.deepEqual(calls.overlapped(), []);
   });
 
   it("openSpace は重ねたページのタブ（パレットのタブ）も入れ替えるときは、ほかのタブを閉じたあとに閉じる", async () => {
@@ -293,22 +299,6 @@ describe("Chrome とのやり取り", () => {
     );
     assert.deepEqual(left, [undefined]);
   });
-
-  it("openSpace は同じスペースをほかのウィンドウで開いていれば、何もせずにエラーにする", async () => {
-    const calls = recordChrome(responses({ 2: "仕事" }));
-    const { left, leave } = recordLeave(calls);
-    const ctx = fakeContext({ self: { id: 100, windowId: 1 }, windowTabs: [tab(2)], leave });
-    await assert.rejects(openSpace(ctx, saved), { message: "spaceOpenElsewhere(仕事)" });
-    assert.deepEqual(calls, [["storage.session.get", "spaceWindows"], ["windows.getAll"]]);
-    assert.deepEqual(left, []);
-  });
-
-  it("openSpace は記録がなければ、どこでも開いていないとみなす", async () => {
-    const calls = recordChrome({ ...responses(), "storage.session.get": () => ({}) });
-    const { leave } = recordLeave(calls);
-    await openSpace(fakeContext({ self: { id: 100, windowId: 1 }, windowTabs: [], leave }), saved);
-    assert.equal(calls.filter(([name]) => name === "tabs.create").length, 3);
-  });
 });
 
 describe("saveSpaceScope", () => {
@@ -332,7 +322,7 @@ describe("saveSpaceScope", () => {
     await runItem(items[1]).run(ctx);
     assert.deepEqual(calls.at(-1), [
       "runtime.sendMessage",
-      { type: "save-space", space: { name: "仕事", tabs: [{ url: "https://1.test/", title: "T1" }, { url: "https://2.test/", title: "T2" }], groups: [] }, windowId: 1 },
+      { type: "save-space", space: { name: "仕事", tabs: [{ url: "https://1.test/", title: "T1" }, { url: "https://2.test/", title: "T2" }], groups: [] }, windowId: 1, tabs: [{ id: 1, url: "https://1.test/" }, { id: 2, url: "https://2.test/" }] },
     ]);
     assert.deepEqual(left, [undefined]);
   });

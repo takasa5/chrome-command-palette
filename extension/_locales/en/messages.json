@@ -619,15 +619,13 @@
   "spaceNoTabs": {
     "message": "No tabs to save (pinned tabs are not saved)"
   },
-  "spaceOpenElsewhere": {
-    "message": "“$NAME$” is open in another window",
-    "placeholders": {
-      "name": {
-        "content": "$1"
-      }
-    }
+  "spaceNotOpen": {
+    "message": "No space is open in this window. Open or save one first"
   },
   "command_save_space": {
     "message": "Save this window's tabs under a name and reopen them later"
+  },
+  "command_sync_space": {
+    "message": "Match tabs in every window that has this space open"
   }
 }

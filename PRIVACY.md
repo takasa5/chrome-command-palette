@@ -27,7 +27,7 @@ The extension does not send any data to the developer or to third parties. It do
 
 What you enter on the settings page (how long before tabs are closed, Favorites, site search keywords, and so on) is stored in `chrome.storage.sync`. If sync is on in your browser, it is synced to your other devices through your browser account (a Google account in Chrome, a Microsoft account in Edge). The developer cannot see it. The theme you choose is also copied to the extension's `localStorage` on this device, so pages open in the right colors.
 
-The time you last viewed each tab, and which space is open in which window, are stored in `chrome.storage.session` and are cleared when you quit the browser.
+The time you last viewed each tab, and which space is open in which window (including the URLs of the tabs in that window), are stored in `chrome.storage.session` and are cleared when you quit the browser.
 
 The results you pick in the palette (page URLs, commands, and bookmark folders), with how often and when you last picked them, are stored in `chrome.storage.local` to rank them higher. They stay on this device and are not synced. Removing a page from your history also removes its record.
 
