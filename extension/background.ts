@@ -1,7 +1,7 @@
 import { toggleOverlay } from "./overlay.ts";
 import { isPaletteTab, paletteUrlOf } from "./palette-url.ts";
 import { colorScheme, getTheme } from "./theme.ts";
-import { SPACES_KEY, SPACE_WINDOWS_KEY, forgetSpace, forgetWindow, removeSpace, upsertSpace, withSpaceWindow, type Space, type SpaceWindows } from "./spaces.ts";
+import { SPACES_KEY, SPACE_WINDOWS_KEY, forgetSpace, forgetWindow, removeSpace, upsertSpace, withSavedWindow, type Space, type SpaceLink, type SpaceWindows } from "./spaces.ts";
 import { USAGE_STORAGE_KEY, forgetUrls, recordUsage, type Usage } from "./usage.ts";
 
 // タブや履歴に残るパレットの URL。拡張機能の ID が入る。
@@ -90,14 +90,22 @@ chrome.runtime.onMessage.addListener((message: { type?: unknown; key?: unknown }
 chrome.history.onVisitRemoved.addListener((removed) => void updateUsage((usage) => forgetUrls(usage, removed)));
 
 // スペースの保存、削除と、どのウィンドウでどのスペースを開いているかの記録（spaces.ts）。
-type SpaceMessage = { type: "save-space"; space: Space; windowId: number } | { type: "open-space"; name: string; windowId: number } | { type: "delete-space"; name: string };
+type SpaceMessage =
+  | { type: "save-space"; space: Space; windowId: number; tabs: SpaceLink[] }
+  | { type: "open-space"; name: string; windowId: number; tabs: SpaceLink[] }
+  | { type: "sync-space"; space: Space; windows: SpaceWindows }
+  | { type: "delete-space"; name: string };
+const SPACE_MESSAGES = new Set<unknown>(["save-space", "open-space", "sync-space", "delete-space"] satisfies SpaceMessage["type"][]);
 
 async function handleSpaceMessage(message: SpaceMessage) {
   if (message.type === "save-space") {
     await updateSpaces((spaces) => upsertSpace(spaces, message.space));
-    await updateSpaceWindows((windows) => withSpaceWindow(windows, message.windowId, message.space.name));
+    await updateSpaceWindows((windows) => withSavedWindow(windows, message.windowId, { name: message.space.name, tabs: message.tabs }));
   } else if (message.type === "open-space") {
-    await updateSpaceWindows((windows) => withSpaceWindow(windows, message.windowId, message.name));
+    await updateSpaceWindows((windows) => ({ ...windows, [String(message.windowId)]: { name: message.name, tabs: message.tabs } }));
+  } else if (message.type === "sync-space") {
+    await updateSpaces((spaces) => upsertSpace(spaces, message.space));
+    await updateSpaceWindows((windows) => ({ ...windows, ...message.windows }));
   } else {
     await updateSpaces((spaces) => removeSpace(spaces, message.name));
     await updateSpaceWindows((windows) => forgetSpace(windows, message.name));
@@ -105,7 +113,7 @@ async function handleSpaceMessage(message: SpaceMessage) {
 }
 
 chrome.runtime.onMessage.addListener((message: { type?: unknown }, _sender, sendResponse) => {
-  if (message.type !== "save-space" && message.type !== "open-space" && message.type !== "delete-space") return;
+  if (!SPACE_MESSAGES.has(message.type)) return;
   handleSpaceMessage(message as SpaceMessage).then(
     () => sendResponse({ ok: true }),
     (error: unknown) => sendResponse({ error: String(error) }),

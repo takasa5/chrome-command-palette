@@ -98,33 +98,56 @@ describe("例ベース", () => {
       assert.deepEqual(grouped, [urls.a, urls.b]);
     });
 
-    test("別のウィンドウで開いているスペースは開かず、パレットにエラーを出す。そのウィンドウを閉じれば新しいタブのパレットから開ける", async () => {
-      // 前のテストで「仕事」は windowId のウィンドウで開いている。
+    // 片方のウィンドウだけで開いた、閉じた、移った変更を合わせる。タブとグループの動き方は、ブラウザでしか確かめられない。
+    test("同じスペースを開いた 2 つのウィンドウを Sync で揃え、変わっていないタブは読み込み直さず、スペースも上書きする", async () => {
+      // 前のテストで「仕事」は windowId のウィンドウで開いている。別のウィンドウでも開く。
       const otherWindowId = await browser.sw.evaluate(async (urls) => (await chrome.windows.create({ url: urls.other }))!.id!, urls);
       page = await browser.openPalette(otherWindowId);
       await page.keyboard.type("仕事");
       await page.locator('#results li[aria-selected="true"] .title', { hasText: "仕事" }).waitFor();
-      await page.keyboard.press("Enter");
-      await page.locator("#toast", { hasText: "「仕事」は別のウィンドウで開いています" }).waitFor();
-      const urlsInWindow = await browser.sw.evaluate(async (windowId) => (await chrome.tabs.query({ windowId })).map((tab) => tab.url), otherWindowId);
-      assert.equal(urlsInWindow.includes(urls.other), true);
-      assert.equal(urlsInWindow.includes(urls.a), false);
-
-      // Edge の CI では windows.remove のあともウィンドウが getAll に残り続けた（理由は確かめていない）ので、タブをすべて閉じてウィンドウを閉じる。
-      await browser.sw.evaluate(async (windowId) => {
-        await chrome.tabs.remove((await chrome.tabs.query({ windowId })).map((tab) => tab.id!));
-        while ((await chrome.windows.getAll()).some((win) => win.id === windowId)) await new Promise((resolve) => setTimeout(resolve, 50));
-      }, windowId);
       await pressToClose(page, "Enter");
-      const opened = await browser.sw.evaluate(async (windowId) => {
-        while ((await chrome.tabs.query({ windowId })).some((tab) => !tab.url)) await new Promise((resolve) => setTimeout(resolve, 50));
-        return (await chrome.tabs.query({ windowId })).map((tab) => [tab.url, tab.active]);
-      }, otherWindowId);
-      assert.deepEqual(opened, [
-        [urls.a, true],
-        [urls.b, false],
-        [urls.c, false],
-      ]);
+      const read = (id: number) =>
+        browser.sw.evaluate(async (windowId) => {
+          while ((await chrome.tabs.query({ windowId })).some((tab) => !tab.url || tab.status !== "complete")) await new Promise((resolve) => setTimeout(resolve, 50));
+          const groups = await chrome.tabGroups.query({ windowId });
+          const tabs = (await chrome.tabs.query({ windowId })).filter((tab) => !tab.pinned);
+          return { ids: tabs.map((tab) => tab.id!), tabs: tabs.map((tab) => [tab.url, groups.find((group) => group.id === tab.groupId)?.title]) };
+        }, id);
+      const [self, other] = [await read(otherWindowId), await read(windowId)];
+      assert.deepEqual(self.tabs, [[urls.a, "Work"], [urls.b, "Work"], [urls.c, undefined]]);
+      assert.deepEqual(other.tabs, self.tabs);
+
+      // 今のウィンドウでは c を閉じて x をグループの中に開く。もう一方では a から y へ移り、z を開く。
+      const [x, y, z] = ["x", "y", "z"].map((name) => pageUrl(name, `https://${name}.example.test`));
+      await browser.sw.evaluate(
+        async ({ self, other, x, y, z, windowId, otherWindowId }) => {
+          await chrome.tabs.remove(self[2]);
+          const added = await chrome.tabs.create({ windowId: otherWindowId, url: x, active: false });
+          await chrome.tabs.group({ tabIds: [added.id!], groupId: (await chrome.tabs.get(self[0])).groupId });
+          await chrome.tabs.update(other[0], { url: y });
+          await chrome.tabs.create({ windowId, url: z, active: false });
+        },
+        { self: self.ids, other: other.ids, x, y, z, windowId, otherWindowId },
+      );
+      await Promise.all([read(windowId), read(otherWindowId)]);
+
+      page = await browser.openPalette(otherWindowId);
+      await page.keyboard.type("sync space");
+      await page.locator('#results li[aria-selected="true"] .title', { hasText: "Sync Space Across Windows" }).waitFor();
+      await pressToClose(page, "Enter");
+
+      const expected = [[y, "Work"], [urls.b, "Work"], [x, "Work"], [z, undefined]];
+      const [selfAfter, otherAfter] = [await read(otherWindowId), await read(windowId)];
+      assert.deepEqual(selfAfter.tabs, expected);
+      assert.deepEqual(otherAfter.tabs, expected);
+      // 残ったタブは、開き直さずに同じタブのまま使う。
+      assert.deepEqual(selfAfter.ids.slice(0, 2), self.ids.slice(0, 2));
+      assert.deepEqual(otherAfter.ids.slice(0, 2), other.ids.slice(0, 2));
+      const saved = await browser.sw.evaluate(async () => (await chrome.storage.local.get("spaces")).spaces as { tabs: { url: string }[] }[]);
+      assert.deepEqual(
+        saved[0].tabs.map((tab) => tab.url),
+        [y, urls.b, x, z],
+      );
     });
   });
 });

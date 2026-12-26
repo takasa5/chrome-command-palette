@@ -99,6 +99,10 @@
     "reason": "URL の protocol は必ず : で終わり、: を 1 つしか含まないので $ の有無で結果は変わらない",
     "where": "extension/tab-groups.ts:19:8 /^https?:$/ -> /^https?:/"
   },
+  "73uxwn5b0c": {
+    "reason": "同じ URL のタブを見分ける番号は、増やしても減らしても重ならず、どのウィンドウでも同じ順に付くので結果は変わらない",
+    "where": "extension/sync-space.ts:47:23 count + 1 -> count - 1"
+  },
   "7as7zd38mu": {
     "reason": "0 文字目には区切り方がないので、end が 0 になった時点でどちらも抜ける",
     "where": "extension/semantic.ts:120:37 end > 0 -> end >= 0"

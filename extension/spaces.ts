@@ -23,8 +23,18 @@ export interface Space {
   tabs: SpaceTab[];
   groups: SpaceGroup[];
 }
-// ウィンドウの ID（文字列）から、そのウィンドウで開いているスペースの名前。
-export type SpaceWindows = Record<string, string>;
+// ウィンドウのタブと、最後に揃えたときの URL。同じスペースを開いているウィンドウを揃える（sync-space.ts）ときに、
+// そのあとの変更を見分けるのに使う。
+export interface SpaceLink {
+  id: number;
+  url: string;
+}
+export interface SpaceWindow {
+  name: string;
+  tabs: SpaceLink[];
+}
+// ウィンドウの ID（文字列）から、そのウィンドウで開いているスペース。同じスペースを複数のウィンドウで開ける。
+export type SpaceWindows = Record<string, SpaceWindow>;
 
 export const SPACES_KEY = "spaces";
 export const SPACE_WINDOWS_KEY = "spaceWindows";
@@ -33,7 +43,7 @@ export const SPACE_WINDOWS_KEY = "spaceWindows";
 const SUBTITLE_TAB_COUNT = 3;
 
 // 固定したタブと URL のないタブは保存しない。
-function isSavable(tab: chrome.tabs.Tab) {
+export function isSavable(tab: chrome.tabs.Tab) {
   return !tab.pinned && shownUrl(tab) !== "";
 }
 
@@ -74,26 +84,25 @@ export function removeSpace(spaces: Space[], name: string) {
   return spaces.filter((space) => space.name !== name);
 }
 
-// windowId のウィンドウで name のスペースを開いていることにする。ほかのウィンドウで同じスペースを開いていた記録は消す。
-export function withSpaceWindow(windows: SpaceWindows, windowId: number, name: string): SpaceWindows {
-  // このウィンドウの前の記録は、あとに置く同じキーで上書きされる。
-  const rest = Object.entries(windows).filter(([, open]) => open !== name);
-  return Object.fromEntries([...rest, [String(windowId), name]]);
+export function linksOf(tabs: SpaceLink[]): SpaceLink[] {
+  return tabs.map(({ id, url }) => ({ id, url }));
+}
+
+// 保存したウィンドウの記録。そのスペースをすでに開いていたウィンドウなら、前に揃えたときの記録を残す
+// （書き換えると、ほかのウィンドウと揃えるときに、閉じたタブと開いたタブを見分けられなくなる）。
+// 別のタブで上書きしたときは、ほかのウィンドウは前の内容を開いているので、記録から外す。
+export function withSavedWindow(windows: SpaceWindows, windowId: number, saved: SpaceWindow): SpaceWindows {
+  if (windows[String(windowId)]?.name === saved.name) return windows;
+  return { ...forgetSpace(windows, saved.name), [String(windowId)]: saved };
 }
 
 // スペースを消したときと、ウィンドウを閉じたときに、記録から外す。
 export function forgetSpace(windows: SpaceWindows, name: string): SpaceWindows {
-  return Object.fromEntries(Object.entries(windows).filter(([, open]) => open !== name));
+  return Object.fromEntries(Object.entries(windows).filter(([, open]) => open.name !== name));
 }
 
 export function forgetWindow(windows: SpaceWindows, windowId: number): SpaceWindows {
   return Object.fromEntries(Object.entries(windows).filter(([id]) => id !== String(windowId)));
-}
-
-// name のスペースを、今のウィンドウ（selfWindowId）以外の開いているウィンドウで開いているか。
-// 閉じたウィンドウの記録が残っていても、openWindowIds にないものは数えない。
-export function isOpenElsewhere(windows: SpaceWindows, name: string, selfWindowId: number, openWindowIds: number[]) {
-  return openWindowIds.some((id) => id !== selfWindowId && windows[String(id)] === name);
 }
 
 // 一覧の副題。タブの数と、先頭のいくつかのタブのタイトル。
@@ -142,13 +151,13 @@ export async function loadSpaces() {
   return spaces ?? [];
 }
 
-async function loadSpaceWindows() {
+export async function loadSpaceWindows() {
   const { [SPACE_WINDOWS_KEY]: windows } = (await chrome.storage.session.get(SPACE_WINDOWS_KEY)) as { [SPACE_WINDOWS_KEY]?: SpaceWindows };
   return windows ?? {};
 }
 
 // 保存と削除は background.ts に頼み、順番に書き換える。書き換えに失敗したら、パレットにエラーを出す。
-async function sendSpaceMessage(message: object) {
+export async function sendSpaceMessage(message: object) {
   const response = (await chrome.runtime.sendMessage(message)) as { error?: string } | undefined;
   if (response?.error) throw new Error(response.error);
 }
@@ -162,22 +171,20 @@ export async function saveSpace(ctx: Context, name: string) {
   const groups = await chrome.tabGroups.query({ windowId: ctx.self.windowId });
   const space = snapshotSpace(name, ctx.windowTabs, groups);
   if (space.tabs.length === 0) throw new Error(t("spaceNoTabs"));
-  await sendSpaceMessage({ type: "save-space", space, windowId: ctx.self.windowId });
+  const tabs = ctx.windowTabs.filter(isSavable).map((tab) => ({ id: tab.id, url: shownUrl(tab) }));
+  await sendSpaceMessage({ type: "save-space", space, windowId: ctx.self.windowId, tabs });
   await ctx.leave();
 }
 
 // 今のウィンドウの固定していないタブを閉じ、スペースのタブを開く。固定したタブはそのまま残す。
-// 同じスペースをほかのウィンドウで開いているときは、開かずにエラーにする。
+// 同じスペースをほかのウィンドウで開いていても開ける。そのあとの変更は、Sync コマンド（sync-space.ts）で揃える。
 export async function openSpace(ctx: Context, space: Space) {
-  const [windows, openWindows] = await Promise.all([loadSpaceWindows(), chrome.windows.getAll()]);
-  const openWindowIds = openWindows.flatMap((win) => (win.id === undefined ? [] : [win.id]));
-  if (isOpenElsewhere(windows, space.name, ctx.self.windowId, openWindowIds)) throw new Error(t("spaceOpenElsewhere", space.name));
   const windowId = ctx.self.windowId;
   // 並び順を保つため、1 つずつ開く。
-  const opened: { id: number; group?: number }[] = [];
+  const opened: { id: number; url: string; group?: number }[] = [];
   for (const tab of space.tabs) {
     const created = await chrome.tabs.create({ windowId, url: tab.url, active: false });
-    if (created.id !== undefined) opened.push({ id: created.id, group: tab.group });
+    if (created.id !== undefined) opened.push({ id: created.id, url: tab.url, group: tab.group });
   }
   for (const [index, group] of space.groups.entries()) {
     const [first, ...rest] = opened.filter((tab) => tab.group === index).map((tab) => tab.id);
@@ -185,7 +192,7 @@ export async function openSpace(ctx: Context, space: Space) {
     const groupId = await chrome.tabs.group({ tabIds: [first, ...rest], createProperties: { windowId } });
     await chrome.tabGroups.update(groupId, group);
   }
-  await sendSpaceMessage({ type: "open-space", name: space.name, windowId });
+  await sendSpaceMessage({ type: "open-space", name: space.name, windowId, tabs: linksOf(opened) });
   // 新しいタブへ移るとパレットは閉じる（palette.ts の closeWhenLeft）ので、先にほかのタブを閉じる。
   const closing = ctx.windowTabs.filter((tab) => !tab.pinned).map((tab) => tab.id);
   const others = closing.filter((id) => id !== ctx.self.id);

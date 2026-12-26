@@ -11,6 +11,7 @@ import { deviceTabsScope } from "./device-tabs.ts";
 import { addToReadingList, markAsRead, readingListScope } from "./reading-list.ts";
 import { planDomainSort } from "./sort-tabs.ts";
 import { saveSpaceScope } from "./spaces.ts";
+import { syncSpace } from "./sync-space.ts";
 import { findStaleTabs, getStaleSettings, parseLeftAt } from "./stale-tabs.ts";
 import type { Item, Scope } from "./search.ts";
 import { hasId, windowsWithIds, type TabWithId } from "./ids.ts";
@@ -556,6 +557,13 @@ export const COMMANDS: Command[] = [
     ja: "タブをスペースとして保存",
     keywords: ["space", "session", "スペース", "保存"],
     run: (ctx) => ctx.enterScope(saveSpaceScope(ctx)),
+  },
+  {
+    id: "sync-space",
+    title: "Sync Space Across Windows",
+    ja: "スペースをウィンドウ間で同期",
+    keywords: ["space", "sync", "スペース", "同期", "シンク"],
+    run: syncSpace,
   },
   {
     id: "zoom-in",
