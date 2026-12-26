@@ -15,10 +15,6 @@
     "reason": "探すのはホスト名だけで、検索語を空にしてもホスト名は変わらない",
     "where": "extension/site-search.ts:81:64 \"test\" -> \"\""
   },
-  "178w3u5mlm8": {
-    "reason": "候補は優先する種類の順に並んでいるので、種類を見ずに先のものを残しても結果は変わらない",
-    "where": "extension/search.ts:372:11 entry.kind !== kind -> false"
-  },
   "17eyl6vuemk": {
     "reason": "sessions のない端末は API が返さない。既定値の配列の中身は次の window で使わないので結果は変わらない",
     "where": "extension/device-tabs.ts:21:46 [] -> [\"Stryker was here!\"]"
@@ -150,10 +146,6 @@
   "x1ry2isyf3": {
     "reason": "既定値の配列の中身は url: で始まる記録のキーと一致しないので結果は変わらない",
     "where": "extension/usage.ts:54:71 [] -> [\"Stryker was here!\"]"
-  },
-  "xdubo092de": {
-    "reason": "閉じたタブは recentlyClosedTabs が URL のあるものだけにするので、URL もないときの既定値には届かない",
-    "where": "extension/search.ts:428:120 \"\" -> \"Stryker was here!\""
   },
   "yqv20dqqpu": {
     "reason": "片方の印を空にしても、シークレットと通常のキーは区別できる",
