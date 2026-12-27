@@ -3,7 +3,7 @@
 import { t } from "./i18n.ts";
 import type { Context } from "./commands.ts";
 import { normalize, scoreFields, type Item, type Scope } from "./search.ts";
-import { destinationUrl } from "./tab-url.ts";
+import { destinationUrl, isWebUrl } from "./tab-url.ts";
 import { hasId, type TabWithId } from "./ids.ts";
 
 // chrome.tabGroups.TAB_GROUP_ID_NONE と同じ値。テストでも使えるよう、ここに持つ。
@@ -16,10 +16,8 @@ export function isGrouped(tab: Pick<chrome.tabs.Tab, "groupId">) {
 
 // グループ名にするドメイン。http と https のページだけを対象にし、先頭の www. は外す。
 export function groupDomain(url: string | null | undefined) {
-  if (!url || !URL.canParse(url)) return null;
-  const { protocol, hostname } = new URL(url);
-  if (!/^https?:$/.test(protocol) || !hostname) return null;
-  return hostname.replace(/^www\./, "");
+  if (!url || !isWebUrl(url)) return null;
+  return new URL(url).hostname.replace(/^www\./, "");
 }
 
 // 同じウィンドウのタブをドメインごとに振り分ける。

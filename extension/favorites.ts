@@ -3,6 +3,7 @@
 
 import { isJapanese } from "./i18n.ts";
 import type { Translate } from "./search.ts";
+import { isWebUrl } from "./tab-url.ts";
 
 export interface Favorite {
   title: string;
@@ -31,12 +32,7 @@ export function defaultFavorites(japanese: boolean) {
   return DEFAULT_FAVORITES.map((favorite) => ({ ...favorite, keywords: favorite.keywords.filter((keyword) => !JAPANESE.test(keyword)) }));
 }
 
-// javascript: などは開くとページ内でスクリプトが動くので、http と https だけを URL とみなす。
-function isWebUrl(text: string) {
-  return URL.canParse(text) && /^https?:$/.test(new URL(text).protocol);
-}
-
-// 1 行に「名前 URL 別名…」。名前には空白を含められ、最初の URL より前を名前、後ろを別名とする。
+// 1 行に「名前 URL 別名…」。名前には空白を含められ、最初の URL（isWebUrl）より前を名前、後ろを別名とする。
 // 不正な行は favorites に入れず、行番号付きの理由を errors に返す。同じ URL は先の行を残す。
 // t は文言を作る関数（i18n.ts の t）。
 export function parseFavorites(text: string, t: Translate) {

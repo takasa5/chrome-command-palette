@@ -2,6 +2,7 @@
 
 import { backgroundModifier } from "./background-open.ts";
 import type { Item } from "./search.ts";
+import { isWebUrl } from "./tab-url.ts";
 
 // シークレットウィンドウで開ける候補の種類。ページの URL を持つものに限る。
 // 検索（chrome.search で開く）、コマンド、フォルダ、タブグループ、ウィンドウは開くページがないので扱わない。
@@ -10,8 +11,7 @@ const OPENABLE_KINDS = new Set<string | undefined>(["favorite", "tab", "closedTa
 // シークレットウィンドウで開く URL。開けない候補なら null。
 // chrome:// や拡張機能のページ、file: などは、シークレットウィンドウで開けないか、開いても普通のウィンドウと変わらないので、http と https に限る。
 export function incognitoUrl(item: Item | null | undefined) {
-  if (!item || !OPENABLE_KINDS.has(item.kind) || !item.url) return null;
-  if (!URL.canParse(item.url) || !["http:", "https:"].includes(new URL(item.url).protocol)) return null;
+  if (!item || !OPENABLE_KINDS.has(item.kind) || !item.url || !isWebUrl(item.url)) return null;
   return item.url;
 }
 
