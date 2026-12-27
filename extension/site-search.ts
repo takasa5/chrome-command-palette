@@ -2,6 +2,7 @@
 // 拡張機能の API ではブラウザのカスタム検索を読み取れないので、設定画面で登録してもらう。
 
 import { hasUrl, isSameOrigin, normalize, type Item, type Scope, type Translate } from "./search.ts";
+import { isWebUrl } from "./tab-url.ts";
 
 export interface SiteSearchEngine {
   keyword: string;
@@ -18,9 +19,7 @@ export function buildSearchUrl(template: string, query: string) {
 function urlError(template: string, t: Translate) {
   if (!template.includes("%s")) return t("siteSearchNoPlaceholder");
   // %s のままだと URL として読めない位置もあるので、置き換えてから確かめる。
-  // javascript: などは開くとページ内でスクリプトが動くので、http と https だけを許す。
-  const url = buildSearchUrl(template, "test");
-  if (!URL.canParse(url) || !/^https?:$/.test(new URL(url).protocol)) return t("siteSearchBadScheme");
+  if (!isWebUrl(buildSearchUrl(template, "test"))) return t("siteSearchBadScheme");
   return null;
 }
 
