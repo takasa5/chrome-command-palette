@@ -1,4 +1,8 @@
 {
+  "11c391s4uwu": {
+    "reason": "Fuse.js は includeScore を付けると必ず点数を返すので、点数がないときの文言には届かない",
+    "where": "extension/fuzzy.ts:83:100 \"Fuse.js の点数\" -> \"\""
+  },
   "12yygt0z9xw": {
     "reason": "URL の protocol は必ず : で終わり、: を 1 つしか含まないので $ の有無で結果は変わらない",
     "where": "extension/site-search.ts:23:30 /^https?:$/ -> /^https?:/"
@@ -122,10 +126,6 @@
   "izb0xnfo2w": {
     "reason": "1 つだけのグループは、先頭を残すと重複が残らない（速さのための continue）",
     "where": "extension/duplicate-tabs.ts:31:9 group.length < 2 -> false"
-  },
-  "j1fo1bchta": {
-    "reason": "ブックマークの行は URL のあるリンクにしか作らないので、URL もないときの既定値には届かない",
-    "where": "extension/search.ts:260:103 \"\" -> \"Stryker was here!\""
   },
   "jvath44xnk": {
     "reason": "フォルダを持たない候補の既定値。中身は検索語がその文字列のときしか当たらないので結果は変わらない",

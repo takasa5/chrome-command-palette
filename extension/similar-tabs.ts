@@ -2,7 +2,7 @@
 // 意味の近さの計算（semantic.ts）は Web Worker（semantic-worker.ts）で行い、ここには設定、足し方、Worker とのやり取りを置く。
 
 import type { TabWithId } from "./ids.ts";
-import { stripUrl, type Item, type ItemKind } from "./search.ts";
+import { hasFewPages, stripUrl, type Item } from "./search.ts";
 import type { TitledTab } from "./semantic.ts";
 import { withDefaults } from "./settings.ts";
 
@@ -13,11 +13,6 @@ export function getSimilarTabsEnabled(): Promise<boolean> {
   return chrome.storage.sync.get(SIMILAR_SETTINGS).then((stored) => withDefaults(stored, SIMILAR_SETTINGS).similarTabs);
 }
 
-// 入力に当たったページがこれより少ないときだけ足す。
-const FEW_PAGES = 5;
-// 入力に当たったページとして数えない種類。コマンドは離れた文字でも当たるので、多くても探しているページとは限らない。
-const NOT_PAGES: ItemKind[] = ["command", "url", "search"];
-
 function isSimilar(item: Item) {
   return item.kind === "tab" && item.similar === true;
 }
@@ -26,9 +21,8 @@ type TabWithTitle = TabWithId & { title: string };
 
 // 意味の近さを調べるタブ。もう候補に出ているタブと、同じページのタブは除く。足さなくてよいときは空。
 export function similarCandidates(results: Item[], tabs: TabWithId[]): TabWithTitle[] {
-  const matched = results.filter((item) => !isSimilar(item));
-  if (matched.filter((item) => !NOT_PAGES.includes(item.kind)).length >= FEW_PAGES) return [];
-  const seen = new Set(matched.map((item) => item.url));
+  if (!hasFewPages(results)) return [];
+  const seen = new Set(results.filter((item) => !isSimilar(item)).map((item) => item.url));
   return tabs.filter((tab): tab is TabWithTitle => {
     if (!tab.title || seen.has(tab.url)) return false;
     seen.add(tab.url);

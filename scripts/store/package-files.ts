@@ -1,6 +1,6 @@
 // ストアに上げる zip に入れるファイルを決める。テストや開発用のファイルは入れない。
 
-// files は build/extension/ からの相対パス。拡張機能が読み込むのは、直下のページとスクリプト、意味の近いタブを探すモデル、manifest.json、icons/ の PNG、_locales/ の文言だけ。
+// files は build/extension/ からの相対パス。拡張機能が読み込むのは、直下のページとスクリプト、意味の近いタブを探すモデル、Fuse.js のライセンス、manifest.json、icons/ の PNG、_locales/ の文言だけ。
 // extension/ 直下に開発用のスクリプトを置くとそれもビルドされて入るので、開発用は extension/ の外に置く。
 export function selectPackageFiles(files: string[]) {
   return files
@@ -10,6 +10,8 @@ export function selectPackageFiles(files: string[]) {
         /^[^/]+\.(js|html|css|svg)$/.test(file) ||
         // 意味の近いタブを探すモデルと、そのライセンス
         /^semantic-model\.(bin|LICENSE\.txt)$/.test(file) ||
+        // 打ち間違いを探す Fuse.js のライセンス（本体は直下の fuse.js）
+        file === "fuse.LICENSE.txt" ||
         /^icons\/[^/]+\.png$/.test(file) ||
         /^_locales\/[^/]+\/messages\.json$/.test(file),
     )

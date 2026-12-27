@@ -22,6 +22,8 @@ interface ItemBase {
   boost?: number;
   // 送り仮名を落とさないと当たらない行。そのまま当たった行と Web 検索の行より下に出す。
   byStem?: boolean;
+  // 打ち間違いや略し打ちとして当たった行（fuzzy.ts）。ほかの候補の下に足す。
+  fuzzy?: boolean;
   // 履歴の訪問回数。同じ点数の候補を並べるときに使う。
   visitCount?: number;
 }
@@ -62,6 +64,20 @@ export interface Scope {
   search: (query: string) => Promise<Item[]>;
 }
 
+// 入力に当たったページがこれより少ないときだけ、あいまいに当たったページ（fuzzy.ts）と意味の近いタブ（similar-tabs.ts）を足す。
+const FEW_PAGES = 5;
+// 入力に当たったページとして数えない種類。コマンドは離れた文字でも当たるので、多くても探しているページとは限らない。
+const NOT_PAGES: ItemKind[] = ["command", "url", "search"];
+
+// 入力に直接当たったのではなく、当たったページが少ないので足した行か。
+export function isAdded(item: Item) {
+  return item.fuzzy === true || (item.kind === "tab" && item.similar === true);
+}
+
+export function hasFewPages(results: Item[]) {
+  return results.filter((item) => !isAdded(item) && !NOT_PAGES.includes(item.kind)).length < FEW_PAGES;
+}
+
 // 検索に使う欄。weight は当たったときの点数の重み。
 interface Field {
   text: string | undefined;
@@ -73,7 +89,7 @@ interface NormalizedField {
   stem?: string;
   weight: number;
 }
-interface SearchText {
+export interface SearchText {
   page: NormalizedField[];
   extra: NormalizedField[];
 }
@@ -318,18 +334,32 @@ function pageAndExtraScores(query: Query, item: Page) {
   return { pageScore: pageMatch.score, ...match };
 }
 
+export function tabRow(tab: TabWithId): ItemOf<"tab"> {
+  return { kind: "tab", key: `tab:${tab.id}`, title: tab.title || tab.url || "", subtitle: stripUrl(tab.url), url: tab.url, tab };
+}
+
+export function bookmarkRow(bookmark: FlatBookmark & { url: string }): ItemOf<"bookmark"> {
+  return { kind: "bookmark", key: `bookmark:${bookmark.id}`, title: bookmark.title || bookmark.url, subtitle: stripUrl(bookmark.url), url: bookmark.url, bookmarkId: bookmark.id };
+}
+
+export function historyRow(page: chrome.history.HistoryItem & { url: string }): ItemOf<"history"> {
+  return { kind: "history", key: `history:${page.id}`, title: page.title || page.url, subtitle: stripUrl(page.url), url: page.url, visitCount: page.visitCount ?? 0 };
+}
+
 // タブグループの名前でも引けるようにする。グループ名で当たった候補は、理由が分かるようにグループ名を併記する。
 function tabItem(query: Query, tab: SearchableTab): Item & { score: number } {
   const { pageScore, score, byStem } = pageAndExtraScores(query, tab);
-  const subtitle = score > pageScore ? `${tab.groupTitle} · ${stripUrl(tab.url)}` : stripUrl(tab.url);
-  return { kind: "tab", key: `tab:${tab.id}`, title: tab.title || tab.url || "", subtitle, url: tab.url, tab, score, byStem };
+  const row = tabRow(tab);
+  const subtitle = score > pageScore ? `${tab.groupTitle} · ${row.subtitle}` : row.subtitle;
+  return { ...row, subtitle, score, byStem };
 }
 
 function bookmarkItem(query: Query, bookmark: FlatBookmark & { url: string }): Item & { score: number } {
   const { pageScore, score, byStem } = pageAndExtraScores(query, bookmark);
   // フォルダ名で当たった候補は、理由が分かるようにフォルダを併記する。
-  const subtitle = score > pageScore ? `${bookmark.folders.join(" / ")} · ${stripUrl(bookmark.url)}` : stripUrl(bookmark.url);
-  return { kind: "bookmark", key: `bookmark:${bookmark.id}`, title: bookmark.title || bookmark.url || "", subtitle, url: bookmark.url, bookmarkId: bookmark.id, score, byStem };
+  const row = bookmarkRow(bookmark);
+  const subtitle = score > pageScore ? `${bookmark.folders.join(" / ")} · ${row.subtitle}` : row.subtitle;
+  return { ...row, subtitle, score, byStem };
 }
 
 // フォルダの行の点数。親フォルダの名前だけで数える。
@@ -513,7 +543,7 @@ export function rankResults(
   // url のない履歴は開けないので候補にしない。
   for (const page of history.filter(hasUrl)) {
     const { score, byStem } = matchFields(q, normalizeFields(pageFields(page)));
-    entries.push({ kind: "history", key: `history:${page.id}`, title: page.title || page.url, subtitle: stripUrl(page.url), url: page.url, visitCount: page.visitCount ?? 0, score: Math.max(score, SCORE_API_FLOOR) * 0.9, byStem });
+    entries.push({ ...historyRow(page), score: Math.max(score, SCORE_API_FLOOR) * 0.9, byStem });
   }
 
   const ranked = withUsage(dedupeByUrl(entries), usage, now)

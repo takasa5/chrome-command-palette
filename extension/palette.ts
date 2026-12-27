@@ -6,6 +6,7 @@ import { shownUrl } from "./tab-url.ts";
 import { t } from "./i18n.ts";
 import { findFavoriteTab, getFavorites, type Favorite } from "./favorites.ts";
 import { commandItem, flattenBookmarks, isSameOrigin, matchHistory, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, sameSessions, stripUrl, withGroupTitles, withHistorySearchText, withSearchText, type FlatBookmark, type Item, type ItemKind, type ItemOf, type Scope, type SearchableHistory, type SearchableTab } from "./search.ts";
+import { addFuzzyPages, findFuzzyPages, fuzzyCandidates, type FuzzySources } from "./fuzzy.ts";
 import { loadDeviceTabs, sameDeviceTabs, type DeviceTab } from "./device-tabs.ts";
 import { mergeBufferedKeys } from "./overlay.ts";
 import { backgroundKeyLabel, backgroundUrl, isBackgroundOpenKey, showsBackgroundHint } from "./background-open.ts";
@@ -90,7 +91,7 @@ function closeOverlay(): Promise<void> {
   return chrome.tabs.sendMessage(present(hostTabId, "重ねたページのタブ"), { type: "close-palette" }, { frameId: 0 }).catch(() => {});
 }
 
-let allTabs: (SearchableTab & TabWithId)[] = [];
+let allTabs: FuzzySources["tabs"] = [];
 let results: Item[] = [];
 let selectedKey: string | null = null;
 let selectionMoved = false;
@@ -113,6 +114,8 @@ let sourceSettings: Record<string, boolean> = {};
 let similarTabsEnabled = false;
 let similarTabIds: number[] = [];
 const searchSimilarTabs = similarTabSearch(() => new Worker("semantic-worker.js", { type: "module" }));
+// 最後に見つけた、打ち間違いや略し打ちで当たったページの行の key。意味の近いタブと同じく、次の結果が出るまで前のものを使う。
+let fuzzyKeys: string[] = [];
 // パレットで候補を選んだ記録。よく選ぶ候補を上に出すのに使う。
 let usage: Usage = {};
 const scopeIcons = new WeakMap<Scope, HTMLElement>();
@@ -471,6 +474,7 @@ async function update({ keepSelection = false } = {}) {
     return;
   }
   if (!query.trim()) {
+    fuzzyKeys = [];
     similarTabIds = [];
     results = emptyQueryResults();
     render();
@@ -502,6 +506,7 @@ async function update({ keepSelection = false } = {}) {
     render();
   }
   if (showsSource(sourceSettings, "history") && !(await updateHistory(query, seq))) return;
+  if (!(await updateFuzzyPages(query, seq))) return;
   await updateSimilarTabs(query, seq);
 }
 
@@ -518,6 +523,32 @@ async function updateHistory(query: string, seq: number) {
   if (history === null || seq !== searchSeq) return false;
   historyCache = { query, pages: withHistorySearchText(history) };
   results = rankLocal(query, history);
+  render();
+  return true;
+}
+
+// 打ち間違いや略し打ちで探すページ。設定で出さない種類は含めない。
+function fuzzySources(): FuzzySources {
+  return {
+    tabs: showsSource(sourceSettings, "tabs") ? otherTabs() : [],
+    bookmarks: showsSource(sourceSettings, "bookmarks") ? loadedBookmarks : [],
+    history: showsSource(sourceSettings, "history") ? visibleHistory(recentHistory) : [],
+  };
+}
+
+// 打ち間違いや略し打ちは全部のページと比べるので、直接当たった候補を描いたあとに、それが少ないときだけ探して下に足す。
+// 探す間に入力が変わっていたら、何もせずに false を返す。
+async function updateFuzzyPages(query: string, seq: number) {
+  const found = await findFuzzyPages(
+    normalize(query),
+    fuzzyCandidates(results, fuzzySources()),
+    () => seq === searchSeq,
+    () => new Promise((resolve) => setTimeout(resolve)),
+  );
+  if (found === null || seq !== searchSeq) return false;
+  if (found.join() === fuzzyKeys.join()) return true;
+  fuzzyKeys = found;
+  results = rankLocal(query, cachedHistory(query));
   render();
   return true;
 }
@@ -552,7 +583,8 @@ function rankLocal(query: string, history: chrome.history.HistoryItem[] = []) {
     history: showsHistory ? visibleHistory([...known, ...history]) : [],
     spaces: spaceItems(query, spaces, t),
   });
-  return showsSimilarTabs() ? addSimilarTabs(ranked, otherTabs(), similarTabIds) : ranked;
+  const added = addFuzzyPages(ranked, fuzzySources(), fuzzyKeys);
+  return showsSimilarTabs() ? addSimilarTabs(added, otherTabs(), similarTabIds) : added;
 }
 
 // 読めなかったときは、検索の結果だけを出す。
@@ -561,7 +593,7 @@ async function loadRecentHistory() {
   recentHistory = withHistorySearchText(pages);
 }
 
-function visibleHistory(history: chrome.history.HistoryItem[]) {
+function visibleHistory<T extends chrome.history.HistoryItem>(history: T[]) {
   return history.filter((page) => page.url !== undefined && !page.url.startsWith(paletteUrl) && !deletedUrls.has(page.url));
 }
 

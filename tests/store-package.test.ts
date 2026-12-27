@@ -2,12 +2,14 @@ import { test } from "vitest";
 import assert from "node:assert/strict";
 import { findMissingFiles, isPackageName, manifestReferences, selectPackageFiles, sourceReferences } from "../scripts/store/package-files.ts";
 
-test("selectPackageFiles は extension/ 直下のページとスクリプト、意味の近いタブを探すモデル、manifest.json、icons の PNG、_locales の文言だけを選ぶ", () => {
+test("selectPackageFiles は extension/ 直下のページとスクリプト、意味の近いタブを探すモデル、Fuse.js のライセンス、manifest.json、icons の PNG、_locales の文言だけを選ぶ", () => {
   const files = [
     "palette.js",
     "palette.html",
     "palette.css",
     "icon.svg",
+    "fuse.js",
+    "fuse.LICENSE.txt",
     "semantic-model.bin",
     "semantic-model.LICENSE.txt",
     "other.bin",
@@ -23,6 +25,8 @@ test("selectPackageFiles は extension/ 直下のページとスクリプト、�
   assert.deepEqual(selectPackageFiles(files), [
     "_locales/en/messages.json",
     "_locales/ja/messages.json",
+    "fuse.LICENSE.txt",
+    "fuse.js",
     "icon.svg",
     "icons/icon-128.png",
     "manifest.json",
