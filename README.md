@@ -38,7 +38,6 @@ A Chrome extension that brings the feel of Arc's command palette to Chrome. Pres
 * **New tab is the palette**: Opening a new tab opens the palette instead of the address bar
 * **30+ browser actions**: Run tab and window actions, zoom, open Chrome's settings pages, and more by name from the palette
 * **Tab cleanup**: `Archive Stale Tabs` closes tabs you haven't looked at in a while, and `Close Duplicate Tabs` closes tabs with the same URL, across all windows
-* **Find tabs by meaning**: Find open tabs with a similar meaning even when the title doesn't contain your words, like “travel” for a page of cheap flights
 * **Site search**: Like Chrome's custom search engines, type a keyword to search that site
 * **Spaces**: Like Arc's Spaces, save the tabs in the current window under a name and reopen them all later. When a space is open in several windows, sync it with a command
 * **Favorites and pins**: Sites you keep open, like Gmail, rank at the top by name or alias, and jump to the open tab if there is one. Chrome's pinned tabs work like Arc's favorites and carry over to new windows
@@ -53,6 +52,7 @@ A Chrome extension that brings the feel of Arc's command palette to Chrome. Pres
 ### Also
 
 * **Japanese and English**: The UI follows the browser's language, in Japanese or English. Either way, you can search in English, Japanese, or hiragana
+* **Find tabs by meaning**: Find open tabs with a similar meaning even when the title doesn't contain your words, like “travel” for a page of cheap flights
 * **Results your way**: Pages and commands you pick often in the palette rank higher. Typos and abbreviations also find tabs, bookmarks, and history. Choose which kinds, such as tabs, bookmarks, or history, appear as results
 
 Open settings with the `Command Palette Settings` command.
