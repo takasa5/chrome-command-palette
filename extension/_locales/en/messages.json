@@ -7,7 +7,7 @@
     "message": "Command Palette"
   },
   "extDescription": {
-    "message": "A command palette that opens with Cmd+T. Control the browser, switch tabs, and search history and bookmarks from the keyboard."
+    "message": "A command palette that opens with Cmd+T (Ctrl+T on Windows). Switch tabs, search bookmarks and history, and control the browser."
   },
   "openPaletteDescription": {
     "message": "Open the palette over the current page"
