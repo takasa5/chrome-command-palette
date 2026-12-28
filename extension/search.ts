@@ -130,23 +130,28 @@ const MAX_RESULTS = 30;
 
 // 全角半角と大文字小文字をそろえる。
 function unifyWidthAndCase(text: string | null | undefined) {
-  return (text ?? "").normalize("NFKC").toLowerCase().trim();
+  return (text ?? "").normalize("NFKC").toLowerCase();
 }
 
 function katakanaToHiragana(text: string) {
   return text.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
 }
 
-// 全角半角と大文字小文字をそろえ、カタカナはひらがなにして「しーくれっと」でも引けるようにする。
-export function normalize(text: string | null | undefined) {
+// 全角半角と大文字小文字をそろえ、カタカナはひらがなにする。前後の空白は残す。
+export function unifyText(text: string | null | undefined) {
   return katakanaToHiragana(unifyWidthAndCase(text));
+}
+
+// 文字をそろえて前後の空白を落とし、「しーくれっと」でも引けるようにする。
+export function normalize(text: string | null | undefined) {
+  return unifyText(text).trim();
 }
 
 // normalize した形（text）と、さらに漢字のすぐ後の送り仮名を落とした形（stem）を返す。「打合せ」と「打ち合わせ」の stem は、どちらも「打合」になる。
 // 送り仮名より長い 4 文字以上のひらがなは、別の語とみなして残す。
 // カタカナは送り仮名ではないので、ひらがなにする前に落とす（「会議メモ」の「メモ」は残す）。
 export function normalizeWithStem(text: string | null | undefined) {
-  const unified = unifyWidthAndCase(text);
+  const unified = unifyWidthAndCase(text).trim();
   const withoutOkurigana = unified.replace(OKURIGANA, "");
   return { text: katakanaToHiragana(unified), stem: katakanaToHiragana(withoutOkurigana) };
 }
@@ -183,7 +188,7 @@ function scoreToken(token: string, text: string, fuzzy: boolean) {
 }
 
 // 入力を正規化して語に分ける。
-function splitQuery(query: string): Query {
+export function splitQuery(query: string): Query {
   const text = normalize(query);
   return { text, tokens: text.split(/\s+/) };
 }
