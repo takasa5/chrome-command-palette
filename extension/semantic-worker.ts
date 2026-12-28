@@ -10,7 +10,7 @@ const finder = fetch("semantic-model.bin")
 
 async function answer({ request, query, tabs }: SimilarRequest) {
   const find = await finder;
-  const reply: SimilarAnswer = { request, tabIds: find(query, tabs) };
+  const reply: SimilarAnswer = { request, tabs: find(query, tabs) };
   postMessage(reply);
 }
 

@@ -53,23 +53,31 @@ export function fuzzyCandidates(results: Item[], { tabs, bookmarks, history }: F
   });
 }
 
-// text の先頭から query の文字を順に拾い、出そろうまでの長さを返す。先頭の文字が違うか、出そろわなければ Infinity。
-function abbreviationSpan(query: string, text: string) {
-  if (text[0] !== query[0]) return Infinity;
+// 文字の並びの、始まりと終わり。
+export type Range = [start: number, end: number];
+
+// text の先頭から query の文字を順に拾い、それぞれの場所を返す。先頭の文字が違うか、出そろわないか、離れすぎていれば null。
+function findAbbreviation(query: string, text: string): Range[] | null {
+  if (query.length < MIN_ABBREVIATION_LENGTH || text[0] !== query[0]) return null;
+  const found: Range[] = [];
   let end = 0;
   for (const char of query) {
-    const index = text.indexOf(char, end);
-    if (index === -1) return Infinity;
-    end = index + char.length;
+    const start = text.indexOf(char, end);
+    if (start === -1) return null;
+    end = start + char.length;
+    found.push([start, end]);
   }
-  return end;
+  return end <= query.length * ABBREVIATION_SPAN ? found : null;
+}
+
+function abbreviationSpan(query: string, text: string) {
+  return findAbbreviation(query, text)?.at(-1)?.[1] ?? Infinity;
 }
 
 function findAbbreviations(query: string, pages: FuzzyPage[]) {
-  if (query.length < MIN_ABBREVIATION_LENGTH) return [];
   return pages
     .map((page) => ({ page, span: Math.min(abbreviationSpan(query, page.title), abbreviationSpan(query, page.host)) }))
-    .filter(({ span }) => span <= query.length * ABBREVIATION_SPAN)
+    .filter(({ span }) => span < Infinity)
     .sort((a, b) => a.span - b.span)
     .map(({ page }) => page);
 }
@@ -102,4 +110,42 @@ export function addFuzzyPages(results: Item[], sources: FuzzySources, keys: stri
   if (keys.length === 0) return results;
   const rows = new Map(fuzzyCandidates(results, sources).map(({ row }) => [row.key, row]));
   return [...results, ...keys.flatMap((key) => rows.get(key) ?? [])];
+}
+
+// text の中で query に一番近い部分と、違う文字の数（隣り合う文字の入れ替わりは 1 つと数える）を返す。
+// Fuse.js の返す場所は、離れたところでたまたま同じ文字も含むので使わない。
+function findClosest(query: string, text: string) {
+  interface Match { start: number; errors: number }
+  // 違う文字の数が同じなら、長いほうを選ぶ（gthub は「thub」ではなく「github」）。
+  const closer = (a: Match, b: Match) => (b.errors < a.errors || (b.errors === a.errors && b.start < a.start) ? b : a);
+  const missed = ({ start, errors }: Match, count = 1) => ({ start, errors: errors + count });
+  // column[i] は、text の end 文字目までで終わる部分のうち、query の先頭 i 文字に一番近いもの。
+  const firstColumn = Array.from({ length: query.length + 1 }, (_, i): Match => ({ start: 0, errors: i }));
+  let before = firstColumn;
+  let column = firstColumn;
+  let best = { start: 0, end: 0, errors: Infinity, sameEnd: false };
+  for (let end = 1; end <= text.length; end++) {
+    const next: Match[] = [{ start: end, errors: 0 }];
+    for (let i = 1; i <= query.length; i++) {
+      const same = query[i - 1] === text[end - 1];
+      next[i] = [missed(column[i]), missed(next[i - 1])].reduce(closer, missed(column[i - 1], same ? 0 : 1));
+      if (query[i - 1] === text[end - 2] && query[i - 2] === text[end - 1]) next[i] = closer(next[i], missed(before[i - 2]));
+    }
+    [before, column] = [column, next];
+    // 違う文字の数が同じなら、query と同じ文字で終わるほうを選ぶ（githb は「githu」ではなく「github」）。
+    const { start, errors } = next[query.length];
+    const sameEnd = query.at(-1) === text[end - 1];
+    if (errors < best.errors || (errors === best.errors && sameEnd && !best.sameEnd)) best = { start, end, errors, sameEnd };
+  }
+  return best;
+}
+
+// あいまいに当たったページの行の、当たった部分。texts は正規化済みのタイトルとホスト名で、同じ順に返す。
+// 略し打ちなら拾った文字、打ち間違いなら入力に一番近い部分。片方だけが近いときに、もう片方の似ていない部分は返さない。
+export function fuzzyRanges(query: string, texts: string[]): Range[][] {
+  const abbreviations = texts.map((text) => findAbbreviation(query, text));
+  if (abbreviations.some(Boolean)) return abbreviations.map((ranges) => ranges ?? []);
+  const closest = texts.map((text) => findClosest(query, text));
+  const errors = Math.min(query.length * TYPO_THRESHOLD, ...closest.map((match) => match.errors));
+  return closest.map((match) => (match.errors <= errors ? [[match.start, match.end]] : []));
 }

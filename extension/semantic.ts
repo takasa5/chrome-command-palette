@@ -93,8 +93,14 @@ export function normalizeText(text: string) {
   return `▁${spaced}`;
 }
 
-// 文を辞書の語に区切り、語の番号を並べて返す。点数の合計が一番高い区切り方を選ぶ。辞書にない文字は飛ばす。
-export function splitWords(model: Model, text: string): number[] {
+// 文の中の語。word は辞書での番号。
+interface FoundWord {
+  word: number;
+  text: string;
+}
+
+// 文を辞書の語に区切り、順に並べて返す。点数の合計が一番高い区切り方を選ぶ。辞書にない文字は飛ばす。
+export function splitWords(model: Model, text: string): FoundWord[] {
   const normalized = normalizeText(text);
   // paths[i] は、先頭から i 文字目までの一番よい区切り方。
   const paths: ({ score: number; from: number; word: number } | undefined)[] = [];
@@ -116,20 +122,20 @@ export function splitWords(model: Model, text: string): number[] {
     }
     start = next;
   }
-  const words: number[] = [];
+  const words: FoundWord[] = [];
   for (let end = normalized.length; end > 0; ) {
     const path = paths[end];
     if (!path) break;
-    if (path.word !== -1) words.unshift(path.word);
+    if (path.word !== -1) words.unshift({ word: path.word, text: normalized.slice(path.from, end) });
     end = path.from;
   }
   return words;
 }
 
-// 文の意味を表す、長さ 1 のベクトル。知っている語が 1 つもなければ、すべて 0 になる。
-export function embed(model: Model, text: string): Float32Array {
+// 語の並びの意味を表す、長さ 1 のベクトル。語が 1 つもなければ、すべて 0 になる。
+function toVector(model: Model, words: FoundWord[]): Float32Array {
   const sum = new Float32Array(DIMENSIONS);
-  for (const word of splitWords(model, text)) {
+  for (const { word } of words) {
     for (let i = 0; i < DIMENSIONS; i++) {
       // 2 ビットの 0〜3 は、-1.5、-0.5、0.5、1.5 を表す。
       const bits = (model.vectors[word * VECTOR_BYTES + (i >> 2)] >> ((i & 3) * 2)) & 3;
@@ -140,8 +146,21 @@ export function embed(model: Model, text: string): Float32Array {
   return length === 0 ? sum : sum.map((value) => value / length);
 }
 
+export function embed(model: Model, text: string) {
+  return toVector(model, splitWords(model, text));
+}
+
 function similarity(a: Float32Array, b: Float32Array) {
   return a.reduce((sum, value, i) => sum + value * b[i], 0);
+}
+
+// title のうち、target（入力のベクトル）と意味の近い語。基準に届く語がなくても、当たった理由が分かるよう、一番近い語は返す。
+export function similarWords(model: Model, target: Float32Array, title: string): string[] {
+  const words = splitWords(model, title)
+    .map((found) => ({ text: found.text.replaceAll("▁", ""), score: similarity(target, toVector(model, [found])) }))
+    .filter(({ text }) => /[\p{L}\p{N}]/u.test(text));
+  const best = Math.max(...words.map(({ score }) => score));
+  return words.filter(({ score }) => score >= Math.min(best, MIN_SIMILARITY)).map(({ text }) => text);
 }
 
 export interface TitledTab {
@@ -149,18 +168,24 @@ export interface TitledTab {
   title: string;
 }
 
-// 意味の近いタブの ID を、近い順に返す関数を作る。
+// 意味の近いタブと、そのタイトルのうち入力と意味の近い語。
+export interface SimilarTab {
+  id: number;
+  words: string[];
+}
+
+// 意味の近いタブを、近い順に返す関数を作る。
 // タイトルのベクトルは打鍵ごとに作り直さないよう、次の検索まで持っておく。なくなったタイトルの分は捨てる。
-export function similarTabFinder(model: Model, toVector: (model: Model, text: string) => Float32Array = embed) {
+export function similarTabFinder(model: Model, embedText = embed, findWords = similarWords) {
   let vectors = new Map<string, Float32Array>();
-  return (query: string, tabs: TitledTab[]): number[] => {
-    vectors = new Map(tabs.map(({ title }) => [title, vectors.get(title) ?? toVector(model, title)]));
-    const target = toVector(model, query);
+  return (query: string, tabs: TitledTab[]): SimilarTab[] => {
+    vectors = new Map(tabs.map(({ title }) => [title, vectors.get(title) ?? embedText(model, title)]));
+    const target = embedText(model, query);
     return tabs
-      .map(({ id, title }) => ({ id, score: similarity(target, vectors.get(title) ?? target) }))
+      .map(({ id, title }) => ({ id, title, score: similarity(target, vectors.get(title) ?? target) }))
       .filter(({ score }) => score >= MIN_SIMILARITY)
       .sort((a, b) => b.score - a.score)
       .slice(0, MAX_SIMILAR)
-      .map(({ id }) => id);
+      .map(({ id, title }) => ({ id, words: findWords(model, target, title) }));
   };
 }

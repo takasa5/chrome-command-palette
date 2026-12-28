@@ -3,10 +3,12 @@ import { test } from "vitest";
 import type { TabWithId } from "../extension/ids.ts";
 import type { Item } from "../extension/search.ts";
 import { addSimilarTabs, getSimilarTabsEnabled, similarCandidates, similarTabSearch, type SimilarRequest } from "../extension/similar-tabs.ts";
+import type { SimilarTab } from "../extension/semantic.ts";
 import { fakeItem, fakeTab, setChrome } from "./support/fakes.ts";
 
 const tab = (id: number, title: string | undefined = `Tab ${id}`, url = `https://tab${id}.example/`): TabWithId => fakeTab({ id, title, url });
 const row = (kind: Item["kind"], url?: string) => fakeItem({ kind, url } as Partial<Item>);
+const similar = (...ids: number[]): SimilarTab[] => ids.map((id) => ({ id, words: [`w${id}`] }));
 const ids = (tabs: TabWithId[]) => tabs.map(({ id }) => id);
 
 test("設定は既定でオン", async () => {
@@ -35,24 +37,24 @@ test("候補に出ているページ、同じページの 2 つ目、タイト�
 
 test("前に足した意味の近いタブは、候補に出ているページとみなさない", () => {
   const tabs = [1, 2, 3, 4, 5].map((id) => tab(id));
-  const added = addSimilarTabs([], tabs, [1, 2, 3, 4, 5]);
+  const added = addSimilarTabs([], tabs, similar(1, 2, 3, 4, 5));
   assert.equal(added.length, 5);
   assert.deepEqual(ids(similarCandidates(added, tabs)), [1, 2, 3, 4, 5]);
 });
 
-test("意味の近いタブを、もとの候補の下に近い順で足す", () => {
+test("意味の近いタブを、もとの候補の下に近い順で、近い語を持たせて足す", () => {
   const results = [row("history", "https://h.example/"), row("search")];
   const tabs = [tab(1), tab(2, "Tax", "https://www.tax.example/form")];
-  assert.deepEqual(addSimilarTabs(results, tabs, [2, 1]), [
+  assert.deepEqual(addSimilarTabs(results, tabs, similar(2, 1)), [
     ...results,
-    { kind: "tab", key: "tab:2", title: "Tax", subtitle: "tax.example/form", url: "https://www.tax.example/form", tab: tabs[1], similar: true },
-    { kind: "tab", key: "tab:1", title: "Tab 1", subtitle: "tab1.example/", url: "https://tab1.example/", tab: tabs[0], similar: true },
+    { kind: "tab", key: "tab:2", title: "Tax", subtitle: "tax.example/form", url: "https://www.tax.example/form", tab: tabs[1], similar: true, similarWords: ["w2"] },
+    { kind: "tab", key: "tab:1", title: "Tab 1", subtitle: "tab1.example/", url: "https://tab1.example/", tab: tabs[0], similar: true, similarWords: ["w1"] },
   ]);
 });
 
 test("閉じたタブと、もう候補に出ているタブは足さない", () => {
   const results = [row("tab", "https://tab1.example/")];
-  assert.deepEqual(addSimilarTabs(results, [tab(1)], [1, 9]), results);
+  assert.deepEqual(addSimilarTabs(results, [tab(1)], similar(1, 9)), results);
 });
 
 const titled = (id: number) => ({ ...tab(id), title: `Tab ${id}` });
@@ -73,7 +75,7 @@ function fakeWorker() {
     search,
     sent,
     started: () => started,
-    reply: (request: number, tabIds: number[]) => listeners.message({ data: { request, tabIds } }),
+    reply: (request: number, tabs: SimilarTab[]) => listeners.message({ data: { request, tabs } }),
     fail: () => listeners.error({}),
   };
 }
@@ -88,9 +90,9 @@ test("最初に聞くときに Worker を 1 つだけ起動し、ID とタイト
     { request: 1, query: "税金", tabs: [{ id: 1, title: "Tab 1" }, { id: 2, title: "Tab 2" }] },
     { request: 2, query: "旅行", tabs: [{ id: 1, title: "Tab 1" }] },
   ]);
-  worker.reply(2, [1]);
-  worker.reply(1, [2]);
-  assert.deepEqual(await Promise.all([first, second]), [[2], [1]]);
+  worker.reply(2, similar(1));
+  worker.reply(1, similar(2));
+  assert.deepEqual(await Promise.all([first, second]), [similar(2), similar(1)]);
 });
 
 test("調べるタブがなければ Worker を起動しない", async () => {

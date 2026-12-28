@@ -15,6 +15,10 @@
     "reason": "?? の既定値は、どの文字列でも続く判定に当たらないので結果は変わらない",
     "where": "extension/quick-pick.ts:24:35 \"\" -> \"Stryker was here!\""
   },
+  "15jojye42h1": {
+    "reason": "Float32Array の範囲外への書き込みは無視されるので、結果は変わらない",
+    "where": "extension/semantic.ts:139:21 i < DIMENSIONS -> i <= DIMENSIONS"
+  },
   "176gqizx0cg": {
     "reason": "探すのはホスト名だけで、検索語を空にしてもホスト名は変わらない",
     "where": "extension/site-search.ts:81:64 \"test\" -> \"\""
@@ -31,10 +35,6 @@
     "reason": "空の URL は直後の url && で比べないので、集合に入っても結果は変わらない",
     "where": "extension/merge-windows.ts:19:30 (self?.tabs ?? []).filter((tab) => tab.pinned).map(pinUrl).… -> (self?.tabs ?? []).filter((tab) => tab.pinned).map(pinUrl)"
   },
-  "1fwopc1456p": {
-    "reason": "Float32Array の範囲外への書き込みは無視されるので、結果は変わらない",
-    "where": "extension/semantic.ts:133:21 i < DIMENSIONS -> i <= DIMENSIONS"
-  },
   "1hpjup62t0v": {
     "reason": "同じドメインどうしは次の比較で 1 を返し、V8 の安定ソートでは今の順のまま残る",
     "where": "extension/sort-tabs.ts:19:9 a.domain === b.domain -> false"
@@ -50,6 +50,10 @@
   "1nhsz2fq29s": {
     "reason": "空の text では indexOf も isSubsequence も当たらず、どちらでも 0 を返す（速さのための早期 return）",
     "where": "extension/search.ts:105:7 !text -> false"
+  },
+  "1of5h6jsntw": {
+    "reason": "最初の文字では必ず errors < Infinity で置き換わるので、初めの sameEnd は使われない",
+    "where": "extension/fuzzy.ts:126:61 false -> true"
   },
   "1q2jpkgecju": {
     "reason": "?? の既定値は、どの文字列でも続く判定に当たらないので結果は変わらない",
@@ -138,6 +142,10 @@
   "q04iwge1hh": {
     "reason": "folders は常に渡すので、空のオブジェクトにしても同じ空のフォルダ名になる",
     "where": "extension/search.ts:215:52 { folders } -> {}"
+  },
+  "r75kux561b": {
+    "reason": "違う文字の数も始まりも同じなら、どちらを選んでも同じ値なので結果は変わらない",
+    "where": "extension/fuzzy.ts:120:92 b.start < a.start -> b.start <= a.start"
   },
   "s76dqzbv4m": {
     "reason": "lastAccessed がなければ Math.max が NaN になり、続く比較も false になる",

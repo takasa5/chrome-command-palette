@@ -5,8 +5,8 @@ import { withDefaults } from "./settings.ts";
 import { shownUrl } from "./tab-url.ts";
 import { t } from "./i18n.ts";
 import { findFavoriteTab, getFavorites, type Favorite } from "./favorites.ts";
-import { commandItem, flattenBookmarks, isSameOrigin, matchHistory, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, sameSessions, stripUrl, withGroupTitles, withHistorySearchText, withSearchText, type FlatBookmark, type Item, type ItemKind, type ItemOf, type Scope, type SearchableHistory, type SearchableTab } from "./search.ts";
-import { highlightRow, highlightTokens, type TextPart } from "./highlight.ts";
+import { commandItem, flattenBookmarks, isSameOrigin, matchHistory, normalize, prepareQuery, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, sameSessions, stripUrl, withGroupTitles, withHistorySearchText, withSearchText, type FlatBookmark, type Item, type ItemKind, type ItemOf, type Scope, type SearchableHistory, type SearchableTab } from "./search.ts";
+import { highlightRow, type TextPart } from "./highlight.ts";
 import { addFuzzyPages, findFuzzyPages, fuzzyCandidates, type FuzzySources } from "./fuzzy.ts";
 import { loadDeviceTabs, sameDeviceTabs, type DeviceTab } from "./device-tabs.ts";
 import { mergeBufferedKeys } from "./overlay.ts";
@@ -22,6 +22,7 @@ import { syncTheme } from "./theme.ts";
 import { USAGE_STORAGE_KEY, sortByUsage, usageKey, type Usage } from "./usage.ts";
 import { byId, errorMessage } from "./dom.ts";
 import { deleteSpace, loadSpaces, openSpace, spaceItems, type Space } from "./spaces.ts";
+import type { SimilarTab } from "./semantic.ts";
 import { addSimilarTabs, getSimilarTabsEnabled, similarCandidates, similarTabSearch } from "./similar-tabs.ts";
 
 const DEBOUNCE_MS = 80;
@@ -94,8 +95,8 @@ function closeOverlay(): Promise<void> {
 
 let allTabs: FuzzySources["tabs"] = [];
 let results: Item[] = [];
-// results を出したときの入力の、強調する語。絞り込みの結果を待つ間に入力が変わっても、出ている行の強調を変えないために覚える。
-let resultsTokens: string[] = [];
+// results を出したときの入力。絞り込みの結果を待つ間に入力が変わっても、出ている行の強調を変えないために覚える。
+let resultsQuery = prepareQuery("");
 let selectedKey: string | null = null;
 let selectionMoved = false;
 let searchSeq = 0;
@@ -112,10 +113,10 @@ let spaces: Space[] = [];
 let commandSettings: Record<string, boolean> = {};
 // 候補に出す種類の、オンかオフか（sources.ts）。
 let sourceSettings: Record<string, boolean> = {};
-// 意味の近いタブを出す設定と、最後に見つけた意味の近いタブの ID。
-// 打鍵ごとに行が消えて出るちらつきを防ぐため、次の結果が届くまで前の ID を使う。
+// 意味の近いタブを出す設定と、最後に見つけた意味の近いタブ。
+// 打鍵ごとに行が消えて出るちらつきを防ぐため、次の結果が届くまで前のものを使う。
 let similarTabsEnabled = false;
-let similarTabIds: number[] = [];
+let similarTabs: SimilarTab[] = [];
 const searchSimilarTabs = similarTabSearch(() => new Worker("semantic-worker.js", { type: "module" }));
 // 最後に見つけた、打ち間違いや略し打ちで当たったページの行の key。意味の近いタブと同じく、次の結果が出るまで前のものを使う。
 let fuzzyKeys: string[] = [];
@@ -368,7 +369,7 @@ function updateRow(row: Row, item: Item, index: number) {
   row.item = item;
   row.li.dataset.key = item.key;
   row.li.setAttribute("aria-selected", String(item.key === selectedKey));
-  const { title, subtitle } = highlightRow(item, resultsTokens);
+  const { title, subtitle } = highlightRow(item, resultsQuery);
   setParts(row.title, title);
   setParts(row.subtitle, subtitle);
   setText(row.kind, kindLabel(item));
@@ -483,11 +484,11 @@ async function update({ keepSelection = false } = {}) {
     const scoped = await activeScope.search(query);
     if (seq !== searchSeq) return;
     results = scoped;
-    resultsTokens = highlightTokens(query);
+    resultsQuery = prepareQuery(query);
     render();
     return;
   }
-  resultsTokens = highlightTokens(query);
+  resultsQuery = prepareQuery(query);
   const openFolder = folderStack.at(-1);
   if (openFolder) {
     results = rankFolderContents(query, openFolder.folder, { t, usage });
@@ -496,7 +497,7 @@ async function update({ keepSelection = false } = {}) {
   }
   if (!query.trim()) {
     fuzzyKeys = [];
-    similarTabIds = [];
+    similarTabs = [];
     results = emptyQueryResults();
     render();
     return;
@@ -582,8 +583,8 @@ function showsSimilarTabs() {
 async function updateSimilarTabs(query: string, seq: number) {
   if (!showsSimilarTabs()) return;
   const found = await searchSimilarTabs(query, similarCandidates(results, otherTabs()));
-  if (seq !== searchSeq || found.join() === similarTabIds.join()) return;
-  similarTabIds = found;
+  if (seq !== searchSeq || JSON.stringify(found) === JSON.stringify(similarTabs)) return;
+  similarTabs = found;
   results = rankLocal(query, cachedHistory(query));
   render();
 }
@@ -605,7 +606,7 @@ function rankLocal(query: string, history: chrome.history.HistoryItem[] = []) {
     spaces: spaceItems(query, spaces, t),
   });
   const added = addFuzzyPages(ranked, fuzzySources(), fuzzyKeys);
-  return showsSimilarTabs() ? addSimilarTabs(added, otherTabs(), similarTabIds) : added;
+  return showsSimilarTabs() ? addSimilarTabs(added, otherTabs(), similarTabs) : added;
 }
 
 // 読めなかったときは、検索の結果だけを出す。
