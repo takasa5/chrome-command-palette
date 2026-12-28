@@ -54,7 +54,7 @@ Arc の名前は説明の中で 1 回だけ出し、関係がないことを書�
 > ・Gmail やカレンダーなどのお気に入りを別名でも呼び出し、開いているタブがあればそこへ移動
 > ・キーワード + Tab で、登録したサイトの中を検索
 > ・別ウィンドウのタブを、ページの状態を保ったまま今のウィンドウへ移動
-> ・今のウィンドウのタブに名前を付けてスペースとして保存し、後でまとめて開き直す
+> ・今のウィンドウのタブに名前を付けてスペースとして保存し、後でまとめて開き直す。複数のウィンドウで開いたスペースを、コマンドで同期する
 > ・Cmd+Shift+S（Windows は Ctrl+Shift+S）で、見ているページの上にパレットを重ねて開く
 >
 > 読み取ったタブ、履歴、ブックマークはブラウザの中だけで使い、外部へは送りません。
@@ -82,7 +82,7 @@ Arc の名前は説明の中で 1 回だけ出し、関係がないことを書�
 > • Open Favorites like Gmail or Calendar by name or alias, and switch to the tab if it's already open
 > • Type a keyword and press Tab to search a site you've added
 > • Move a tab from another window into the current one without losing its state
-> • Save the tabs in the current window as a named space, and reopen them all later
+> • Save the tabs in the current window as a named space, and reopen them all later. When a space is open in several windows, sync it with a command
 > • Press Cmd+Shift+S (Ctrl+Shift+S on Windows) to open the palette over the page you're viewing
 >
 > Tabs, history, and bookmarks are used only inside your browser and are never sent anywhere.
