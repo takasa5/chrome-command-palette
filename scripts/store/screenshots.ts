@@ -51,7 +51,7 @@ const LANGS = {
       query: "旅行",
       tabs: [
         ["https://guide.example/", "京都の観光スポット 10 選"],
-        ["https://air.example/", "大阪行きの航空券を比較"],
+        ["https://air.example/", "海外航空券を比較"],
         ["https://tax.example/", "確定申告書等作成コーナー - 国税庁"],
         ["https://recipe.example/", "鶏むね肉の人気レシピ"],
       ],

@@ -28,7 +28,7 @@ mkdirSync(raw, { recursive: true });
 // 意味の近いタブの例にするページ。どの言語も同じ内容にする。実在のサイトは題名が変わるので、その場で作って返す。
 const TRAVEL = {
   en: { query: "travel", sight: "10 best places to visit in Kyoto", flight: "Cheap flights to Osaka" },
-  ja: { query: "旅行", sight: "京都の観光スポット 10 選", flight: "大阪行きの航空券を比較" },
+  ja: { query: "旅行", sight: "京都の観光スポット 10 選", flight: "海外航空券を比較" },
 }[lang];
 const TRAVEL_PAGES: Record<string, { title: string; color: string; letter: string }> = {
   "guide.example": { title: TRAVEL.sight, color: "#15803d", letter: "G" },
