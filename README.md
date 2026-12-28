@@ -53,7 +53,7 @@ A Chrome extension that brings the feel of Arc's command palette to Chrome. Pres
 
 * **Japanese and English**: The UI follows the browser's language, in Japanese or English. Either way, you can search in English, Japanese, or hiragana
 * **Find tabs by meaning**: Find open tabs with a similar meaning even when the title doesn't contain your words, like “travel” for a page of cheap flights
-* **Results your way**: Pages and commands you pick often in the palette rank higher. Typos and abbreviations also find tabs, bookmarks, and history. Choose which kinds, such as tabs, bookmarks, or history, appear as results
+* **Results your way**: Pages and commands you pick often in the palette rank higher. Typos and abbreviations also find commands, tabs, bookmarks, and history. Choose which kinds, such as tabs, bookmarks, or history, appear as results
 
 Open settings with the `Command Palette Settings` command.
 

@@ -7,6 +7,10 @@
     "reason": "URL の protocol は必ず : で終わり、: を 1 つしか含まないので $ の有無で結果は変わらない",
     "where": "extension/site-search.ts:23:30 /^https?:$/ -> /^https?:/"
   },
+  "14qyplwlalc": {
+    "reason": "1 文字の語は indexOf で当たらなければ部分列としても当たらない",
+    "where": "extension/search.ts:197:56 token.length >= 2 -> true"
+  },
   "151oryrqz0f": {
     "reason": "空の URL は直後の url && で比べないので、集合に入っても結果は変わらない",
     "where": "extension/merge-windows.ts:32:15 url -> true"

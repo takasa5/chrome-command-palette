@@ -118,6 +118,19 @@ describe("打ち間違いや略し打ちで当たった行", () => {
   });
 });
 
+describe("打ち間違いで当たったコマンドの行", () => {
+  const row = (query: string, title: string, subtitle = "") => {
+    const parts = highlightRow({ kind: "command", title, subtitle, fuzzy: true } as Item, prepareQuery(query));
+    return [mark(parts.title), mark(parts.subtitle)];
+  };
+
+  it("語ごとに、打ち間違いの部分かそのまま含む部分を囲む", () => {
+    assert.deepEqual(row("tab dupliacte", "Close Duplicate Tabs", "tab duplicate"), ["Close [Duplicate] [Tab]s", "[tab] [duplicate]"]);
+    assert.deepEqual(row("グリープ", "Group Tab", "タブをグループに入れる"), ["Group Tab", "タブを[グループ]に入れる"]);
+    assert.deepEqual(row("abcde", "abcde abcxde")[0], "[abcde] abcxde", "そのまま含むなら、打ち間違いは探さない");
+  });
+});
+
 describe("意味の近さで出したタブの行", () => {
   it("意味の近い語だけを囲み、入力の語や URL は囲まない", () => {
     const item = { kind: "tab", title: "Cheap Flights to Kyoto、ホテル", subtitle: "to.example", similar: true, similarWords: ["Flights", "ホテル"] } as Item;
