@@ -265,8 +265,7 @@ function renderFavicon(pageUrl: string) {
   return img;
 }
 
-// ⌘ は Mac のキーの記号なので、Mac 以外のコマンドにはプロンプトの記号を出す。
-const KIND_ICONS: Partial<Record<ItemKind, string>> = { command: mac ? "⌘" : "❯", folder: "📁", url: "↗", search: "⌕", siteSearch: "⌕", readingList: "📖", deviceTab: "📱", tabGroup: "▣", window: "▢", space: "◫", spaceSave: "◫" };
+const KIND_ICONS: Partial<Record<ItemKind, string>> = { command: "⌘", folder: "📁", url: "↗", search: "⌕", siteSearch: "⌕", readingList: "📖", deviceTab: "📱", tabGroup: "▣", window: "▢", space: "◫", spaceSave: "◫" };
 
 function renderIcon(item: Item) {
   if (item.url && item.kind !== "url" && item.kind !== "siteSearch") return renderFavicon(item.url);
