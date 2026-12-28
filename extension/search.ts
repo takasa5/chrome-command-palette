@@ -200,7 +200,8 @@ const scoreSubsequence: LooseScore = (token, text) => (token.length >= 2 && isSu
 const scoreTypo: LooseScore = (token, text) => {
   const typo = findWordTypos(token, text).at(0);
   if (!typo) return 0;
-  return typo[0] === 0 ? 80 : 60;
+  if (typo[0] === 0) return 80;
+  return isWordStart(text, typo[0]) ? 60 : 40;
 };
 
 function scoreToken(token: string, text: string, looseScore: LooseScore) {

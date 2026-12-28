@@ -232,7 +232,11 @@ test("コマンドは打ち間違えても、正しく打ったときと同じ�
   assert.deepEqual(typoTitles(items), ["Duplicate Tab", "Close Duplicate Tabs"]);
   assert.deepEqual(typoTitles(rankCommands("tab dupliacte", COMMANDS, { t })), ["Duplicate Tab", "Close Duplicate Tabs"]);
   assert.deepEqual(typoTitles(rankCommands("relaod", COMMANDS, { t })), ["Reload", "Hard Reload"]);
-  assert.ok(typoTitles(rankCommands("グリープ", COMMANDS, { t })).includes("Group Tab"), "日本語の別名");
+  const correct = rankCommands("グループ", COMMANDS, { t }).map((item) => item.title);
+  assert.deepEqual(typoTitles(rankCommands("グリープ", COMMANDS, { t })), correct, "日本語の別名");
+  const score = (query: string, title: string) => rankCommands(query, COMMANDS, { t }).find((item) => item.title === title)?.score;
+  assert.equal(score("relaod", "Hard Reload"), score("reload", "Hard Reload"), "2 つ目の語の先頭");
+  assert.equal(score("ミュードを切り替え", "Mute / Unmute Tab"), score("ミュートを切り替え", "Mute / Unmute Tab"), "語の途中");
 });
 
 test("打ち間違いで出たコマンドも、よく選ぶものを上に出す", () => {
