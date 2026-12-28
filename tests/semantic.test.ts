@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { embed, hashWord, normalizeText, parseModel, similarTabFinder, splitWords } from "../extension/semantic.ts";
+import { embed, hashWord, normalizeText, parseModel, similarTabFinder, similarWords, splitWords } from "../extension/semantic.ts";
 import { packModel, type Word } from "../scripts/semantic/pack-model.ts";
 
 // 1 つの向き（axis）だけが違う 256 次元のベクトル。axis が同じ語は同じ意味になる。
@@ -16,7 +16,10 @@ function model(words: Word[]) {
 // 番号は詰めたあとの並び（ハッシュの順）になるので、語に戻して比べる。
 function split(words: Word[], text: string) {
   const sorted = words.map(({ text }) => ({ text, ...hashWord(text) })).sort((a, b) => a.hash - b.hash);
-  return splitWords(model(words), text).map((index) => sorted[index].text);
+  return splitWords(model(words), text).map(({ word, text }) => {
+    assert.equal(text, sorted[word].text, "番号と文字が同じ語を指す");
+    return text;
+  });
 }
 
 const near = (actual: number, expected: number) => assert.ok(Math.abs(actual - expected) < 1e-6, `${actual} が ${expected} でない`);
@@ -80,7 +83,7 @@ test("ハッシュが同じ別の語とは取り違えない", () => {
     scales: Float32Array.from(twice([1])),
     vectors: Uint8Array.from([...base.vectors, ...base.vectors]),
   };
-  assert.deepEqual(splitWords(collided, "a"), [1]);
+  assert.deepEqual(splitWords(collided, "a").map(({ word }) => word), [1]);
   assert.deepEqual(splitWords({ ...collided, checks: Uint16Array.from([check ^ 1, check ^ 2]) }, "a"), []);
 });
 
@@ -118,15 +121,20 @@ const finder = (calls: string[] = []) =>
   similarTabFinder({} as ReturnType<typeof parseModel>, (_, text) => {
     calls.push(text);
     return vectors[text];
-  });
+  }, (_, target, title) => [`${title}:${target[0]}`]);
+const found = (finds: ReturnType<ReturnType<typeof finder>>) => finds.map(({ id }) => id);
 const tabs = (...titles: string[]) => titles.map((title, i) => ({ id: i + 1, title }));
 
-test("意味の近いタブを、近い順に 3 件まで返す", () => {
-  assert.deepEqual(finder()("税金", tabs("給与明細", "住民税", "確定申告", "年末調整")), [3, 2, 4]);
+test("意味の近いタブを、近い順に 3 件まで、タイトルの中の近い語と一緒に返す", () => {
+  assert.deepEqual(finder()("税金", tabs("給与明細", "住民税", "確定申告", "年末調整")), [
+    { id: 3, words: ["確定申告:1"] },
+    { id: 2, words: ["住民税:1"] },
+    { id: 4, words: ["年末調整:1"] },
+  ]);
 });
 
 test("近さが 0.25 に満たないタブは返さない", () => {
-  assert.deepEqual(finder()("税金", tabs("少し遠い", "境目")), [2]);
+  assert.deepEqual(found(finder()("税金", tabs("少し遠い", "境目"))), [2]);
 });
 
 test("タイトルのベクトルは使い回し、なくなったタイトルの分は作り直す", () => {
@@ -137,4 +145,25 @@ test("タイトルのベクトルは使い回し、なくなったタイトル�
   assert.deepEqual(calls, ["確定申告", "住民税", "税金", "税金"]);
   find("税金", tabs("確定申告", "住民税"));
   assert.deepEqual(calls.slice(4), ["住民税", "税金"]);
+});
+
+// 256 個のうち same 個だけが vector(0) と同じ向きのベクトル。same が大きいほど vector(0) に近い。
+const mixed = (same: number) => vector(0).map((value, i) => (i < same ? value : -value));
+
+test("タイトルのうち、入力と意味の近い語だけを、空白や記号を除いて返す", () => {
+  const m = model([word("▁", -5), word("▁|", -1, 0), word("▁flights", -1, 0), word("▁to", -1, 3), word("宿", -1, 0), word("の", -1, 4)]);
+  const target = embed(m, "flights");
+  assert.deepEqual(similarWords(m, target, "flights to | 宿の"), ["flights", "宿"]);
+});
+
+test("近さの基準に届く語がなければ、一番近い語を返す", () => {
+  const m = model([word("▁", -5), word("▁trip", -1, 0), word("▁near", -1, 0), { text: "▁far", score: -1, vector: mixed(120) }, { text: "▁farther", score: -1, vector: mixed(100) }]);
+  const target = embed(m, "trip");
+  assert.deepEqual(similarWords(m, target, "far farther"), ["far"]);
+  assert.deepEqual(similarWords(m, target, "far near farther"), ["near"]);
+});
+
+test("語のないタイトルからは、近い語を返さない", () => {
+  const m = model([word("▁", -1), word("▁a", -1)]);
+  assert.deepEqual(similarWords(m, embed(m, "a"), "|"), []);
 });

@@ -3,7 +3,7 @@
 
 import type { TabWithId } from "./ids.ts";
 import { hasFewPages, stripUrl, type Item } from "./search.ts";
-import type { TitledTab } from "./semantic.ts";
+import type { SimilarTab, TitledTab } from "./semantic.ts";
 import { withDefaults } from "./settings.ts";
 
 // chrome.storage.sync のキーと既定値。
@@ -30,12 +30,12 @@ export function similarCandidates(results: Item[], tabs: TabWithId[]): TabWithTi
   });
 }
 
-// 意味の近いタブ（tabIds）を、ほかの候補の下に足す。もとの候補の並びは変えない。
-export function addSimilarTabs(results: Item[], tabs: TabWithId[], tabIds: number[]): Item[] {
+// 意味の近いタブ（found）を、ほかの候補の下に足す。もとの候補の並びは変えない。
+export function addSimilarTabs(results: Item[], tabs: TabWithId[], found: SimilarTab[]): Item[] {
   const candidates = new Map(similarCandidates(results, tabs).map((tab) => [tab.id, tab]));
-  const similar = tabIds.flatMap((id): Item[] => {
+  const similar = found.flatMap(({ id, words }): Item[] => {
     const tab = candidates.get(id);
-    return tab ? [{ kind: "tab", key: `tab:${id}`, title: tab.title, subtitle: stripUrl(tab.url), url: tab.url, tab, similar: true }] : [];
+    return tab ? [{ kind: "tab", key: `tab:${id}`, title: tab.title, subtitle: stripUrl(tab.url), url: tab.url, tab, similar: true, similarWords: words }] : [];
   });
   return [...results, ...similar];
 }
@@ -47,14 +47,14 @@ export interface SimilarRequest {
 }
 export interface SimilarAnswer {
   request: number;
-  tabIds: number[];
+  tabs: SimilarTab[];
 }
 type SimilarWorker = Pick<Worker, "postMessage" | "addEventListener">;
 
-// 意味の近いタブの ID を Worker に聞く関数を作る。
+// 意味の近いタブを Worker に聞く関数を作る。
 // Worker はモデルを読むので、最初に聞くときに起動する。動かなかったときは、意味の近いタブを出さずにほかの候補だけで続ける。
 export function similarTabSearch(startWorker: () => SimilarWorker) {
-  const waiting = new Map<number, (tabIds: number[]) => void>();
+  const waiting = new Map<number, (tabs: SimilarTab[]) => void>();
   let worker: SimilarWorker | null = null;
   let failed = false;
   let request = 0;
@@ -62,7 +62,7 @@ export function similarTabSearch(startWorker: () => SimilarWorker) {
   function start() {
     const started = startWorker();
     started.addEventListener("message", ({ data }: MessageEvent<SimilarAnswer>) => {
-      waiting.get(data.request)?.(data.tabIds);
+      waiting.get(data.request)?.(data.tabs);
       waiting.delete(data.request);
     });
     started.addEventListener("error", () => {
@@ -73,7 +73,7 @@ export function similarTabSearch(startWorker: () => SimilarWorker) {
     return started;
   }
 
-  return (query: string, tabs: TitledTab[]): Promise<number[]> => {
+  return (query: string, tabs: TitledTab[]): Promise<SimilarTab[]> => {
     if (failed || tabs.length === 0) return Promise.resolve([]);
     worker ??= start();
     const message: SimilarRequest = { request: ++request, query, tabs: tabs.map(({ id, title }) => ({ id, title })) };

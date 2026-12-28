@@ -36,7 +36,8 @@ export type Item =
   | (ItemBase & { kind: "favorite"; url: string; favorite: Favorite })
   | (ItemBase & { kind: "space"; space: Space })
   // similar は、入力の語ではなくタイトルの意味の近さで出した行（similar-tabs.ts）。
-  | (ItemBase & { kind: "tab"; tab: TabWithId; similar?: boolean })
+  // similarWords は、タイトルのうち入力と意味の近い語。
+  | (ItemBase & { kind: "tab"; tab: TabWithId; similar?: boolean; similarWords?: string[] })
   | (ItemBase & { kind: "folder"; folder: FlatBookmark })
   | (ItemBase & { kind: "bookmark"; url: string; bookmarkId: string })
   | (ItemBase & { kind: "closedTab"; url: string; sessionId: string })
@@ -93,7 +94,7 @@ export interface SearchText {
   page: NormalizedField[];
   extra: NormalizedField[];
 }
-interface Query {
+export interface Query {
   text: string;
   tokens: string[];
   // tokens と同じ順の、送り仮名を落とした形。送り仮名の揺れを探さない語は null。揺れを見ない検索では持たせない。
@@ -125,26 +126,23 @@ const SCORE_API_FLOOR = 10;
 // 送り仮名を落とすと当たる語の点数。どの当たり方（URL の途中でも 28 点）よりも低くする。
 const SCORE_STEM = 20;
 // 漢字のすぐ後のひらがなのうち、送り仮名とみなす 3 文字まで。助詞だけのもの（「女の子」の「の」、「東京では」の「では」）は除く。
-const OKURIGANA = /(?<=\p{Script=Han})(?!(?:から|まで|より|など|[のをはがとにへでもやか])+(?![ぁ-ゖ]))[ぁ-ゖ]{1,3}(?![ぁ-ゖ])/gu;
+const PARTICLES = "(?:から|まで|より|など|[のをはがとにへでもやか])+";
+const OKURIGANA = new RegExp(`(?<=\\p{Script=Han})(?!${PARTICLES}(?![ぁ-ゖ]))[ぁ-ゖ]{1,3}(?![ぁ-ゖ])`, "gu");
+const TRAILING_PARTICLES = new RegExp(`${PARTICLES}$`);
 const MAX_RESULTS = 30;
 
-// 全角半角と大文字小文字をそろえる。
-function unifyWidthAndCase(text: string | null | undefined) {
+// 全角半角と大文字小文字をそろえる。前後の空白は残す。
+export function unifyWidthAndCase(text: string | null | undefined) {
   return (text ?? "").normalize("NFKC").toLowerCase();
 }
 
-function katakanaToHiragana(text: string) {
+export function katakanaToHiragana(text: string) {
   return text.replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60));
-}
-
-// 全角半角と大文字小文字をそろえ、カタカナはひらがなにする。前後の空白は残す。
-export function unifyText(text: string | null | undefined) {
-  return katakanaToHiragana(unifyWidthAndCase(text));
 }
 
 // 文字をそろえて前後の空白を落とし、「しーくれっと」でも引けるようにする。
 export function normalize(text: string | null | undefined) {
-  return unifyText(text).trim();
+  return katakanaToHiragana(unifyWidthAndCase(text)).trim();
 }
 
 // normalize した形（text）と、さらに漢字のすぐ後の送り仮名を落とした形（stem）を返す。「打合せ」と「打ち合わせ」の stem は、どちらも「打合」になる。
@@ -154,6 +152,21 @@ export function normalizeWithStem(text: string | null | undefined) {
   const unified = unifyWidthAndCase(text).trim();
   const withoutOkurigana = unified.replace(OKURIGANA, "");
   return { text: katakanaToHiragana(unified), stem: katakanaToHiragana(withoutOkurigana) };
+}
+
+// 送り仮名を落とすと stem に当たる部分の、始まりと終わりを返す。text は unifyWidthAndCase でそろえたもの。
+// 「打合」なら「打ち合わせの記録」の「打ち合わせ」まで。最後の漢字に続くひらがな 3 文字までを、終わりの助詞を除いて含める。
+export function findStem(text: string, stem: string): [number, number][] {
+  const okurigana = new Set([...text.matchAll(OKURIGANA)].flatMap(({ 0: kana, index }) => Array.from(kana, (_, i) => index + i)));
+  const kept = Array.from({ length: text.length }, (_, i) => i).filter((i) => !okurigana.has(i));
+  const stemmed = katakanaToHiragana(kept.map((i) => text[i]).join(""));
+  const found: [number, number][] = [];
+  for (let at = stemmed.indexOf(stem); at !== -1; at = stemmed.indexOf(stem, at + 1)) {
+    const end = kept[at + stem.length - 1] + 1;
+    const kana = /^\p{Script=Han}([ぁ-ゖ]{1,3})/u.exec(text.slice(end - 1))?.[1] ?? "";
+    found.push([kept[at], end + kana.replace(TRAILING_PARTICLES, "").length]);
+  }
+  return found;
 }
 
 // 漢字が 1 文字の語は、送り仮名を落とすと別の語と同じ形になる（「生きる」と「生まれる」）ので、揺れを探さない。
@@ -188,13 +201,13 @@ function scoreToken(token: string, text: string, fuzzy: boolean) {
 }
 
 // 入力を正規化して語に分ける。
-export function splitQuery(query: string): Query {
+function splitQuery(query: string): Query {
   const text = normalize(query);
   return { text, tokens: text.split(/\s+/) };
 }
 
 // 送り仮名の揺れも探すときの入力。候補ごとに同じ入力を正規化し直さないよう、rankResults などで 1 回だけ作る。
-function prepareQuery(query: string): Query {
+export function prepareQuery(query: string): Query {
   const { text, stem } = normalizeWithStem(query);
   return { text, tokens: text.split(/\s+/), stems: stem.split(/\s+/).map(searchableStem) };
 }

@@ -77,6 +77,10 @@ describe("件数や入力が長いとき", () => {
 });
 
 describe("略し打ち", () => {
+  it("文字が早く出そろうページを先に出す", async () => {
+    assert.deepEqual(await findTitles("ghpr", "GitHub pulls requests", "GitHub pull requests"), ["GitHub pull requests", "GitHub pulls requests"]);
+  });
+
   it("先頭の文字が同じで、順に拾えるタイトルに当たる", async () => {
     assert.deepEqual(await findTitles("ghpr", "GitHub - Pull requests", "Pull requests - GitHub"), ["GitHub - Pull requests"]);
     assert.deepEqual(await findTitles("gml", "Gmail", "Gm", "My Gmail"), ["Gmail"]);
