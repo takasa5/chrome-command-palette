@@ -1,7 +1,8 @@
 // 候補の行のうち、入力に当たった部分を探す。Chrome API に依存しない純粋関数だけを置く。
 
-import { fuzzyRanges, type Range } from "./fuzzy.ts";
+import { fuzzyRanges } from "./fuzzy.ts";
 import { findStem, katakanaToHiragana, normalize, unifyWidthAndCase, type Item, type Query } from "./search.ts";
+import { findWordTypos, type Range } from "./typo.ts";
 
 // 行の文字を、入力に当たった部分（hit）とそれ以外に分けたもの。つなげると元の文字になる。
 export interface TextPart {
@@ -62,6 +63,18 @@ function highlightQuery(text: string, { tokens, stems }: Query) {
   );
 }
 
+// 打ち間違いで当たったコマンド。語ごとに当てているので、語ごとに、そのまま含む部分か打ち間違いの部分を強調する。
+function highlightTypos(text: string, { tokens }: Query) {
+  const { unified, split } = unifyForHighlight(text);
+  const hiragana = katakanaToHiragana(unified);
+  return split(
+    tokens.flatMap((token) => {
+      const found = findAll(hiragana, token);
+      return found.length > 0 ? found : findWordTypos(token, hiragana);
+    }),
+  );
+}
+
 // 意味の近いタブのタイトルのうち、入力と意味の近い語。
 function highlightWords(text: string, words: string[]) {
   const { unified, split } = unifyForHighlight(text);
@@ -87,6 +100,7 @@ function echoesQuery(item: Item) {
 export function highlightRow(item: Item, query: Query) {
   const plain = (text: string) => [{ text, hit: false }];
   if (echoesQuery(item)) return { title: plain(item.title), subtitle: plain(item.subtitle) };
+  if (item.fuzzy && item.kind === "command") return { title: highlightTypos(item.title, query), subtitle: highlightTypos(item.subtitle, query) };
   if (item.fuzzy) return highlightFuzzy(item, query);
   // 意味の近さはタイトルだけで決めている。
   if (item.kind === "tab" && item.similarWords) return { title: highlightWords(item.title, item.similarWords), subtitle: plain(item.subtitle) };

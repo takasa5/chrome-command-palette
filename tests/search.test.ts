@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { translator } from "./support/i18n.ts";
 import { COMMANDS } from "../extension/commands.ts";
-import type { FlatBookmark, Sources } from "../extension/search.ts";
+import type { FlatBookmark, Item, Sources } from "../extension/search.ts";
 import { fakeBookmark, fakeGroup, fakeItem, fakeTab, fakeWindow } from "./support/fakes.ts";
 import { flattenBookmarks, isSameOrigin, matchHistory, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, sameSessions, scoreFields, toUrl, withGroupTitles, withHistorySearchText, withSearchText } from "../extension/search.ts";
 import { ofKind } from "./support/items.ts";
@@ -221,6 +221,47 @@ test("rankCommands はコマンドだけを返し、Web 検索や URL の候補�
   const items = rankCommands("example.com", COMMANDS, { t });
   assert.ok(items.every((item) => item.kind === "command"));
   assert.ok(rankCommands("New Window", COMMANDS, { t }).some((item) => item.title === "New Window"));
+});
+
+// 打ち間違いで足したコマンドの名前。
+const typoTitles = (items: Item[]) => items.filter((item) => item.kind === "command" && item.fuzzy).map((item) => item.title);
+
+test("コマンドは打ち間違えても、正しく打ったときと同じ順に、検索の行の下に出る", () => {
+  const items = rankResults("dupliacte tab", { t, commands: COMMANDS });
+  assert.deepEqual(items.map((item) => item.key), ["search", "command:duplicate", "command:close-duplicate-tabs"]);
+  assert.deepEqual(typoTitles(items), ["Duplicate Tab", "Close Duplicate Tabs"]);
+  assert.deepEqual(typoTitles(rankCommands("tab dupliacte", COMMANDS, { t })), ["Duplicate Tab", "Close Duplicate Tabs"]);
+  assert.deepEqual(typoTitles(rankCommands("relaod", COMMANDS, { t })), ["Reload", "Hard Reload"]);
+  const correct = rankCommands("グループ", COMMANDS, { t }).map((item) => item.title);
+  assert.deepEqual(typoTitles(rankCommands("グリープ", COMMANDS, { t })), correct, "日本語の別名");
+  const score = (query: string, title: string) => rankCommands(query, COMMANDS, { t }).find((item) => item.title === title)?.score;
+  assert.equal(score("relaod", "Hard Reload"), score("reload", "Hard Reload"), "2 つ目の語の先頭");
+  assert.equal(score("ミュードを切り替え", "Mute / Unmute Tab"), score("ミュートを切り替え", "Mute / Unmute Tab"), "語の途中");
+});
+
+test("打ち間違いで出たコマンドも、よく選ぶものを上に出す", () => {
+  const now = Date.now();
+  const usage = { "command:hard-reload": { count: 1000, lastUsed: now } };
+  const commands = COMMANDS.filter(({ id }) => ["reload", "hard-reload"].includes(id));
+  const boosts = rankCommands("relaod", commands, { t, usage, now }).map((item) => item.boost);
+  assert.deepEqual(boosts, [0, 10]);
+});
+
+test("そのまま当たるコマンドがあれば、打ち間違いを探さない", () => {
+  // 「左側のタブを閉じる」や Close Window の打ち間違いにもなる入力
+  assert.deepEqual(typoTitles(rankCommands("右側のタブを閉じる", COMMANDS, { t })), []);
+  assert.deepEqual(typoTitles(rankCommands("windows", COMMANDS, { t })), []);
+});
+
+test("略し打ちで当たって出ているコマンドは、打ち間違いとして重ねて出さない", () => {
+  const items = rankCommands("clsoe", COMMANDS, { t });
+  assert.equal(new Set(items.map((item) => item.key)).size, items.length);
+  assert.equal(items.find((item) => item.title === "Close Other Tabs")?.fuzzy, undefined);
+  assert.ok(typoTitles(items).includes("Close Tab"));
+});
+
+test("一部の語しか近くないコマンドは出さない", () => {
+  assert.deepEqual(rankCommands("dupliacte zzz", COMMANDS, { t }), []);
 });
 
 test("removeResult は選んでいた行を外し、同じ位置の次の行を選ぶ", () => {

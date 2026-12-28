@@ -5,6 +5,7 @@ import type { Command, Context } from "./commands.ts";
 import type { Favorite } from "./favorites.ts";
 import type { TabWithId } from "./ids.ts";
 import type { Space } from "./spaces.ts";
+import { findWordTypos } from "./typo.ts";
 import { itemUsageBonus, sortByUsage, type Usage } from "./usage.ts";
 
 // 文言を作る関数（i18n.ts の t）。
@@ -22,7 +23,7 @@ interface ItemBase {
   boost?: number;
   // 送り仮名を落とさないと当たらない行。そのまま当たった行と Web 検索の行より下に出す。
   byStem?: boolean;
-  // 打ち間違いや略し打ちとして当たった行（fuzzy.ts）。ほかの候補の下に足す。
+  // 打ち間違いや略し打ちとして当たった行（ページは fuzzy.ts、コマンドは typoCommands）。ほかの候補の下に足す。
   fuzzy?: boolean;
   // 履歴の訪問回数。同じ点数の候補を並べるときに使う。
   visitCount?: number;
@@ -187,7 +188,23 @@ function isSubsequence(query: string, text: string) {
   return false;
 }
 
-function scoreToken(token: string, text: string, fuzzy: boolean) {
+// そのままでは当たらない語の点数を、ゆるい当たり方で数える関数。
+type LooseScore = (token: string, text: string) => number;
+
+const noLooseScore: LooseScore = () => 0;
+
+// 略し打ち（離れた文字が順に並ぶ）。
+const scoreSubsequence: LooseScore = (token, text) => (token.length >= 2 && isSubsequence(token, text) ? 30 : 0);
+
+// 1 文字の打ち間違い。正しく打ったときと同じ順に並ぶよう、同じ点数にする。
+const scoreTypo: LooseScore = (token, text) => {
+  const typo = findWordTypos(token, text).at(0);
+  if (!typo) return 0;
+  if (typo[0] === 0) return 80;
+  return isWordStart(text, typo[0]) ? 60 : 40;
+};
+
+function scoreToken(token: string, text: string, looseScore: LooseScore) {
   if (!text) return 0;
   const first = text.indexOf(token);
   if (first === 0) return 80;
@@ -197,7 +214,7 @@ function scoreToken(token: string, text: string, fuzzy: boolean) {
     }
     return 40;
   }
-  return fuzzy && token.length >= 2 && isSubsequence(token, text) ? 30 : 0;
+  return looseScore(token, text);
 }
 
 // 入力を正規化して語に分ける。
@@ -213,13 +230,13 @@ export function prepareQuery(query: string): Query {
 }
 
 // 送り仮名を落とした形は、そのままでは当たらない欄だけで比べる。
-function scoreField(token: string, stem: string | null | undefined, field: NormalizedField, fuzzy: boolean) {
-  const score = scoreToken(token, field.text, fuzzy) || (stem && field.stem?.includes(stem) ? SCORE_STEM : 0);
+function scoreField(token: string, stem: string | null | undefined, field: NormalizedField, looseScore: LooseScore) {
+  const score = scoreToken(token, field.text, looseScore) || (stem && field.stem?.includes(stem) ? SCORE_STEM : 0);
   return score * field.weight;
 }
 
 // fields は正規化済みの欄の配列。
-function scoreNormalized(query: Query, fields: NormalizedField[], fuzzy = false) {
+function scoreNormalized(query: Query, fields: NormalizedField[], looseScore = noLooseScore) {
   const q = query.text;
   if (!q) return 0;
   let whole = 0;
@@ -230,7 +247,7 @@ function scoreNormalized(query: Query, fields: NormalizedField[], fuzzy = false)
   let sum = 0;
   for (const [i, token] of query.tokens.entries()) {
     let best = 0;
-    for (const f of fields) best = Math.max(best, scoreField(token, query.stems?.[i], f, fuzzy));
+    for (const f of fields) best = Math.max(best, scoreField(token, query.stems?.[i], f, looseScore));
     if (best === 0) return whole;
     sum += best;
   }
@@ -238,9 +255,9 @@ function scoreNormalized(query: Query, fields: NormalizedField[], fuzzy = false)
 }
 
 // 点数と、送り仮名を落とさないと当たらないか（byStem）を返す。
-function matchFields(query: Query, fields: NormalizedField[], fuzzy = false) {
-  const score = scoreNormalized(query, fields, fuzzy);
-  return { score, byStem: score > 0 && scoreNormalized({ text: query.text, tokens: query.tokens }, fields, fuzzy) === 0 };
+function matchFields(query: Query, fields: NormalizedField[], looseScore = noLooseScore) {
+  const score = scoreNormalized(query, fields, looseScore);
+  return { score, byStem: score > 0 && scoreNormalized({ text: query.text, tokens: query.tokens }, fields, looseScore) === 0 };
 }
 
 function normalizeFields(fields: Field[]): NormalizedField[] {
@@ -251,7 +268,7 @@ function normalizeFields(fields: Field[]): NormalizedField[] {
 // 送り仮名の揺れは見ない。スペースはほかのどの候補よりも上に出るので、揺れで当たったものが直接当たった候補を追い越してしまう。
 export function scoreFields(query: string, fields: Field[], { fuzzy = false } = {}) {
   const normalized = fields.map((f) => ({ text: normalize(f.text), weight: f.weight ?? 1 }));
-  return scoreNormalized(splitQuery(query), normalized, fuzzy);
+  return scoreNormalized(splitQuery(query), normalized, fuzzy ? scoreSubsequence : noLooseScore);
 }
 
 export function stripUrl(url: string | null | undefined) {
@@ -452,6 +469,16 @@ export function commandItem(command: Command, t: Translate, score?: number): Ite
   return { kind: "command", key: `command:${command.id}`, title: command.title, subtitle: commandDescription(command, t), command, score };
 }
 
+// 打ち間違い（dupliacte tab）で当たるコマンド。略し打ちで当たって、もう候補に出ているものは除く。
+// そのまま当たるコマンドがあれば、打ち間違いではないとみなして足さない。
+function typoCommands(query: Query, commands: { command: Command; fields: NormalizedField[] }[], t: Translate): Item[] {
+  if (commands.some(({ fields }) => scoreNormalized(query, fields) > 0)) return [];
+  return commands
+    .filter(({ fields }) => scoreNormalized(query, fields, scoreSubsequence) === 0)
+    .map(({ command, fields }): Item => ({ ...commandItem(command, t, scoreNormalized(query, fields, scoreTypo)), fuzzy: true }))
+    .filter((item) => item.score !== 0);
+}
+
 // コマンドだけに絞っているときの結果。入力が空なら全件を、よく選ぶ順に返す。
 export function rankCommands(query: string, commands: Command[], { t, usage = {}, now = Date.now() }: { t: Translate; usage?: Usage; now?: number }) {
   if (!normalize(query)) return sortByUsage(commands.map((command) => commandItem(command, t)), usage, now);
@@ -532,8 +559,9 @@ export function rankResults(
 ) {
   const q = prepareQuery(query);
   const entries: Item[] = [];
-  for (const command of commands) {
-    const { score, byStem } = matchFields(q, normalizeFields(commandFields(command)), true);
+  const searchableCommands = commands.map((command) => ({ command, fields: normalizeFields(commandFields(command)) }));
+  for (const { command, fields } of searchableCommands) {
+    const { score, byStem } = matchFields(q, fields, scoreSubsequence);
     if (score > 0) entries.push({ ...commandItem(command, t, score), byStem });
   }
   for (const favorite of favorites) {
@@ -575,6 +603,7 @@ export function rankResults(
   insertAbove(ranked, search, SCORE_SEARCH_ITEM, ranked[0]?.byStem ? 0 : 1);
   // 名前で当たるスペースは、ほかのどの候補よりも上に出す。
   ranked.unshift(...spaces);
+  ranked.push(...withUsage(typoCommands(q, searchableCommands, t), usage, now).sort(byScore));
   return ranked;
 }
 

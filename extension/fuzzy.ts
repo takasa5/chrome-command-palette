@@ -4,6 +4,7 @@
 import Fuse from "fuse.js/min-basic";
 import { present } from "./present.ts";
 import { bookmarkRow, hasFewPages, hasUrl, historyRow, isAdded, tabRow, type FlatBookmark, type Item, type SearchableHistory, type SearchableTab, type SearchText } from "./search.ts";
+import { MIN_TYPO_LENGTH, type Range } from "./typo.ts";
 
 export interface FuzzySources {
   tabs: (SearchableTab & { searchText: SearchText })[];
@@ -20,8 +21,6 @@ interface FuzzyPage {
 
 // 足す件数。無関係な候補が混ざることもあるので、少なめにする。
 const MAX_FUZZY = 5;
-// 打ち間違いを探す、入力の最低の文字数。短いほど無関係なページに当たる。
-const MIN_TYPO_LENGTH = 4;
 // これより長い入力は Web で検索する文のことが多く、時間もかかるので、打ち間違いを探さない。
 const MAX_TYPO_LENGTH = 20;
 // 1 回に続けて調べる件数。20 文字の入力でも数十 ms で終わる。
@@ -52,9 +51,6 @@ export function fuzzyCandidates(results: Item[], { tabs, bookmarks, history }: F
     return true;
   });
 }
-
-// 文字の並びの、始まりと終わり。
-export type Range = [start: number, end: number];
 
 // text の先頭から query の文字を順に拾い、それぞれの場所を返す。先頭の文字が違うか、出そろわないか、離れすぎていれば null。
 function findAbbreviation(query: string, text: string): Range[] | null {
