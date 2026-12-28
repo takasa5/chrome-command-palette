@@ -188,7 +188,7 @@ function scoreToken(token: string, text: string, fuzzy: boolean) {
 }
 
 // 入力を正規化して語に分ける。
-export function splitQuery(query: string | null): Query {
+export function splitQuery(query: string): Query {
   const text = normalize(query);
   return { text, tokens: text.split(/\s+/) };
 }

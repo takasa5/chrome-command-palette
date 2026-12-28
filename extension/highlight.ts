@@ -13,6 +13,11 @@ const MAX_LENGTH = 300;
 // 正規化すると 1 文字にまとまることのある並び。濁点や半濁点は、前の文字と一緒に正規化する（「ｶﾞ」は「が」になる）。
 const CLUSTER = /.[\p{M}ﾞﾟ]*/gsu;
 
+// 入力を、強調する語に分ける。行ごとに同じ入力を正規化し直さないよう、入力が変わったときに 1 回だけ作る。
+export function highlightTokens(query: string) {
+  return splitQuery(query).tokens.filter(Boolean);
+}
+
 function append(parts: TextPart[], text: string, hit: boolean) {
   const last = parts.at(-1);
   if (last?.hit === hit) last.text += text;
@@ -21,8 +26,8 @@ function append(parts: TextPart[], text: string, hit: boolean) {
 
 // 正規化すると文字数が変わることがある（「㈱」は「(株)」になる）ので、正規化した文字ごとに、元の何番目のまとまりかを覚えて戻す。
 // 送り仮名の揺れや打ち間違いで当たった語は、そのままの形では見つからないので、どこにも印を付けない。
-// query が null なら、探さずに全体をそのまま返す。
-export function highlightParts(text: string, query: string | null): TextPart[] {
+// tokens は highlightTokens で作ったもの。
+export function highlightParts(text: string, tokens: string[]): TextPart[] {
   const clusters = text.slice(0, MAX_LENGTH).match(CLUSTER) ?? [];
   let unified = "";
   const owners: number[] = [];
@@ -33,7 +38,7 @@ export function highlightParts(text: string, query: string | null): TextPart[] {
   }
 
   const hits = new Set<number>();
-  for (const token of splitQuery(query).tokens.filter(Boolean)) {
+  for (const token of tokens) {
     for (let at = unified.indexOf(token); at !== -1; at = unified.indexOf(token, at + 1)) {
       for (const owner of owners.slice(at, at + token.length)) hits.add(owner);
     }
@@ -52,7 +57,7 @@ function echoesQuery(item: Item) {
 
 // 行のタイトルとその下の行を、強調する部分に分ける。
 // コマンドの説明は検索に使わないが、別名（ja など）と同じ語が入っていることが多く、当たった理由が分かるので一緒に強調する。
-export function highlightRow(item: Item, query: string) {
-  const matched = echoesQuery(item) ? null : query;
-  return { title: highlightParts(item.title, matched), subtitle: highlightParts(item.subtitle, matched) };
+export function highlightRow(item: Item, tokens: string[]) {
+  const split = (text: string) => (echoesQuery(item) ? [{ text, hit: false }] : highlightParts(text, tokens));
+  return { title: split(item.title), subtitle: split(item.subtitle) };
 }

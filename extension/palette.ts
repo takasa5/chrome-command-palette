@@ -6,7 +6,7 @@ import { shownUrl } from "./tab-url.ts";
 import { t } from "./i18n.ts";
 import { findFavoriteTab, getFavorites, type Favorite } from "./favorites.ts";
 import { commandItem, flattenBookmarks, isSameOrigin, matchHistory, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, sameSessions, stripUrl, withGroupTitles, withHistorySearchText, withSearchText, type FlatBookmark, type Item, type ItemKind, type ItemOf, type Scope, type SearchableHistory, type SearchableTab } from "./search.ts";
-import { highlightRow, type TextPart } from "./highlight.ts";
+import { highlightRow, highlightTokens, type TextPart } from "./highlight.ts";
 import { addFuzzyPages, findFuzzyPages, fuzzyCandidates, type FuzzySources } from "./fuzzy.ts";
 import { loadDeviceTabs, sameDeviceTabs, type DeviceTab } from "./device-tabs.ts";
 import { mergeBufferedKeys } from "./overlay.ts";
@@ -94,8 +94,8 @@ function closeOverlay(): Promise<void> {
 
 let allTabs: FuzzySources["tabs"] = [];
 let results: Item[] = [];
-// results を出したときの入力。絞り込みの結果を待つ間に入力が変わっても、出ている行の強調を変えないために覚える。
-let resultsQuery = "";
+// results を出したときの入力の、強調する語。絞り込みの結果を待つ間に入力が変わっても、出ている行の強調を変えないために覚える。
+let resultsTokens: string[] = [];
 let selectedKey: string | null = null;
 let selectionMoved = false;
 let searchSeq = 0;
@@ -368,7 +368,7 @@ function updateRow(row: Row, item: Item, index: number) {
   row.item = item;
   row.li.dataset.key = item.key;
   row.li.setAttribute("aria-selected", String(item.key === selectedKey));
-  const { title, subtitle } = highlightRow(item, resultsQuery);
+  const { title, subtitle } = highlightRow(item, resultsTokens);
   setParts(row.title, title);
   setParts(row.subtitle, subtitle);
   setText(row.kind, kindLabel(item));
@@ -483,11 +483,11 @@ async function update({ keepSelection = false } = {}) {
     const scoped = await activeScope.search(query);
     if (seq !== searchSeq) return;
     results = scoped;
-    resultsQuery = query;
+    resultsTokens = highlightTokens(query);
     render();
     return;
   }
-  resultsQuery = query;
+  resultsTokens = highlightTokens(query);
   const openFolder = folderStack.at(-1);
   if (openFolder) {
     results = rankFolderContents(query, openFolder.folder, { t, usage });

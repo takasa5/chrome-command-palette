@@ -1,12 +1,20 @@
 // 候補の行のうち、入力に当たった部分の探し方を確かめる
 import assert from "node:assert/strict";
 import { describe, it } from "vitest";
-import { highlightParts, highlightRow } from "../extension/highlight.ts";
+import { highlightParts as partsOf, highlightRow, highlightTokens } from "../extension/highlight.ts";
 import type { Item } from "../extension/search.ts";
 
 // 当たった部分を [ ] で囲んだ文字にする
 const mark = (parts: { text: string; hit: boolean }[]) => parts.map(({ text, hit }) => (hit ? `[${text}]` : text)).join("");
+const highlightParts = (text: string, query: string) => partsOf(text, highlightTokens(query));
 const marked = (text: string, query: string) => mark(highlightParts(text, query));
+
+describe("highlightTokens", () => {
+  it("正規化して語に分け、空の語は含めない", () => {
+    assert.deepEqual(highlightTokens(" ＧＩＴ  カタカナ "), ["git", "かたかな"]);
+    for (const query of ["", "  "]) assert.deepEqual(highlightTokens(query), []);
+  });
+});
 
 describe("highlightParts", () => {
   it("大文字小文字を区別せず、当たった部分をすべて囲む", () => {
@@ -24,7 +32,7 @@ describe("highlightParts", () => {
   });
 
   it("入力が空か当たらなければ、分けずに返す", () => {
-    for (const query of [null, "", "  ", "xyz"]) assert.deepEqual(highlightParts("GitHub", query), [{ text: "GitHub", hit: false }]);
+    for (const query of ["", "  ", "xyz"]) assert.deepEqual(highlightParts("GitHub", query), [{ text: "GitHub", hit: false }]);
     assert.deepEqual(highlightParts("", "git"), []);
   });
 
@@ -58,7 +66,7 @@ describe("highlightParts", () => {
 
 describe("highlightRow", () => {
   const row = (kind: Item["kind"], key = "key") => {
-    const { title, subtitle } = highlightRow({ kind, key, title: "git の行", subtitle: "github.com" } as Item, "git");
+    const { title, subtitle } = highlightRow({ kind, key, title: "git の行", subtitle: "github.com" } as Item, ["git"]);
     return [mark(title), mark(subtitle)];
   };
 
