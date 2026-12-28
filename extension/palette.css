@@ -155,6 +155,13 @@ body {
   font-size: 12px;
 }
 
+/* 入力に当たった部分。打つたびに文字の幅が変わって行が揺れないよう、太字にせず色だけを変える。 */
+mark {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-radius: 2px;
+  color: var(--accent);
+}
+
 .kind {
   flex: none;
   color: var(--muted);

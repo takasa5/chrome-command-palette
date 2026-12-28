@@ -6,6 +6,7 @@ import { shownUrl } from "./tab-url.ts";
 import { t } from "./i18n.ts";
 import { findFavoriteTab, getFavorites, type Favorite } from "./favorites.ts";
 import { commandItem, flattenBookmarks, isSameOrigin, matchHistory, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, sameSessions, stripUrl, withGroupTitles, withHistorySearchText, withSearchText, type FlatBookmark, type Item, type ItemKind, type ItemOf, type Scope, type SearchableHistory, type SearchableTab } from "./search.ts";
+import { highlightRow, type TextPart } from "./highlight.ts";
 import { addFuzzyPages, findFuzzyPages, fuzzyCandidates, type FuzzySources } from "./fuzzy.ts";
 import { loadDeviceTabs, sameDeviceTabs, type DeviceTab } from "./device-tabs.ts";
 import { mergeBufferedKeys } from "./overlay.ts";
@@ -93,6 +94,8 @@ function closeOverlay(): Promise<void> {
 
 let allTabs: FuzzySources["tabs"] = [];
 let results: Item[] = [];
+// results を出したときの入力。絞り込みの結果を待つ間に入力が変わっても、出ている行の強調を変えないために覚える。
+let resultsQuery = "";
 let selectedKey: string | null = null;
 let selectionMoved = false;
 let searchSeq = 0;
@@ -344,14 +347,30 @@ function setText(element: HTMLElement, value: string) {
   if (element.textContent !== value) element.textContent = value;
 }
 
+// 入力に当たった部分を mark で包んで書く。打鍵ごとに作り直さないよう、文字も当たった部分も同じならそのままにする。
+function setParts(element: HTMLElement, parts: TextPart[]) {
+  const nodes = [...element.childNodes];
+  const same = nodes.length === parts.length && parts.every(({ text, hit }, i) => nodes[i].textContent === text && nodes[i] instanceof HTMLElement === hit);
+  if (same) return;
+  element.replaceChildren(
+    ...parts.map(({ text, hit }) => {
+      if (!hit) return text;
+      const mark = document.createElement("mark");
+      mark.textContent = text;
+      return mark;
+    }),
+  );
+}
+
 // 変わった部分だけを書き換える。文言、種類のラベル、選択の印、favicon の元（URL か種類）が変わったときだけ作り直す。
 // index は上から何番目か。Alt+数字で実行できる行に、押すキーを出す。
 function updateRow(row: Row, item: Item, index: number) {
   row.item = item;
   row.li.dataset.key = item.key;
   row.li.setAttribute("aria-selected", String(item.key === selectedKey));
-  setText(row.title, item.title);
-  setText(row.subtitle, item.subtitle);
+  const { title, subtitle } = highlightRow(item, resultsQuery);
+  setParts(row.title, title);
+  setParts(row.subtitle, subtitle);
   setText(row.kind, kindLabel(item));
   const shortcut = quickPickLabel(index, mac);
   setText(row.shortcut, shortcut);
@@ -464,9 +483,11 @@ async function update({ keepSelection = false } = {}) {
     const scoped = await activeScope.search(query);
     if (seq !== searchSeq) return;
     results = scoped;
+    resultsQuery = query;
     render();
     return;
   }
+  resultsQuery = query;
   const openFolder = folderStack.at(-1);
   if (openFolder) {
     results = rankFolderContents(query, openFolder.folder, { t, usage });
