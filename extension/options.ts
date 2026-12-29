@@ -1,5 +1,6 @@
 import { getNewWindowPins } from "./commands.ts";
 import { defaultFavorites, formatFavorites, getFavorites, parseFavorites, type Favorite } from "./favorites.ts";
+import { getHighlightEnabled } from "./highlight.ts";
 import { isJapanese, t } from "./i18n.ts";
 import { favoritePreview, formatHours, siteSearchPreview, staleTabsPreview } from "./options-preview.ts";
 import { createSavedNotice } from "./saved-notice.ts";
@@ -17,6 +18,7 @@ const staleEnabled = byId("stale-enabled", HTMLInputElement);
 const stalePinned = byId("stale-pinned", HTMLInputElement);
 const staleGrouped = byId("stale-grouped", HTMLInputElement);
 const newWindowPins = byId("new-window-pins", HTMLInputElement);
+const highlight = byId("highlight", HTMLInputElement);
 const similarTabs = byId("similar-tabs", HTMLInputElement);
 const siteSearch = byId("site-search", HTMLTextAreaElement);
 const siteSearchErrors = byId("site-search-errors", HTMLElement);
@@ -27,6 +29,7 @@ const staleHoursError = byId("stale-hours-error", HTMLElement);
 const swatches = [...document.querySelectorAll<HTMLElement>("[data-theme-value]")];
 const stalePreview = bySelector(".stale-preview", HTMLElement);
 const pinsPreview = bySelector(".pins-preview", HTMLElement);
+const highlightPreview = bySelector(".highlight-preview", HTMLElement);
 const similarPreview = bySelector(".similar-preview", HTMLElement);
 const favoritesPreview = bySelector(".favorites-preview", HTMLElement);
 const siteSearchPreviewBox = bySelector(".site-search-preview", HTMLElement);
@@ -105,6 +108,10 @@ function drawPins() {
   pinsPreview.classList.toggle("on", newWindowPins.checked);
 }
 
+function drawHighlight() {
+  highlightPreview.classList.toggle("on", highlight.checked);
+}
+
 // オフのときは、意味の近いページの行を図から消す。
 function drawSimilarTabs() {
   similarPreview.classList.toggle("on", similarTabs.checked);
@@ -157,6 +164,7 @@ input.value = String(staleSettings.staleHours);
 stalePinned.checked = staleSettings.staleIncludePinned;
 staleGrouped.checked = staleSettings.staleIncludeGrouped;
 newWindowPins.checked = await getNewWindowPins();
+highlight.checked = await getHighlightEnabled();
 similarTabs.checked = await getSimilarTabsEnabled();
 const sourceSettings = await getSourceSettings();
 for (const checkbox of sourceSwitches) checkbox.checked = sourceSettings[dataOf(checkbox, "source")];
@@ -165,6 +173,7 @@ favorites.value = formatFavorites(await getFavorites());
 drawTheme();
 drawStaleTabs();
 drawPins();
+drawHighlight();
 drawSimilarTabs();
 drawSources();
 drawSiteSearch(savedEngines);
@@ -187,6 +196,11 @@ for (const checkbox of sourceSwitches) {
     saved("sources", chrome.storage.sync.set({ [dataOf(checkbox, "source")]: checkbox.checked })).catch(console.error);
   });
 }
+
+highlight.addEventListener("change", () => {
+  drawHighlight();
+  saved("highlight", chrome.storage.sync.set({ highlightMatches: highlight.checked })).catch(console.error);
+});
 
 similarTabs.addEventListener("change", () => {
   drawSimilarTabs();

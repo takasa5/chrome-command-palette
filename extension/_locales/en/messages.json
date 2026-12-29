@@ -298,6 +298,9 @@
   "sourcesLabel": {
     "message": "Show in palette results"
   },
+  "highlightLabel": {
+    "message": "Highlight the parts that match your input"
+  },
   "similarTabsLabel": {
     "message": "Find tabs and history by meaning"
   },

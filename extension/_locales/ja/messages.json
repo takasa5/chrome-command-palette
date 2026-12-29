@@ -298,6 +298,9 @@
   "sourcesLabel": {
     "message": "パレットの候補に出すもの"
   },
+  "highlightLabel": {
+    "message": "入力に当たった部分をハイライトする"
+  },
   "similarTabsLabel": {
     "message": "意味の近いタブや履歴も探す"
   },

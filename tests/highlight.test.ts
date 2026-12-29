@@ -6,7 +6,7 @@ import { prepareQuery, type Item } from "../extension/search.ts";
 
 // 当たった部分を [ ] で囲んだ文字にする
 const mark = (parts: { text: string; hit: boolean }[]) => parts.map(({ text, hit }) => (hit ? `[${text}]` : text)).join("");
-const highlightParts = (text: string, query: string): TextPart[] => highlightRow({ kind: "bookmark", title: text, subtitle: "" } as Item, prepareQuery(query)).title;
+const highlightParts = (text: string, query: string): TextPart[] => highlightRow({ kind: "bookmark", title: text, subtitle: "" } as Item, prepareQuery(query), true).title;
 const marked = (text: string, query: string) => mark(highlightParts(text, query));
 
 describe("入力の語をそのまま含む行", () => {
@@ -82,7 +82,7 @@ describe("送り仮名の揺れで当たった行", () => {
 
 describe("打ち間違いや略し打ちで当たった行", () => {
   const row = (query: string, title: string, subtitle = "") => {
-    const parts = highlightRow({ kind: "bookmark", title, subtitle, fuzzy: true } as Item, prepareQuery(query));
+    const parts = highlightRow({ kind: "bookmark", title, subtitle, fuzzy: true } as Item, prepareQuery(query), true);
     return [mark(parts.title), mark(parts.subtitle)];
   };
 
@@ -120,7 +120,7 @@ describe("打ち間違いや略し打ちで当たった行", () => {
 
 describe("打ち間違いで当たったコマンドの行", () => {
   const row = (query: string, title: string, subtitle = "") => {
-    const parts = highlightRow({ kind: "command", title, subtitle, fuzzy: true } as Item, prepareQuery(query));
+    const parts = highlightRow({ kind: "command", title, subtitle, fuzzy: true } as Item, prepareQuery(query), true);
     return [mark(parts.title), mark(parts.subtitle)];
   };
 
@@ -134,7 +134,7 @@ describe("打ち間違いで当たったコマンドの行", () => {
 describe("意味の近さで出したタブの行", () => {
   it("意味の近い語だけを囲み、入力の語や URL は囲まない", () => {
     const item = { kind: "tab", title: "Cheap Flights to Kyoto、ホテル", subtitle: "to.example", similar: true, similarWords: ["Flights", "ホテル"] } as Item;
-    const { title, subtitle } = highlightRow(item, prepareQuery("trip to"));
+    const { title, subtitle } = highlightRow(item, prepareQuery("trip to"), true);
     assert.equal(mark(title), "Cheap [Flights] to Kyoto、[ホテル]");
     assert.deepEqual(subtitle, [{ text: "to.example", hit: false }]);
   });
@@ -142,7 +142,7 @@ describe("意味の近さで出したタブの行", () => {
 
 describe("highlightRow", () => {
   const row = (kind: Item["kind"], key = "key") => {
-    const { title, subtitle } = highlightRow({ kind, key, title: "git の行", subtitle: "github.com" } as Item, prepareQuery("git"));
+    const { title, subtitle } = highlightRow({ kind, key, title: "git の行", subtitle: "github.com" } as Item, prepareQuery("git"), true);
     return [mark(title), mark(subtitle)];
   };
 
@@ -155,5 +155,13 @@ describe("highlightRow", () => {
   it("入力した文字をそのまま入れた行は強調しない", () => {
     for (const kind of ["url", "search", "siteSearch", "spaceSave"] as const) assert.deepEqual(row(kind), ["git の行", "github.com"], kind);
     assert.deepEqual(row("tabGroup", "tabGroup:new"), ["git の行", "github.com"]);
+  });
+
+  it("設定でオフなら、どの当たり方の行も強調しない", () => {
+    const rows = [{ kind: "bookmark" }, { kind: "command", fuzzy: true }, { kind: "bookmark", fuzzy: true }, { kind: "tab", similarWords: ["git"] }];
+    for (const extra of rows) {
+      const item = { title: "git の行", subtitle: "github.com", ...extra } as Item;
+      assert.deepEqual(highlightRow(item, prepareQuery("git"), false), { title: [{ text: "git の行", hit: false }], subtitle: [{ text: "github.com", hit: false }] });
+    }
   });
 });

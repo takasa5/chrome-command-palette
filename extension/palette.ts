@@ -6,7 +6,7 @@ import { shownUrl } from "./tab-url.ts";
 import { t } from "./i18n.ts";
 import { findFavoriteTab, getFavorites, type Favorite } from "./favorites.ts";
 import { commandItem, flattenBookmarks, isSameOrigin, matchHistory, normalize, prepareQuery, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, sameSessions, stripUrl, withGroupTitles, withHistorySearchText, withSearchText, type FlatBookmark, type Item, type ItemKind, type ItemOf, type Scope, type SearchableHistory, type SearchableTab } from "./search.ts";
-import { highlightRow, type TextPart } from "./highlight.ts";
+import { getHighlightEnabled, highlightRow, type TextPart } from "./highlight.ts";
 import { addFuzzyPages, findFuzzyPages, fuzzyCandidates, type FuzzySources } from "./fuzzy.ts";
 import { loadDeviceTabs, sameDeviceTabs, type DeviceTab } from "./device-tabs.ts";
 import { mergeBufferedKeys } from "./overlay.ts";
@@ -112,6 +112,8 @@ let spaces: Space[] = [];
 let commandSettings: Record<string, boolean> = {};
 // 候補に出す種類の、オンかオフか（sources.ts）。
 let sourceSettings: Record<string, boolean> = {};
+// 入力に当たった部分に色を付ける設定（highlight.ts）。
+let highlightEnabled = true;
 // 意味の近いタブと履歴を出す設定と、最後に見つけたもの。
 // 打鍵ごとに行が消えて出るちらつきを防ぐため、次の結果が届くまで前のものを使う。
 let similarTabsEnabled = false;
@@ -196,13 +198,14 @@ function otherTabs() {
 // 設定画面で編集されたときに追いつけるよう、サイト内検索と一緒に読み直す。
 async function refreshScopes() {
   const settingKeys = COMMANDS.flatMap((command) => command.enabledBy ?? []);
-  [scopes, favorites, commandSettings, sourceSettings, spaces, similarTabsEnabled] = await Promise.all([
+  [scopes, favorites, commandSettings, sourceSettings, spaces, similarTabsEnabled, highlightEnabled] = await Promise.all([
     getEngines().then((engines) => engines.map((engine) => siteSearchScope(engine, t))),
     getFavorites(),
     chrome.storage.sync.get(settingKeys).then((stored) => withDefaults(stored, Object.fromEntries(settingKeys.map((key) => [key, true])))),
     getSourceSettings(),
     loadSpaces(),
     getSimilarTabsEnabled(),
+    getHighlightEnabled(),
   ]);
   // キーワードを打ち終える前に読み込んでおき、ヒントと同時に出せるようにする。
   scopes.forEach((scope) => scopeIcon(scope, scope.findVisitedPage));
@@ -368,7 +371,7 @@ function updateRow(row: Row, item: Item, index: number) {
   row.item = item;
   row.li.dataset.key = item.key;
   row.li.setAttribute("aria-selected", String(item.key === selectedKey));
-  const { title, subtitle } = highlightRow(item, resultsQuery);
+  const { title, subtitle } = highlightRow(item, resultsQuery, highlightEnabled);
   setParts(row.title, title);
   setParts(row.subtitle, subtitle);
   setText(row.kind, kindLabel(item));

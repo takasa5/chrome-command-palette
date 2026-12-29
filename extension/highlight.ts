@@ -1,8 +1,16 @@
-// 候補の行のうち、入力に当たった部分を探す。Chrome API に依存しない純粋関数だけを置く。
+// 候補の行のうち、入力に当たった部分を探す。探す処理は Chrome API に依存しない純粋関数にし、ほかには色を付けるかの設定の読み出しだけを置く。
 
 import { fuzzyRanges } from "./fuzzy.ts";
 import { findStem, katakanaToHiragana, normalize, unifyWidthAndCase, type Item, type Query } from "./search.ts";
+import { withDefaults } from "./settings.ts";
 import { findWordTypos, type Range } from "./typo.ts";
+
+// chrome.storage.sync のキーと既定値。
+const HIGHLIGHT_SETTINGS = { highlightMatches: true };
+
+export function getHighlightEnabled(): Promise<boolean> {
+  return chrome.storage.sync.get(HIGHLIGHT_SETTINGS).then((stored) => withDefaults(stored, HIGHLIGHT_SETTINGS).highlightMatches);
+}
 
 // 行の文字を、入力に当たった部分（hit）とそれ以外に分けたもの。つなげると元の文字になる。
 export interface TextPart {
@@ -96,10 +104,11 @@ function echoesQuery(item: Item) {
 }
 
 // 行のタイトルとその下の行を、強調する部分に分ける。query は prepareQuery で作ったもの。
+// enabled は設定でオンか。オフならどこも強調しない。
 // コマンドの説明は検索に使わないが、別名（ja など）と同じ語が入っていることが多く、当たった理由が分かるので一緒に強調する。
-export function highlightRow(item: Item, query: Query) {
+export function highlightRow(item: Item, query: Query, enabled: boolean) {
   const plain = (text: string) => [{ text, hit: false }];
-  if (echoesQuery(item)) return { title: plain(item.title), subtitle: plain(item.subtitle) };
+  if (!enabled || echoesQuery(item)) return { title: plain(item.title), subtitle: plain(item.subtitle) };
   if (item.fuzzy && item.kind === "command") return { title: highlightTypos(item.title, query), subtitle: highlightTypos(item.subtitle, query) };
   if (item.fuzzy) return highlightFuzzy(item, query);
   // 意味の近さはタイトルだけで決めている。
