@@ -25,6 +25,9 @@ interface ItemBase {
   byStem?: boolean;
   // 打ち間違いや略し打ちとして当たった行（ページは fuzzy.ts、コマンドは typoCommands）。ほかの候補の下に足す。
   fuzzy?: boolean;
+  // 入力の語ではなくタイトルの意味の近さで出した行（similar-tabs.ts）。similarWords は、タイトルのうち入力と意味の近い語。
+  similar?: boolean;
+  similarWords?: string[];
   // 履歴の訪問回数。同じ点数の候補を並べるときに使う。
   visitCount?: number;
 }
@@ -36,9 +39,7 @@ export type Item =
   | (ItemBase & { kind: "command"; command: Command })
   | (ItemBase & { kind: "favorite"; url: string; favorite: Favorite })
   | (ItemBase & { kind: "space"; space: Space })
-  // similar は、入力の語ではなくタイトルの意味の近さで出した行（similar-tabs.ts）。
-  // similarWords は、タイトルのうち入力と意味の近い語。
-  | (ItemBase & { kind: "tab"; tab: TabWithId; similar?: boolean; similarWords?: string[] })
+  | (ItemBase & { kind: "tab"; tab: TabWithId })
   | (ItemBase & { kind: "folder"; folder: FlatBookmark })
   | (ItemBase & { kind: "bookmark"; url: string; bookmarkId: string })
   | (ItemBase & { kind: "closedTab"; url: string; sessionId: string })
@@ -66,14 +67,14 @@ export interface Scope {
   search: (query: string) => Promise<Item[]>;
 }
 
-// 入力に当たったページがこれより少ないときだけ、あいまいに当たったページ（fuzzy.ts）と意味の近いタブ（similar-tabs.ts）を足す。
+// 入力に当たったページがこれより少ないときだけ、あいまいに当たったページ（fuzzy.ts）と意味の近いページ（similar-tabs.ts）を足す。
 const FEW_PAGES = 5;
 // 入力に当たったページとして数えない種類。コマンドは離れた文字でも当たるので、多くても探しているページとは限らない。
 const NOT_PAGES: ItemKind[] = ["command", "url", "search"];
 
 // 入力に直接当たったのではなく、当たったページが少ないので足した行か。
 export function isAdded(item: Item) {
-  return item.fuzzy === true || (item.kind === "tab" && item.similar === true);
+  return item.fuzzy === true || item.similar === true;
 }
 
 export function hasFewPages(results: Item[]) {

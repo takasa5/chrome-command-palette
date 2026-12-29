@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "vitest";
-import { embed, hashWord, normalizeText, parseModel, similarTabFinder, similarWords, splitWords } from "../extension/semantic.ts";
+import { embed, hashWord, normalizeText, parseModel, similarPageFinder, similarWords, splitWords } from "../extension/semantic.ts";
 import { packModel, type Word } from "../scripts/semantic/pack-model.ts";
 
 // 1 つの向き（axis）だけが違う 256 次元のベクトル。axis が同じ語は同じ意味になる。
@@ -117,34 +117,69 @@ const vectors: Record<string, Float32Array> = {
   境目: unit(0.25),
   少し遠い: unit(0.24),
 };
-const finder = (calls: string[] = []) =>
-  similarTabFinder({} as ReturnType<typeof parseModel>, (_, text) => {
-    calls.push(text);
-    return vectors[text];
-  }, (_, target, title) => [`${title}:${target[0]}`]);
-const found = (finds: ReturnType<ReturnType<typeof finder>>) => finds.map(({ id }) => id);
-const tabs = (...titles: string[]) => titles.map((title, i) => ({ id: i + 1, title }));
+const finder = (calls: string[] = [], minSimilarity = 0.25) => {
+  const find = similarPageFinder(
+    {} as ReturnType<typeof parseModel>,
+    minSimilarity,
+    (_, text) => {
+      calls.push(text);
+      return vectors[text] ?? unit(0);
+    },
+    (_, target, title) => [`${title}:${target[0]}`],
+  );
+  return (query: string, pages: { key: string; title: string }[], isCurrent = () => true, pause = async () => {}) => find(query, pages, isCurrent, pause);
+};
+const found = async (finds: ReturnType<ReturnType<typeof finder>>) => (await finds)?.map(({ key }) => key);
+const pages = (...titles: string[]) => titles.map((title, i) => ({ key: `tab:${i + 1}`, title }));
 
-test("意味の近いタブを、近い順に 3 件まで、タイトルの中の近い語と一緒に返す", () => {
-  assert.deepEqual(finder()("税金", tabs("給与明細", "住民税", "確定申告", "年末調整")), [
-    { id: 3, words: ["確定申告:1"] },
-    { id: 2, words: ["住民税:1"] },
-    { id: 4, words: ["年末調整:1"] },
+test("意味の近いページを、近い順に 3 件まで、タイトルの中の近い語と一緒に返す", async () => {
+  assert.deepEqual(await finder()("税金", pages("給与明細", "住民税", "確定申告", "年末調整")), [
+    { key: "tab:3", words: ["確定申告:1"] },
+    { key: "tab:2", words: ["住民税:1"] },
+    { key: "tab:4", words: ["年末調整:1"] },
   ]);
 });
 
-test("近さが 0.25 に満たないタブは返さない", () => {
-  assert.deepEqual(found(finder()("税金", tabs("少し遠い", "境目"))), [2]);
+test("近さが基準に満たないページは返さない", async () => {
+  assert.deepEqual(await found(finder()("税金", pages("少し遠い", "境目"))), ["tab:2"]);
+  assert.deepEqual(await found(finder([], 0.65)("税金", pages("給与明細", "年末調整"))), ["tab:2"]);
 });
 
-test("タイトルのベクトルは使い回し、なくなったタイトルの分は作り直す", () => {
+test("タイトルのベクトルは使い回し、なくなったタイトルの分は作り直す", async () => {
   const calls: string[] = [];
   const find = finder(calls);
-  find("税金", tabs("確定申告", "住民税"));
-  find("税金", tabs("確定申告"));
+  await find("税金", pages("確定申告", "住民税", "住民税"));
+  await find("税金", pages("確定申告"));
   assert.deepEqual(calls, ["確定申告", "住民税", "税金", "税金"]);
-  find("税金", tabs("確定申告", "住民税"));
+  await find("税金", pages("確定申告", "住民税"));
   assert.deepEqual(calls.slice(4), ["住民税", "税金"]);
+});
+
+test("ベクトルを 100 件作るごとに休み、作るものがなければ休まない", async () => {
+  const calls: string[] = [];
+  const paused: number[] = [];
+  const find = finder(calls);
+  const many = pages(...Array.from({ length: 200 }, (_, i) => `ページ ${i}`));
+  const pause = async () => void paused.push(calls.length);
+  await find("税金", many, () => true, pause);
+  assert.deepEqual(paused, [100, 200]);
+  await find("税金", many, () => true, pause);
+  assert.equal(paused.length, 2);
+});
+
+test("休んでいる間に入力が変わったら null を返し、作った分は次の検索で使う", async () => {
+  const calls: string[] = [];
+  const find = finder(calls);
+  const many = pages(...Array.from({ length: 150 }, (_, i) => `ページ ${i}`));
+  let current = true;
+  const pause = async () => {
+    await Promise.resolve();
+    current = false;
+  };
+  assert.equal(await find("税金", many, () => current, pause), null);
+  assert.equal(calls.length, 100);
+  await find("旅行", many);
+  assert.deepEqual(calls.slice(100), [...many.slice(100).map(({ title }) => title), "旅行"]);
 });
 
 // 256 個のうち same 個だけが vector(0) と同じ向きのベクトル。same が大きいほど vector(0) に近い。

@@ -6,22 +6,25 @@ import { failed, HOST_ORIGIN, launch, pressToClose, saveScreenshot } from "../su
 
 // 入力の「税金」はどのタイトルにも含まれないので、モデルが動いて初めて出る。
 const TITLE = "確定申告書等作成コーナー - 国税庁";
+// 開いて閉じ、履歴にだけ残すページ。
+const VISITED = "ふるさと納税の寄付の控除";
 
 describe("例ベース", () => {
-  describe("意味の近いタブ", () => {
+  describe("意味の近いタブと履歴", () => {
     let browser: Browser;
     let page: Page;
     before(async () => {
       browser = await launch();
       await browser.openPage(TITLE);
       await browser.openPage("子犬のしつけ方");
+      await (await browser.openPage(VISITED)).close();
     });
     after(() => browser.close());
     afterEach(async (t) => {
       if (failed(t)) await saveScreenshot(page, "example", t.name);
     });
 
-    const similarRow = (target: Page | Frame) => target.locator("#results li").filter({ has: target.locator(".kind", { hasText: "意味の近いタブ" }) });
+    const similarRow = (target: Page | Frame, kind = "意味の近いタブ") => target.locator("#results li").filter({ has: target.locator(".kind", { hasText: kind }) });
 
     test("入力の語を含まないタブが候補の下に出て、選ぶとそのタブへ移る", async () => {
       page = await browser.openPalette();
@@ -30,11 +33,23 @@ describe("例ベース", () => {
       assert.deepEqual(await similarRow(page).locator(".title").allTextContents(), [TITLE]);
       // 普段の候補が上に残り、最初に選ばれている行も変わらない。
       assert.equal(await page.locator("#results li").first().getAttribute("aria-selected"), "true");
-      assert.equal(await page.locator("#results li").last().locator(".title").textContent(), TITLE);
+      // 開いているタブと同じページは、履歴の行には出ない。
+      await similarRow(page, "意味の近い履歴").waitFor();
+      assert.deepEqual(await page.locator("#results li .title").allTextContents().then((titles) => titles.slice(-2)), [TITLE, VISITED]);
 
+      await page.keyboard.press("ArrowUp");
       await page.keyboard.press("ArrowUp");
       await pressToClose(page, "Enter");
       assert.equal((await browser.activeTab()).title, TITLE);
+    });
+
+    test("閉じて履歴にだけ残っているページを選ぶと、そのページを開く", async () => {
+      page = await browser.openPalette();
+      await page.keyboard.type("税金");
+      await similarRow(page, "意味の近い履歴").click();
+      await page.waitForURL((url) => url.protocol.startsWith("http"));
+      assert.equal(await page.title(), VISITED);
+      await page.close();
     });
 
     // ページに重ねたパレットは iframe の中で動くので、Worker とモデルを読めるかを別に確かめる。
@@ -53,7 +68,7 @@ describe("例ベース", () => {
       await page.goto(browser.extensionUrl("options.html"));
       // 図が描かれるのは、設定を読み終えたあと。その前に押すと、読んだ値で元に戻る。
       await page.locator(".similar-preview.on").waitFor();
-      await page.getByRole("switch", { name: "意味の近いタブも探す" }).click();
+      await page.getByRole("switch", { name: "意味の近いタブや履歴も探す" }).click();
       await page.locator('[data-saved="similar-tabs"]:not(:empty)').waitFor();
 
       page = await browser.openPalette();
@@ -61,6 +76,7 @@ describe("例ベース", () => {
       // オンなら 0.2 秒ほどで出る。
       await page.waitForTimeout(1500);
       assert.equal(await similarRow(page).count(), 0);
+      assert.equal(await similarRow(page, "意味の近い履歴").count(), 0);
     });
   });
 });

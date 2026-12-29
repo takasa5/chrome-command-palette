@@ -39,9 +39,9 @@
     "reason": "同じドメインどうしは次の比較で 1 を返し、V8 の安定ソートでは今の順のまま残る",
     "where": "extension/sort-tabs.ts:19:9 a.domain === b.domain -> false"
   },
-  "1imzssu5tkg": {
+  "1kc505rzu52": {
     "reason": "解決済みの Promise をもう一度解決しても何も起きないので、残しても結果は変わらない（メモリを空けるためだけに消す）",
-    "where": "extension/similar-tabs.ts:77:7 waiting.clear(); -> ;"
+    "where": "extension/similar-tabs.ts:94:7 waiting.clear(); -> ;"
   },
   "1nhsz2fq29s": {
     "reason": "空の text では indexOf も isSubsequence も当たらず、どちらでも 0 を返す（速さのための早期 return）",
@@ -54,6 +54,10 @@
   "1q2jpkgecju": {
     "reason": "?? の既定値は、どの文字列でも続く判定に当たらないので結果は変わらない",
     "where": "extension/quick-pick.ts:12:47 \"\" -> \"Stryker was here!\""
+  },
+  "1twvyelyyml": {
+    "reason": "全部のタイトルのベクトルを作ったあとに読むので、ないときの文言には届かない",
+    "where": "extension/semantic.ts:201:101 \"タイトルのベクトル\" -> \"\""
   },
   "1y5wzk2kqpb": {
     "reason": "同じドメインは直前の行で 0 を返しているので、< と <= は同じ",
@@ -71,10 +75,6 @@
     "reason": "比べる関数が正の値を返すと V8 のソートは今の順を保つので、足しても結果は変わらない",
     "where": "extension/usage.ts:64:42 a.index - b.index -> a.index + b.index"
   },
-  "26befm9k52f": {
-    "reason": "Worker は同じ番号に 2 度返事をしないので、残しても結果は変わらない（メモリを空けるためだけに消す）",
-    "where": "extension/similar-tabs.ts:72:7 waiting.delete(data.request); -> ;"
-  },
   "26z0mwi4zod": {
     "reason": "extra が空なら [...page, ...extra] は page と同じ点数になる（1 回だけ数えるための分岐）",
     "where": "extension/search.ts:245:17 extra.length > 0 -> extra.length >= 0"
@@ -90,6 +90,10 @@
   "2anxn33ru40": {
     "reason": "件数が上限以下なら、並べ替えて上限まで残しても全部残る",
     "where": "extension/usage.ts:48:7 keys.length <= maxEntries -> keys.length < maxEntries"
+  },
+  "2e80sdoyph3": {
+    "reason": "Worker は同じ番号に 2 度返事をしないので、残しても結果は変わらない（メモリを空けるためだけに消す）",
+    "where": "extension/similar-tabs.ts:89:7 waiting.delete(data.request); -> ;"
   },
   "3bpxeo5vvz": {
     "reason": "extra が空なら [...page, ...extra] は page と同じ点数になる（1 回だけ数えるための分岐）",

@@ -3,6 +3,8 @@
 // 辞書（semantic-model.bin）は scripts/semantic/build-model.ts で作る。約 50 万語を文字列のまま持つと
 // メモリを 200 MB ほど使うので、語はハッシュだけにし、数は 1 つ 2 ビットに縮めてある。
 
+import { present } from "./present.ts";
+
 const DIMENSIONS = 256;
 const VECTOR_BYTES = DIMENSIONS / 4;
 // 語ごとに、ハッシュ（4 + 2 バイト）、区切り方を決める点数、数の倍率、意味を表す数を持つ。
@@ -12,8 +14,12 @@ const MAX_WORD_LENGTH = 32;
 // 辞書にない文字の点数は、辞書の一番低い点数からこれだけ下げる（元のモデルの区切り方と同じ）。
 const UNKNOWN_PENALTY = 10;
 // これより近いタブだけを出す。日本語と英語の見本で、正しい候補を残しつつ、無関係な候補がほとんど出ない値にした。
-const MIN_SIMILARITY = 0.25;
+export const MIN_SIMILARITY = 0.25;
+// 履歴は件数が多く、無関係なページもたまたま近くなりやすいので、タブより厳しくする。
+export const MIN_HISTORY_SIMILARITY = 0.3;
 const MAX_SIMILAR = 3;
+// 続けて作るタイトルのベクトルの数。数十 ms で終わる。
+const CHUNK_SIZE = 100;
 
 export interface Model {
   // 語のハッシュ。小さい順に並び、ほかの配列も同じ順に並ぶ。
@@ -163,29 +169,39 @@ export function similarWords(model: Model, target: Float32Array, title: string):
   return words.filter(({ score }) => score >= Math.min(best, MIN_SIMILARITY)).map(({ text }) => text);
 }
 
-export interface TitledTab {
-  id: number;
+// 調べるページ。key は候補の行の key。
+export interface TitledPage {
+  key: string;
   title: string;
 }
 
-// 意味の近いタブと、そのタイトルのうち入力と意味の近い語。
-export interface SimilarTab {
-  id: number;
+// 意味の近いページと、そのタイトルのうち入力と意味の近い語。
+export interface SimilarPage {
+  key: string;
   words: string[];
 }
 
-// 意味の近いタブを、近い順に返す関数を作る。
+// 意味の近いページを、近い順に返す関数を作る。
 // タイトルのベクトルは打鍵ごとに作り直さないよう、次の検索まで持っておく。なくなったタイトルの分は捨てる。
-export function similarTabFinder(model: Model, embedText = embed, findWords = similarWords) {
-  let vectors = new Map<string, Float32Array>();
-  return (query: string, tabs: TitledTab[]): SimilarTab[] => {
-    vectors = new Map(tabs.map(({ title }) => [title, vectors.get(title) ?? embedText(model, title)]));
+// 履歴の数千件では、ベクトルを初めて作るのに 1 秒ほどかかる。小分けにして間に pause を挟み、
+// その間に入力が変わったら（isCurrent が false）、やめて null を返す。作った分は次の検索で使う。
+export function similarPageFinder(model: Model, minSimilarity: number, embedText = embed, findWords = similarWords) {
+  const vectors = new Map<string, Float32Array>();
+  return async (query: string, pages: TitledPage[], isCurrent: () => boolean, pause: () => Promise<unknown>): Promise<SimilarPage[] | null> => {
+    const titles = new Set(pages.map(({ title }) => title));
+    const missing = [...titles].filter((title) => !vectors.has(title));
+    for (let start = 0; start < missing.length; start += CHUNK_SIZE) {
+      for (const title of missing.slice(start, start + CHUNK_SIZE)) vectors.set(title, embedText(model, title));
+      await pause();
+      if (!isCurrent()) return null;
+    }
+    for (const title of vectors.keys()) if (!titles.has(title)) vectors.delete(title);
     const target = embedText(model, query);
-    return tabs
-      .map(({ id, title }) => ({ id, title, score: similarity(target, vectors.get(title) ?? target) }))
-      .filter(({ score }) => score >= MIN_SIMILARITY)
+    return pages
+      .map(({ key, title }) => ({ key, title, score: similarity(target, present(vectors.get(title), "タイトルのベクトル")) }))
+      .filter(({ score }) => score >= minSimilarity)
       .sort((a, b) => b.score - a.score)
       .slice(0, MAX_SIMILAR)
-      .map(({ id, title }) => ({ id, words: findWords(model, target, title) }));
+      .map(({ key, title }) => ({ key, words: findWords(model, target, title) }));
   };
 }

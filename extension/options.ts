@@ -105,7 +105,7 @@ function drawPins() {
   pinsPreview.classList.toggle("on", newWindowPins.checked);
 }
 
-// オフのときは、意味の近いタブの行を図から消す。
+// オフのときは、意味の近いページの行を図から消す。
 function drawSimilarTabs() {
   similarPreview.classList.toggle("on", similarTabs.checked);
 }
