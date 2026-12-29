@@ -295,6 +295,9 @@
   "sourcesLabel": {
     "message": "Show in palette results"
   },
+  "highlightLabel": {
+    "message": "Highlight matching text"
+  },
   "similarTabsLabel": {
     "message": "Find tabs by meaning"
   },

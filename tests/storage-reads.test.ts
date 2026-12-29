@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "vitest";
 import { recordChrome } from "./support/fakes.ts";
 import { defaultFavorites, getFavorites } from "../extension/favorites.ts";
+import { getHighlightEnabled } from "../extension/highlight.ts";
 import { isJapanese } from "../extension/i18n.ts";
 import { getEngines } from "../extension/site-search.ts";
 import { SOURCE_SETTINGS, getSourceSettings } from "../extension/sources.ts";
@@ -58,6 +59,13 @@ describe("既定値のある設定", () => {
     assert.equal(await getNewWindowPins(), false);
     recordChrome(storage({}));
     assert.equal(await getNewWindowPins(), true);
+  });
+
+  it("当たった部分に色を付けるかは保存した値を読み、なければ付ける", async () => {
+    recordChrome(storage({ highlightMatches: false }));
+    assert.equal(await getHighlightEnabled(), false);
+    recordChrome(storage({}));
+    assert.equal(await getHighlightEnabled(), true);
   });
 
   it("テーマは保存した値を読む", async () => {

@@ -711,6 +711,22 @@ body:has(> .options) {
   opacity: 0;
 }
 
+/* 当たった部分の色の図。オフにすると色が消える。行の文字は、色の違いが分かるよう普通の色にする。 */
+.highlight-preview .mini-hit {
+  color: var(--text);
+}
+
+.highlight-preview mark {
+  transition:
+    background 0.15s,
+    color 0.15s;
+}
+
+.highlight-preview:not(.on) mark {
+  background: none;
+  color: inherit;
+}
+
 /* 意味の近いタブの図。入力の下に、意味の近いタブが並ぶ。オフにすると消える。 */
 /* 行がほかの図より多いので、中身に高さを合わせる */
 .similar-preview {
@@ -726,6 +742,7 @@ body:has(> .options) {
 }
 
 /* お気に入りとサイト内検索の図。登録した最初の項目を、パレットの縮小版で見せる。 */
+.highlight-preview,
 .similar-preview,
 .favorites-preview,
 .site-search-preview {
