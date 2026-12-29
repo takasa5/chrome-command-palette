@@ -296,7 +296,7 @@
     "message": "パレットの候補に出すもの"
   },
   "highlightLabel": {
-    "message": "入力に当たった部分に色を付ける"
+    "message": "入力に当たった部分をハイライトする"
   },
   "similarTabsLabel": {
     "message": "意味の近いタブも探す"

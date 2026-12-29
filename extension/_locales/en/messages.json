@@ -296,7 +296,7 @@
     "message": "Show in palette results"
   },
   "highlightLabel": {
-    "message": "Highlight matching text"
+    "message": "Highlight the parts that match your input"
   },
   "similarTabsLabel": {
     "message": "Find tabs by meaning"
