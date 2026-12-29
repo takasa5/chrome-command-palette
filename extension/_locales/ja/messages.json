@@ -75,6 +75,9 @@
   "kindSimilarTab": {
     "message": "意味の近いタブ"
   },
+  "kindSimilarHistory": {
+    "message": "意味の近い履歴"
+  },
   "otherWindowHint": {
     "message": "Enter そのウィンドウへ / Shift+Enter $ACTION$",
     "placeholders": {
@@ -299,7 +302,7 @@
     "message": "入力に当たった部分をハイライトする"
   },
   "similarTabsLabel": {
-    "message": "意味の近いタブも探す"
+    "message": "意味の近いタブや履歴も探す"
   },
   "newWindowPinsLabel": {
     "message": "New Window で今のウィンドウのピンも開く"

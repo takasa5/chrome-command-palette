@@ -22,8 +22,7 @@ import { syncTheme } from "./theme.ts";
 import { USAGE_STORAGE_KEY, sortByUsage, usageKey, type Usage } from "./usage.ts";
 import { byId, errorMessage } from "./dom.ts";
 import { deleteSpace, loadSpaces, openSpace, spaceItems, type Space } from "./spaces.ts";
-import type { SimilarTab } from "./semantic.ts";
-import { addSimilarTabs, getSimilarTabsEnabled, similarCandidates, similarTabSearch } from "./similar-tabs.ts";
+import { addSimilarPages, getSimilarTabsEnabled, SIMILAR_KINDS, similarCandidates, similarPageSearch, type SimilarFound } from "./similar-tabs.ts";
 
 const DEBOUNCE_MS = 80;
 const RECENT_TAB_COUNT = 5;
@@ -115,12 +114,12 @@ let commandSettings: Record<string, boolean> = {};
 let sourceSettings: Record<string, boolean> = {};
 // 入力に当たった部分に色を付ける設定（highlight.ts）。
 let highlightEnabled = true;
-// 意味の近いタブを出す設定と、最後に見つけた意味の近いタブ。
+// 意味の近いタブと履歴を出す設定と、最後に見つけたもの。
 // 打鍵ごとに行が消えて出るちらつきを防ぐため、次の結果が届くまで前のものを使う。
 let similarTabsEnabled = false;
-let similarTabs: SimilarTab[] = [];
-const searchSimilarTabs = similarTabSearch(() => new Worker("semantic-worker.js", { type: "module" }));
-// 最後に見つけた、打ち間違いや略し打ちで当たったページの行の key。意味の近いタブと同じく、次の結果が出るまで前のものを使う。
+let similarPages: SimilarFound = { tabs: [], history: [] };
+const searchSimilarPages = similarPageSearch(() => new Worker("semantic-worker.js", { type: "module" }));
+// 最後に見つけた、打ち間違いや略し打ちで当たったページの行の key。意味の近いページと同じく、次の結果が出るまで前のものを使う。
 let fuzzyKeys: string[] = [];
 // パレットで候補を選んだ記録。よく選ぶ候補を上に出すのに使う。
 let usage: Usage = {};
@@ -283,9 +282,9 @@ function isOtherWindowTab(item: Item): item is ItemOf<"tab"> {
 }
 
 function kindLabel(item: Item) {
-  const similar = item.kind === "tab" && item.similar;
-  if (!isOtherWindowTab(item)) return t(similar ? "kindSimilarTab" : KIND_LABELS[item.kind]);
-  if (item.key !== selectedKey) return t(similar ? "kindSimilarTab" : "kindOtherWindowTab");
+  if (item.kind === "history" && item.similar) return t("kindSimilarHistory");
+  if (!isOtherWindowTab(item)) return t(item.similar ? "kindSimilarTab" : KIND_LABELS[item.kind]);
+  if (item.key !== selectedKey) return t(item.similar ? "kindSimilarTab" : "kindOtherWindowTab");
   return t("otherWindowHint", t(item.tab.pinned ? "otherWindowOpenHere" : "otherWindowMoveHere"));
 }
 
@@ -500,7 +499,7 @@ async function update({ keepSelection = false } = {}) {
   }
   if (!query.trim()) {
     fuzzyKeys = [];
-    similarTabs = [];
+    similarPages = { tabs: [], history: [] };
     results = emptyQueryResults();
     render();
     return;
@@ -532,7 +531,7 @@ async function update({ keepSelection = false } = {}) {
   }
   if (showsSource(sourceSettings, "history") && !(await updateHistory(query, seq))) return;
   if (!(await updateFuzzyPages(query, seq))) return;
-  await updateSimilarTabs(query, seq);
+  await updateSimilarPages(query, seq);
 }
 
 function cachedHistory(query: string) {
@@ -552,7 +551,7 @@ async function updateHistory(query: string, seq: number) {
   return true;
 }
 
-// 打ち間違いや略し打ちで探すページ。設定で出さない種類は含めない。
+// 打ち間違いや略し打ち、意味の近さで探すページ。設定で出さない種類は含めない。
 function fuzzySources(): FuzzySources {
   return {
     tabs: showsSource(sourceSettings, "tabs") ? otherTabs() : [],
@@ -578,18 +577,19 @@ async function updateFuzzyPages(query: string, seq: number) {
   return true;
 }
 
-function showsSimilarTabs() {
-  return similarTabsEnabled && showsSource(sourceSettings, "tabs");
-}
-
-// ほかの候補が出そろってから、少なければ意味の近いタブを探して下に足す。
-async function updateSimilarTabs(query: string, seq: number) {
-  if (!showsSimilarTabs()) return;
-  const found = await searchSimilarTabs(query, similarCandidates(results, otherTabs()));
-  if (seq !== searchSeq || JSON.stringify(found) === JSON.stringify(similarTabs)) return;
-  similarTabs = found;
-  results = rankLocal(query, cachedHistory(query));
-  render();
+// ほかの候補が出そろってから、少なければ意味の近いページを探して下に足す。
+// 履歴はタブより件数が多く、最初は時間がかかるので、タブを先に出す。
+async function updateSimilarPages(query: string, seq: number) {
+  if (!similarTabsEnabled) return;
+  const candidates = similarCandidates(results, fuzzySources());
+  for (const kind of SIMILAR_KINDS) {
+    const found = await searchSimilarPages(kind, query, candidates[kind]);
+    if (seq !== searchSeq) return;
+    if (JSON.stringify(found) === JSON.stringify(similarPages[kind])) continue;
+    similarPages = { ...similarPages, [kind]: found };
+    results = rankLocal(query, cachedHistory(query));
+    render();
+  }
 }
 
 // 手元にある候補で並べる。history は chrome.history.search の結果で、絞り込まずにそのまま足す。
@@ -609,7 +609,7 @@ function rankLocal(query: string, history: chrome.history.HistoryItem[] = []) {
     spaces: spaceItems(query, spaces, t),
   });
   const added = addFuzzyPages(ranked, fuzzySources(), fuzzyKeys);
-  return showsSimilarTabs() ? addSimilarTabs(added, otherTabs(), similarTabs) : added;
+  return similarTabsEnabled ? addSimilarPages(added, fuzzySources(), similarPages) : added;
 }
 
 // 読めなかったときは、検索の結果だけを出す。

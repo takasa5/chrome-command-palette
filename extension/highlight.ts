@@ -83,7 +83,7 @@ function highlightTypos(text: string, { tokens }: Query) {
   );
 }
 
-// 意味の近いタブのタイトルのうち、入力と意味の近い語。
+// 意味の近いページのタイトルのうち、入力と意味の近い語。
 function highlightWords(text: string, words: string[]) {
   const { unified, split } = unifyForHighlight(text);
   const hiragana = katakanaToHiragana(unified);
@@ -112,6 +112,6 @@ export function highlightRow(item: Item, query: Query, enabled: boolean) {
   if (item.fuzzy && item.kind === "command") return { title: highlightTypos(item.title, query), subtitle: highlightTypos(item.subtitle, query) };
   if (item.fuzzy) return highlightFuzzy(item, query);
   // 意味の近さはタイトルだけで決めている。
-  if (item.kind === "tab" && item.similarWords) return { title: highlightWords(item.title, item.similarWords), subtitle: plain(item.subtitle) };
+  if (item.similarWords) return { title: highlightWords(item.title, item.similarWords), subtitle: plain(item.subtitle) };
   return { title: highlightQuery(item.title, query), subtitle: highlightQuery(item.subtitle, query) };
 }

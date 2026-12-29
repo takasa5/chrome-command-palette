@@ -75,6 +75,9 @@
   "kindSimilarTab": {
     "message": "Similar Tab"
   },
+  "kindSimilarHistory": {
+    "message": "Similar History"
+  },
   "otherWindowHint": {
     "message": "Enter Go to Window / Shift+Enter $ACTION$",
     "placeholders": {
@@ -299,7 +302,7 @@
     "message": "Highlight the parts that match your input"
   },
   "similarTabsLabel": {
-    "message": "Find tabs by meaning"
+    "message": "Find tabs and history by meaning"
   },
   "newWindowPinsLabel": {
     "message": "New Window also opens the current window's pinned tabs"

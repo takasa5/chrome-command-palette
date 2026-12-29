@@ -55,7 +55,7 @@ Partner Center に入力する内容と、上げるファイルをまとめる�
 > 新しいタブを開くと、コマンドパレットが表示されます。キーボードだけで、ブラウザのよく使う操作をすばやく実行できます。
 >
 > ・開いているタブ、ブックマーク、閲覧履歴をまとめて検索し、Enter で移動
-> ・入力した言葉がタイトルになくても、意味の近いタブを表示（端末の中だけで調べます）
+> ・入力した言葉がタイトルになくても、意味の近いタブや履歴を表示（端末の中だけで調べます）
 > ・タブを閉じる、ピン留め、ミュート、別ウィンドウへ移動などのブラウザ操作を、英語でも日本語でも検索して実行
 > ・ブックマークをフォルダ名で絞り込み、フォルダの中へ入ってたどる
 > ・Gmail やカレンダーなどのお気に入りを別名でも呼び出し、開いているタブがあればそこへ移動
@@ -85,7 +85,7 @@ Partner Center に入力する内容と、上げるファイルをまとめる�
 > Open a new tab and the command palette appears. Run the browser actions you use most, right from the keyboard.
 >
 > • Search open tabs, bookmarks, and history in one place, and press Enter to jump there
-> • Find open tabs by meaning, even when the title doesn't contain your words (runs entirely on your device)
+> • Find open tabs and history by meaning, even when the title doesn't contain your words (runs entirely on your device)
 > • Find and run browser actions like closing, pinning, muting, or moving a tab to a new window
 > • Narrow bookmarks by folder name, and step into a folder to browse it
 > • Open Favorites like Gmail or Calendar by name or alias, and switch to the tab if it's already open

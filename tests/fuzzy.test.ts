@@ -163,6 +163,6 @@ describe("候補に足す", () => {
   it("足した行は、意味の近いタブを探すときに当たったページと数えないが、同じページは重ねて出さない", () => {
     const added = Array.from({ length: 5 }, (_, i) => ({ ...row("tab", `https://site${i}.test/`), fuzzy: true }));
     assert.ok(added.every(isAdded));
-    assert.deepEqual(similarCandidates(added, [tab(1, "a"), tab(9, "b")]).map(({ id }) => id), [9]);
+    assert.deepEqual(similarCandidates(added, { tabs: [tab(1, "a"), tab(9, "b")], history: [] }).tabs.map(({ key }) => key), ["tab:9"]);
   });
 });
