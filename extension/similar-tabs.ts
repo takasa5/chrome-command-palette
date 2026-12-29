@@ -36,7 +36,7 @@ export function similarCandidates(results: Item[], { tabs, history }: SimilarSou
     return true;
   };
   const tabRows = tabs.filter((tab) => tab.title).map(tabRow).filter(unseen);
-  const titles = new Set([...shown, ...tabRows].map((item) => item.title));
+  const titles = new Set([...shown, ...tabs].map(({ title }) => title));
   const historyRows = history.filter(hasUrl).filter((page) => page.title).map(historyRow).filter((row) => {
     if (titles.has(row.title) || !unseen(row)) return false;
     titles.add(row.title);

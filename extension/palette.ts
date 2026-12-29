@@ -578,8 +578,9 @@ async function updateFuzzyPages(query: string, seq: number) {
 // 履歴は件数が多く、最初は時間がかかるので、タブを先に出す。
 async function updateSimilarPages(query: string, seq: number) {
   if (!similarTabsEnabled) return;
+  const candidates = similarCandidates(results, fuzzySources());
   for (const kind of SIMILAR_KINDS) {
-    const found = await searchSimilarPages(kind, query, similarCandidates(results, fuzzySources())[kind]);
+    const found = await searchSimilarPages(kind, query, candidates[kind]);
     if (seq !== searchSeq) return;
     if (JSON.stringify(found) === JSON.stringify(similarPages[kind])) continue;
     similarPages = { ...similarPages, [kind]: found };

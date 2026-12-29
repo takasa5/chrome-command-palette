@@ -49,6 +49,11 @@ test("開いているタブと同じ URL かタイトルの履歴と、同じタ
   assert.deepEqual(candidateKeys([row("bookmark", "https://nara.example/", "Nara")], { tabs, history }), ["tab:1", "tab:2", "history:3"]);
 });
 
+test("別の名前のブックマークとして出ている開いたタブとも、同じタイトルの履歴は探さない", () => {
+  const from = { tabs: [tab(1, "Kyoto")], history: [page("1", "Kyoto")] };
+  assert.deepEqual(candidateKeys([row("bookmark", "https://tab1.example/", "My trip")], from), []);
+});
+
 test("前に足した意味の近いページは、候補に出ているページとみなさない", () => {
   const from = sources({ tabs: [1, 2, 3].map((id) => tab(id)), history: ["1", "2", "3"].map((id) => page(id)) });
   const keys = found({ tabs: similar("tab:1", "tab:2", "tab:3"), history: similar("history:1", "history:2", "history:3") });
