@@ -3,10 +3,6 @@
     "reason": "Fuse.js は includeScore を付けると必ず点数を返すので、点数がないときの文言には届かない",
     "where": "extension/fuzzy.ts:83:100 \"Fuse.js の点数\" -> \"\""
   },
-  "12yygt0z9xw": {
-    "reason": "URL の protocol は必ず : で終わり、: を 1 つしか含まないので $ の有無で結果は変わらない",
-    "where": "extension/site-search.ts:23:30 /^https?:$/ -> /^https?:/"
-  },
   "14qyplwlalc": {
     "reason": "1 文字の語は indexOf で当たらなければ部分列としても当たらない",
     "where": "extension/search.ts:197:56 token.length >= 2 -> true"
@@ -46,10 +42,6 @@
   "1imzssu5tkg": {
     "reason": "解決済みの Promise をもう一度解決しても何も起きないので、残しても結果は変わらない（メモリを空けるためだけに消す）",
     "where": "extension/similar-tabs.ts:77:7 waiting.clear(); -> ;"
-  },
-  "1klhcc5iav": {
-    "reason": "URL の protocol は必ず : で終わり、: を 1 つしか含まないので $ の有無で結果は変わらない",
-    "where": "extension/favorites.ts:36:32 /^https?:$/ -> /^https?:/"
   },
   "1nhsz2fq29s": {
     "reason": "空の text では indexOf も isSubsequence も当たらず、どちらでも 0 を返す（速さのための早期 return）",
@@ -106,10 +98,6 @@
   "5d2pwfjuxc": {
     "reason": "分けたあとに filter(Boolean) で空の語を除くので、trim と \\s+ の有無で結果は変わらない",
     "where": "extension/favorites.ts:48:38 /\\s+/ -> /\\s/"
-  },
-  "5mvr0rs5t2": {
-    "reason": "URL の protocol は必ず : で終わり、: を 1 つしか含まないので $ の有無で結果は変わらない",
-    "where": "extension/tab-groups.ts:19:8 /^https?:$/ -> /^https?:/"
   },
   "73uxwn5b0c": {
     "reason": "同じ URL のタブを見分ける番号は、増やしても減らしても重ならず、どのウィンドウでも同じ順に付くので結果は変わらない",

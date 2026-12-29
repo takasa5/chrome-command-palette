@@ -11,8 +11,7 @@
 
 `npm test` では画面の動作を確認できないので、UI を変えたら実際に拡張機能を読み込んで確認する。
 
-* `npm run build` のあと、Playwright の Chrome for Testing を、`--load-extension` と `--disable-extensions-except` に `build/extension/` を指定して起動する
-* パレットは `chrome-extension://<id>/palette.html?focus` を開く
+起動とパレットを開くのは、`npm run build` のあと、E2E の `launch()`（`e2e/support/browser.ts`）でできる。使い方は `pr-media` スキルの例にある。
 
 見た目や表示が変わる PR には、変更前と変更後の操作を撮った GIF を本文に貼る。打鍵ごとのちらつきのような描画の退行は静止画では分からないため。見た目を変えるつもりがない変更（検索の高速化など）でも、表示のタイミングが変わるなら付ける。手順は `pr-media` スキル（[.claude/skills/pr-media/SKILL.md](.claude/skills/pr-media/SKILL.md)）に従う。
 
@@ -26,7 +25,7 @@
 
 ## デモ GIF
 
-`docs/demo.gif`（英語）と `docs/demo.ja.gif`（日本語）は `scripts/demo` で `npm install` のあと `npm run record` で作り直せる。片方だけなら `npm run record:en` か `npm run record:ja`。Playwright の Chromium と ffmpeg が必要。
+`docs/demo.gif`（英語）と `docs/demo.ja.gif`（日本語）は `scripts/demo` で `npm install` のあと `npm run record` で作り直せる。片方だけなら `npm run record:en` か `npm run record:ja`。Playwright の Chromium と ffmpeg が必要。Linux では文字の形が変わるので、デモ GIF とストアの画像（`npm run store-assets`）は Mac で撮る。
 
 ## ストア公開
 
@@ -36,7 +35,7 @@
 
 * コミットメッセージは Conventional Commits 形式（`type: 件名`、`type(scope): 件名`）にする。type は英語の小文字（feat, fix, docs, refactor, test, chore, ci など）、件名と本文は日本語で書く。例: `fix: 履歴が空のときにクラッシュする問題を直す`
 * `main` へ直接 push しない。ブランチを切って PR を作る
-* PR を作ったら `gh pr merge --auto --merge` で auto-merge をオンにする。CI と merge-gate（`.github/merge-gate/`）が通ると GitHub がマージする
+* PR を作ったら `gh pr merge --auto --merge` で auto-merge をオンにする（クラウドのセッションでは `gh api -X PUT repos/{owner}/{repo}/pulls/<番号>/ccr/auto_merge -f merge_method=merge`）。CI と merge-gate（`.github/merge-gate/`）が通ると GitHub がマージする
 * merge-gate が「レビューをお願いします」と判定した PR は、ユーザーにそう伝えて承認を待つ。承認（merge-gate のコメントのチェックボックスか `/approve`）はユーザーがするもので、Claude はしない。`gh pr merge` で直接マージもしない
 * レビューのスレッドがすべて resolve されるまでマージされない（ブランチ保護）。merge-gate の判定にかかわらず、スレッドが付いたら指摘に対応する。スレッドの resolve はレビューした側がするもので、Claude はしない。手順は `pr-review` スキル（[.claude/skills/pr-review/SKILL.md](.claude/skills/pr-review/SKILL.md)）に従う
 
