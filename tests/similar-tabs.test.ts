@@ -54,6 +54,13 @@ test("別の名前のブックマークとして出ている開いたタブと�
   assert.deepEqual(candidateKeys([row("bookmark", "https://tab1.example/", "My trip")], from), []);
 });
 
+test("履歴は、除いたあとの先頭から 500 件まで探す", () => {
+  const history = [page("same", "Tab 1"), ...Array.from({ length: 501 }, (_, i) => page(String(i)))];
+  const keys = candidateKeys([], { tabs: [tab(1)], history });
+  assert.equal(keys.length, 501);
+  assert.deepEqual([keys[1], keys.at(-1)], ["history:0", "history:499"]);
+});
+
 test("前に足した意味の近いページは、候補に出ているページとみなさない", () => {
   const from = sources({ tabs: [1, 2, 3].map((id) => tab(id)), history: ["1", "2", "3"].map((id) => page(id)) });
   const keys = found({ tabs: similar("tab:1", "tab:2", "tab:3"), history: similar("history:1", "history:2", "history:3") });

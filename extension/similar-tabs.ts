@@ -18,6 +18,9 @@ export function getSimilarTabsEnabled(): Promise<boolean> {
 export const SIMILAR_KINDS = ["tabs", "history"] as const;
 export type SimilarKind = (typeof SIMILAR_KINDS)[number];
 
+// 意味の近さを調べる履歴の件数。増やすほど無関係なページが混ざり、目的のページが埋もれる。
+const MAX_HISTORY = 500;
+
 export interface SimilarSources {
   tabs: TabWithId[];
   history: chrome.history.HistoryItem[];
@@ -25,7 +28,7 @@ export interface SimilarSources {
 type SimilarRows = Record<SimilarKind, Item[]>;
 
 // 意味の近さを調べるページの行。もう候補に出ているページと、同じ URL の 2 つ目は除く。足さなくてよいときは空。
-// 履歴には URL だけが違う同じページが多いので、同じタイトルの 2 つ目も除く。
+// 履歴には URL だけが違う同じページが多いので、同じタイトルの 2 つ目も除く。残ったものを先頭（新しい順）から MAX_HISTORY 件まで調べる。
 export function similarCandidates(results: Item[], { tabs, history }: SimilarSources): SimilarRows {
   if (!hasFewPages(results)) return { tabs: [], history: [] };
   const shown = results.filter((item) => !item.similar);
@@ -41,7 +44,7 @@ export function similarCandidates(results: Item[], { tabs, history }: SimilarSou
     if (titles.has(row.title) || !unseen(row)) return false;
     titles.add(row.title);
     return true;
-  });
+  }).slice(0, MAX_HISTORY);
   return { tabs: tabRows, history: historyRows };
 }
 

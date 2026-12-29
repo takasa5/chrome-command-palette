@@ -575,7 +575,7 @@ async function updateFuzzyPages(query: string, seq: number) {
 }
 
 // ほかの候補が出そろってから、少なければ意味の近いページを探して下に足す。
-// 履歴は件数が多く、最初は時間がかかるので、タブを先に出す。
+// 履歴はタブより件数が多く、最初は時間がかかるので、タブを先に出す。
 async function updateSimilarPages(query: string, seq: number) {
   if (!similarTabsEnabled) return;
   const candidates = similarCandidates(results, fuzzySources());

@@ -18,7 +18,7 @@ export const MIN_SIMILARITY = 0.25;
 // 履歴は件数が多く、無関係なページもたまたま近くなりやすいので、タブより厳しくする。
 export const MIN_HISTORY_SIMILARITY = 0.3;
 const MAX_SIMILAR = 3;
-// 続けて作るタイトルのベクトルの数。数十 ms で終わる。
+// 続けて作るタイトルのベクトルの数。
 const CHUNK_SIZE = 100;
 
 export interface Model {
@@ -183,7 +183,7 @@ export interface SimilarPage {
 
 // 意味の近いページを、近い順に返す関数を作る。
 // タイトルのベクトルは打鍵ごとに作り直さないよう、次の検索まで持っておく。なくなったタイトルの分は捨てる。
-// 履歴の数千件では、ベクトルを初めて作るのに 1 秒ほどかかる。小分けにして間に pause を挟み、
+// ベクトルを初めて作るときは、100 件に数十 ms かかる。小分けにして間に pause を挟み、
 // その間に入力が変わったら（isCurrent が false）、やめて null を返す。作った分は次の検索で使う。
 export function similarPageFinder(model: Model, minSimilarity: number, embedText = embed, findWords = similarWords) {
   const vectors = new Map<string, Float32Array>();
