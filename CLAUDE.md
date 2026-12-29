@@ -31,6 +31,8 @@
 
 申請に使う zip、アイコン、スクリーンショット、ダッシュボードに入力する文面は [docs/store/listing.md](docs/store/listing.md)（Chrome ウェブストア）と [docs/store/edge.md](docs/store/edge.md)（Edge アドオン）にまとめてある。扱うデータが変わったら、`PRIVACY.md`（英語）と `PRIVACY.ja.md`（日本語）も直す。説明文を変えたら、`edge.md` の説明も揃える。
 
+ユーザーに見える機能を足す、変える、消す PR では、説明文と画像も同じ PR で直す。どこを直すかと画像の撮り方は `feature-docs` スキル（[.claude/skills/feature-docs/SKILL.md](.claude/skills/feature-docs/SKILL.md)）に従う。リリースするときは `release` スキル（[.claude/skills/release/SKILL.md](.claude/skills/release/SKILL.md)）に従う。
+
 ## Git
 
 * コミットメッセージは Conventional Commits 形式（`type: 件名`、`type(scope): 件名`）にする。type は英語の小文字（feat, fix, docs, refactor, test, chore, ci など）、件名と本文は日本語で書く。例: `fix: 履歴が空のときにクラッシュする問題を直す`
