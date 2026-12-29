@@ -40,7 +40,7 @@ await recordGif(palette, "after.gif", async () => {
 }, { width: 640 });
 ```
 
-* `npm run build` のあと、`node <シナリオ>.ts` で動かす。playwright-core の求める Chromium がない環境では、`E2E_EXECUTABLE_PATH` に入っている Chromium のパスを渡す
+* `npm run build` のあと、`node <シナリオ>.ts` で動かす。クラウドのセッションでは `E2E_EXECUTABLE_PATH=/opt/pw-browsers/chromium` を付ける
 * 変更前（`main` をビルドしたもの）と変更後で、同じシナリオを撮る
 * 変わったところを操作する。描き直しに関わる変更なら、1 文字ずつ間を空けて打つ（`delay`）
 * ライトとダークの片方だけに関わる変更ならそのテーマで、両方に関わるなら両方で撮る
