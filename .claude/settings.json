@@ -6,5 +6,18 @@
       "Bash(gh pr review */approve*)",
       "Bash(gh api */approve*)"
     ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/scripts/check/lint-edited.ts\""
+          }
+        ]
+      }
+    ]
   }
 }
