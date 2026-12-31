@@ -147,8 +147,8 @@ export type Command = {
   featured?: boolean;
   enabledBy?: string;
 } & (
-  | { needsTarget: true; needsGroupedTarget?: boolean; run: (ctx: TargetContext) => unknown }
-  | { needsTarget?: false; needsGroupedTarget?: undefined; run: (ctx: Context) => unknown }
+  | { needsTarget: true; needsGroupedTarget?: boolean; run: (ctx: TargetContext) => void | Promise<unknown> }
+  | { needsTarget?: false; needsGroupedTarget?: undefined; run: (ctx: Context) => void | Promise<unknown> }
 );
 
 export const COMMANDS: Command[] = [
