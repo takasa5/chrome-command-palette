@@ -372,6 +372,14 @@ test("検索に使う欄を先に正規化しておいても、順位と点数�
   }
 });
 
+test("URL の中の語に当たったタブやブックマークの点数は、タイトルの中の語に当たったときの 7 割になる", () => {
+  const byTitle = { id: "1", title: "Trip Kyoto", url: "https://travel.example/" };
+  const byUrl = { id: "2", title: "Travel guide", url: "https://travel.example/kyoto" };
+  const scores = (sources: Sources) => ranked("kyoto", sources).filter(([key]) => /^(tab|bookmark):/.test(String(key))).map(([key, , score]) => [key, score]);
+  assert.deepEqual(scores({ tabs: [fakeTab({ ...byTitle, id: 1 }), fakeTab({ ...byUrl, id: 2 })] }), [["tab:1", 60], ["tab:2", 42]]);
+  assert.deepEqual(scores({ bookmarks: flattenBookmarks([byTitle, byUrl].map(fakeBookmark)) }), [["bookmark:1", 60], ["bookmark:2", 42]]);
+});
+
 test("withGroupTitles は名前のあるグループに入ったタブにだけグループ名を付ける", () => {
   const tabs = [
     { id: 1, groupId: 10 },
