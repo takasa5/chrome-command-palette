@@ -38,9 +38,9 @@ const ctxClose = {
   selector: "CallExpression[callee.property.name='close'][callee.object.type='MemberExpression'][callee.object.property.name='ctx']",
   message: "launch() のブラウザは await using で受けるか browser.close() で閉じる（ctx.close() では一時フォルダが残る）",
 };
-const fixedWait = "決まった時間だけ待つと、遅い環境では出る前に数えて通ってしまう";
-const endlessWait = "期限のない繰り返しは、テスト全体の時間切れまで理由なく止まる";
-const e2eWait = "e2e/support/browser.ts の eventually（出るまで待つ）、assertAbsent（出ないことを確かめる）、tabsLoaded を使う";
+const fixedWait = "画面に何かが表示されないことを、決まった時間だけ待って確認すると、遅い環境では、バグで表示されるはずのものがまだ表示されていないうちに確認が終わり、バグがあるのにテストが通ってしまう";
+const endlessWait = "期限を決めずに待ち続けると、何を待っていたのか分からないまま、テスト全体の時間切れまで止まる";
+const e2eWait = "e2e/support/browser.ts の eventually（条件を満たすまで待つ）、assertAbsent（表示されないことを確認する）、tabsLoaded（タブの読み込みを待つ）を使う";
 const e2eWaits = [
   { selector: "CallExpression[callee.property.name='waitForTimeout']", message: `${fixedWait}。${e2eWait}` },
   { selector: "CallExpression[callee.name='setTimeout']", message: `${fixedWait}。${e2eWait}` },

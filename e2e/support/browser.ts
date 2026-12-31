@@ -185,24 +185,25 @@ export async function eventually<T>(check: () => Promise<T>, timeout = 5000): Pr
   }
 }
 
-// 同じブラウザで、出る側（機能が動いたとき）に出るまでにかかった時間。measureShown だけが作る。
-// 出ないことを確かめる assertAbsent はこれを必ず受け取るので、出る側を測らない否定の確認は書けない。
+// 機能が動いているときに、目的のものが画面に表示されるまでにかかった時間。measureShown だけが作る。
+// 表示されないことを確認する assertAbsent はこれを必ず受け取るので、先にこの時間を測らないと確認を書けない。
 declare const shown: unique symbol;
 export type Shown = number & { readonly [shown]: true };
 
-// show（出る側の操作と、出るのを待つところまで）にかかった時間を測る。
+// show（目的のものを表示させる操作をして、表示されるまで待つ処理）にかかった時間を測る。
 export async function measureShown(show: () => Promise<unknown>): Promise<Shown> {
   const started = Date.now();
   await show();
   return (Date.now() - started) as Shown;
 }
 
-// locators がどれも出ないことを確かめる。固定の時間では、遅い環境だと出る前に数えて通ってしまうので、
-// 出る側にかかった時間（shownIn）の 5 倍、少なくとも minimum ミリ秒待ってから数える。
-// 待って数える方式なので、出る側の 5 倍より遅れて出る壊れ方は見逃す。
+// locators がどれも画面に表示されないことを確認する。待つ時間を固定すると、遅い環境では、バグで表示されるはずのものが
+// まだ表示されていないうちに確認が終わり、バグがあるのにテストが通ってしまう。そこで、機能が動いているときに
+// 表示されるまでの時間（shownIn）の 5 倍、少なくとも minimum ミリ秒待ってから確認する。
+// それより遅れて表示されるバグは見逃す。
 export async function assertAbsent(locators: Locator[], shownIn: Shown, minimum = 1000) {
   await locators[0]?.page().waitForTimeout(Math.max(minimum, shownIn * 5));
-  for (const locator of locators) assert.equal(await locator.count(), 0, `出ないはずのものが出た: ${locator.toString()}`);
+  for (const locator of locators) assert.equal(await locator.count(), 0, `表示されないはずのものが表示された: ${locator.toString()}`);
 }
 
 // afterEach で、終わったテストが失敗したか。Node は t.passed を渡すが、@types/node の型にはまだない。

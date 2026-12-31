@@ -41,7 +41,7 @@ describe("例ベース", () => {
       return frame;
     }
 
-    // 起動していれば候補が出るので、新しいタブで候補が出るまでの時間より十分長く待っても出ないことを確かめる。
+    // パレットが動いていれば候補の行が表示される。新しいタブで候補の行が表示されるまでの時間より十分長く待っても、表示されないことを確認する。
     async function assertNotRunning(frame: Frame) {
       await assertAbsent([frame.locator("#results li")], startup);
     }

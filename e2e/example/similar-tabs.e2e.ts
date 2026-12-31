@@ -64,7 +64,7 @@ describe("例ベース", () => {
     });
 
     test("設定でオフにすると出ない", async () => {
-      // オンのときに出るまでの時間を測る。オフでは、それより十分長く待っても出ないことを確かめる。
+      // 設定がオンのときに、意味の近いタブの行が表示されるまでの時間を測る。オフのときは、それより十分長く待っても表示されないことを確認する。
       page = await browser.openPalette();
       const shownIn = await measureShown(async () => {
         await page.keyboard.type("税金");
