@@ -31,6 +31,11 @@ test("上限を超えては取り出さない。デバイスがないときは�
   assert.deepEqual(deviceTabs([{ deviceName: "x", sessions: [] } as unknown as chrome.sessions.Device]), []);
 });
 
+test("http と https はスキームが先頭にあるものだけを、大文字小文字を問わず残す", () => {
+  const tabs = deviceTabs([device("Pixel", "HTTPS://A.EXAMPLE/", "view-source:https://b.example/")]);
+  assert.deepEqual(tabs.map((tab) => tab.url), ["HTTPS://A.EXAMPLE/"]);
+});
+
 test("同じかどうかを順番も含めて比べる", () => {
   const a = deviceTabs([device("Pixel", "https://1.example/", "https://2.example/")]);
   assert.ok(sameDeviceTabs(a, [...a]));
@@ -40,6 +45,7 @@ test("同じかどうかを順番も含めて比べる", () => {
   // タイトルや端末の名前だけが変わっても描き直す
   assert.ok(!sameDeviceTabs(a, [{ ...a[0], title: "changed" }, a[1]]));
   assert.ok(!sameDeviceTabs(a, [{ ...a[0], deviceName: "iPhone" }, a[1]]));
+  assert.ok(!sameDeviceTabs(a, [{ ...a[0], url: "https://3.example/" }, a[1]]));
 });
 
 const remote = [{ deviceName: "Pixel", title: "Release notes", url: "https://remote.example/notes" }];
@@ -68,16 +74,3 @@ test("今のデバイスで開いている同じ URL は、他のデバイスの
   assert.ok(!results.some((r) => r.kind === "deviceTab"));
 });
 
-test("http と https はスキームが先頭にあるものだけを、大文字小文字を問わず残す", () => {
-  const tabs = deviceTabs([device("Pixel", "HTTPS://A.EXAMPLE/", "view-source:https://b.example/")]);
-  assert.deepEqual(tabs.map((tab) => tab.url), ["HTTPS://A.EXAMPLE/"]);
-});
-
-test("URL、タイトル、デバイス名のどれかが変われば同じとみなさない", () => {
-  const first = { deviceName: "Pixel", title: "A", url: "https://a.example/" };
-  const second = { deviceName: "Pixel", title: "B", url: "https://b.example/" };
-  const a = [first, second];
-  assert.ok(!sameDeviceTabs(a, [first, { ...second, url: "https://c.example/" }]));
-  assert.ok(!sameDeviceTabs(a, [first, { ...second, title: "C" }]));
-  assert.ok(!sameDeviceTabs(a, [first, { ...second, deviceName: "Mac" }]));
-});

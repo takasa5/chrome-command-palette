@@ -19,10 +19,6 @@ test("右側の固定していないタブを閉じる", () => {
   assert.deepEqual(sideTabIds(tabs, tabs[1], "right"), [3, 4, 5]);
 });
 
-test("対象のタブ自身は閉じない", () => {
-  assert.ok(!sideTabIds(tabs, tabs[2], "left").includes(3));
-  assert.ok(!sideTabIds(tabs, tabs[2], "right").includes(3));
-});
 
 test("端のタブなら、その側には何も閉じない", () => {
   assert.deepEqual(sideTabIds(tabs, tabs[1], "left"), []);

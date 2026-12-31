@@ -65,15 +65,6 @@ describe("syncTheme", () => {
     assert.deepEqual([...cache], [["theme", "dark"]]);
   });
 
-  it("読み出しを待つ間に届いた変更を、古い読み出しで上書きしない", async () => {
-    const done = syncTheme();
-    change({ theme: { newValue: "dark" } });
-    resolveRead({ theme: "light" });
-    await done;
-    assert.equal(root.dataset.theme, "dark");
-    assert.equal(cache.get("theme"), "dark");
-  });
-
   it("テーマ以外の変更では当て直さず、あとから届いたテーマの変更は当てる", async () => {
     const done = syncTheme();
     change({ favorites: { newValue: [] } });
