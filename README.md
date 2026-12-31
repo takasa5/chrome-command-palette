@@ -52,7 +52,7 @@ A Chrome extension that brings the feel of Arc's command palette to Chrome. Pres
 ### Also
 
 * **Japanese and English**: The UI follows the browser's language, in Japanese or English. Either way, you can search in English, Japanese, or hiragana
-* **Predicts what you type next**: Suggests the rest of your input in gray, like “travel” after “kyoto”, from the titles of your history, bookmarks, tabs, and more
+* **Predicts what you type next**: Predicts and shows the rest of your input from the titles of your history, bookmarks, tabs, and more
 * **Find pages by meaning**: Find open tabs and history with a similar meaning even when the title doesn't contain your words, like “travel” for a page of cheap flights
 * **Results your way**: Pages and commands you pick often in the palette rank higher. Typos and abbreviations also find commands, tabs, bookmarks, and history. Choose which kinds, such as tabs, bookmarks, or history, appear as results
 
