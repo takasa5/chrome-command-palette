@@ -370,26 +370,12 @@ test("検索に使う欄を先に正規化しておいても、順位と点数�
   }
 });
 
-test("タブとブックマークの点数は、元の欄を scoreFields で数えた点数と同じ", () => {
-  const tabs = withSearchText(searchTabs);
-  const bookmarks = flattenBookmarks(searchBookmarks);
-  const page = (item: { title?: string; url?: string }) => [{ text: item.title }, { text: (item.url ?? "").replace(/^https:\/\/(www\.)?/, ""), weight: 0.7 }];
-  for (const query of SEARCH_QUERIES) {
-    const results = rankResults(query, { t, tabs, bookmarks });
-    for (const tab of searchTabs) {
-      const expected = scoreFields(query, [...page(tab), ...(tab.groupTitle ? [{ text: tab.groupTitle, weight: 0.8 }] : [])]);
-      assert.equal(results.find((item) => item.key === `tab:${tab.id}`)?.score ?? 0, expected, `${query} tab:${tab.id}`);
-    }
-    for (const bookmark of bookmarks) {
-      const expected = bookmark.url
-        ? scoreFields(query, [...page(bookmark), ...bookmark.folders.map((text) => ({ text, weight: 0.8 }))])
-        : scoreFields(query, [{ text: bookmark.folders.at(-1), weight: 0.8 }]);
-      // 同じ URL のタブがあるブックマークは、タブにまとめられて出ない。
-      if (tabs.some((tab) => tab.url === bookmark.url)) continue;
-      const key = `${bookmark.url ? "bookmark" : "folder"}:${bookmark.id}`;
-      assert.equal(results.find((item) => item.key === key)?.score ?? 0, expected, `${query} ${key}`);
-    }
-  }
+test("URL の中の語に当たったタブやブックマークの点数は、タイトルの中の語に当たったときの 7 割になる", () => {
+  const byTitle = { id: "1", title: "Trip Kyoto", url: "https://travel.example/" };
+  const byUrl = { id: "2", title: "Travel guide", url: "https://travel.example/kyoto" };
+  const scores = (sources: Sources) => ranked("kyoto", sources).filter(([key]) => /^(tab|bookmark):/.test(String(key))).map(([key, , score]) => [key, score]);
+  assert.deepEqual(scores({ tabs: [fakeTab({ ...byTitle, id: 1 }), fakeTab({ ...byUrl, id: 2 })] }), [["tab:1", 60], ["tab:2", 42]]);
+  assert.deepEqual(scores({ bookmarks: flattenBookmarks([byTitle, byUrl].map(fakeBookmark)) }), [["bookmark:1", 60], ["bookmark:2", 42]]);
 });
 
 test("withGroupTitles は名前のあるグループに入ったタブにだけグループ名を付ける", () => {

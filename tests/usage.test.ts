@@ -117,14 +117,12 @@ test("選んでからしばらくたつと、効きが弱まって元の順に�
 });
 
 test("よく選ぶコマンドが上に出る", () => {
-  const reload = COMMANDS.find((command) => command.id === "reload");
   const usage = { "command:reload": { count: 3, lastUsed: NOW } };
   assert.equal(ofKind(rankCommands("", COMMANDS, { t, usage, now: NOW })[0], "command").command.id, "reload");
   assert.deepEqual(
     rankCommands("", COMMANDS, { t, now: NOW }).map((item) => ofKind(item, "command").command.id),
     COMMANDS.map((command) => command.id),
   );
-  assert.ok(reload);
 });
 
 test("フォルダの中でも、よく選ぶブックマークが上に出る", () => {
