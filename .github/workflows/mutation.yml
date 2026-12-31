@@ -62,9 +62,20 @@ jobs:
       - if: github.event_name == 'pull_request'
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-        run: npm run mutation -- --since "$BASE"
+        # shell: bash を書くと pipefail が付き、tee に流しても mutation の失敗がそのまま届く
+        shell: bash
+        run: npm run mutation -- --since "$BASE" | tee mutation.log
       - if: github.event_name != 'pull_request'
-        run: npm run mutation
+        shell: bash
+        run: npm run mutation | tee mutation.log
+      # 受け入れた変異の記録（mutator.accepted.json）のうち、テストが捕まえるようになったものと、
+      # コードが変わって変異がなくなったものを残さない。mutator は知らせるだけで失敗にしないので、ここで落とす
+      - name: 要らなくなった受け入れの記録がないか
+        run: |
+          if grep -A 50 -E "^accepted, but (detected now|the mutant no longer exists)" mutation.log; then
+            echo "::error::mutator.accepted.json から上の記録を消す（.claude/skills/mutation/SKILL.md）"
+            exit 1
+          fi
       # 生き残った変異は index.html で、ファイルごとにどこを変えても通ったか見られる（表示に unpkg から部品を読み込む）。
       # mutation.json は Stryker と同じ形式
       - uses: actions/upload-artifact@v7.0.2
