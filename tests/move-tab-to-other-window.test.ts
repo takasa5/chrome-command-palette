@@ -169,17 +169,18 @@ test("移し先が 2 つ以上なら一覧に入り、選んだウィンドウ�
   assert.deepEqual(left, [12]);
 });
 
-test("一覧を出している間に他のウィンドウが閉じられたら、そう知らせる行を出す", async () => {
+test("一覧を出している間に他のウィンドウが閉じられたら、そう知らせる行を出し、選んでも何もしない", async () => {
   const windows = [win(1, []), win(2, [tab(21, 0, "Mail")]), win(3, [tab(31, 0, "Docs")])];
-  const { state } = await run(windows, { id: 11 });
+  const { calls, ctx, state, left } = await run(windows, { id: 11 });
   windows.splice(1);
   const items = await state.scope!.search("");
   assert.deepEqual(
     items.map((item) => [item.key, item.title, item.subtitle]),
     [["window:none", "noOtherWindows", ""]],
   );
-  // 選んでも何もしない
-  runItem(items[0]).run(fakeContext({}));
+  await runItem(items[0]).run(ctx);
+  assert.deepEqual(calls(), []);
+  assert.deepEqual(left, []);
 });
 
 test("一覧の行は、名前のないウィンドウに代わりの名前を付け、サブタイトルにタブ数を出す", async () => {
