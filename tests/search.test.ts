@@ -4,7 +4,7 @@ import { translator } from "./support/i18n.ts";
 import { COMMANDS } from "../extension/commands.ts";
 import type { FlatBookmark, Item, Sources } from "../extension/search.ts";
 import { fakeBookmark, fakeGroup, fakeItem, fakeTab, fakeWindow } from "./support/fakes.ts";
-import { flattenBookmarks, isSameOrigin, matchHistory, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, sameSessions, scoreFields, toUrl, withGroupTitles, withHistorySearchText, withSearchText } from "../extension/search.ts";
+import { flattenBookmarks, isSameOrigin, matchHistory, normalize, rankCommands, rankFolderContents, rankResults, recentlyClosedTabs, removeResult, sameSessions, scoreFields, withGroupTitles, withHistorySearchText, withSearchText } from "../extension/search.ts";
 import { ofKind } from "./support/items.ts";
 import { spaceItems } from "../extension/spaces.ts";
 
@@ -12,8 +12,10 @@ const t = translator("ja");
 
 const top = (query: string, sources: Sources = {}) => rankResults(query, { t, commands: COMMANDS, ...sources })[0];
 
-test("normalize は全角・大文字・カタカナをそろえる", () => {
+test("normalize は全角・大文字・カタカナをそろえ、値がなければ空文字にする", () => {
   assert.equal(normalize(" ＮＥＷ シークレット "), "new しーくれっと");
+  assert.equal(normalize(undefined), "");
+  assert.equal(normalize(null), "");
 });
 
 test("直感的な単語でコマンドが先頭に来る", () => {
@@ -177,14 +179,6 @@ test("標準フォルダの名前では引けず、リンク自身に当たれ�
   assert.equal(rankResults("repo", { t, bookmarks }).find((r) => r.kind === "bookmark")?.subtitle, "github.com/a/b");
 });
 
-test("toUrl は URL らしい入力だけを変換する", () => {
-  assert.equal(toUrl("example.com/path"), "https://example.com/path");
-  assert.equal(toUrl("localhost:3000"), "http://localhost:3000");
-  assert.equal(toUrl("chrome://flags"), "chrome://flags");
-  assert.equal(toUrl("new window"), null);
-  assert.equal(toUrl("javascript:alert(1)"), null);
-});
-
 test("URL を入力すると開く項目が先頭に来る", () => {
   assert.equal(top("example.com").kind, "url");
 });
@@ -278,16 +272,20 @@ test("removeResult は選んでいない行を外しても選択を変えず、�
   assert.deepEqual(removeResult(results, "x", "b"), { results, selectedKey: "b" });
 });
 
-test("recentlyClosedTabs は閉じたタブを新しい順に取り出し、ウィンドウと除外するタブと重複した URL を外す", () => {
+test("recentlyClosedTabs は閉じたタブを新しい順に取り出し、ウィンドウ、除外するタブ、開き直す ID のない記録、重複した URL を外す", () => {
   const sessions = [
     { lastModified: 5, tab: fakeTab({ sessionId: "5", title: "A", url: "https://a.example/" }) },
     { lastModified: 4, window: fakeWindow({ sessionId: "4", tabs: [fakeTab({ sessionId: "41", url: "https://w.example/" })] }) },
     { lastModified: 3, tab: fakeTab({ sessionId: "3", title: "Palette", url: "chrome-extension://id/palette.html" }) },
+    // 開き直す ID のない記録
+    { lastModified: 3, tab: fakeTab({ title: "No session", url: "https://no-session.example/" }) },
     { lastModified: 2, tab: fakeTab({ sessionId: "2", title: "A (old)", url: "https://a.example/" }) },
     { lastModified: 1, tab: fakeTab({ sessionId: "1", title: "B", url: "https://b.example/" }) },
   ];
   const tabs = recentlyClosedTabs(sessions, (tab) => Boolean(tab.url?.startsWith("chrome-extension://")));
   assert.deepEqual(tabs.map((tab) => tab.sessionId), ["5", "1"]);
+  // 除外するタブを渡さなければ、パレットのタブも残す
+  assert.deepEqual(recentlyClosedTabs(sessions).map((tab) => tab.sessionId), ["5", "3", "1"]);
   assert.deepEqual(recentlyClosedTabs(undefined), []);
 });
 
@@ -409,6 +407,8 @@ test("withGroupTitles は名前のあるグループに入ったタブにだけ�
     withGroupTitles(tabs, groups).map((tab) => tab.groupTitle),
     ["仕事", undefined, undefined, undefined],
   );
+  // グループに入っていないタブは、作り直さずにそのまま返す
+  assert.equal(withGroupTitles(tabs, groups)[2], tabs[2]);
 });
 
 test("タブグループの名前でタブが引け、グループ名をサブタイトルに併記する", () => {

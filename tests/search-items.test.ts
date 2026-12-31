@@ -4,20 +4,13 @@ import { describe, it } from "vitest";
 import { translator } from "./support/i18n.ts";
 import { fakeBookmark, fakeTab } from "./support/fakes.ts";
 import type { Command } from "../extension/commands.ts";
-import { commandItem, flattenBookmarks, normalize, rankFolderContents, rankResults, recentlyClosedTabs, toUrl, withGroupTitles } from "../extension/search.ts";
+import { commandItem, flattenBookmarks, rankFolderContents, rankResults, withGroupTitles } from "../extension/search.ts";
 
 const t = translator("ja");
 const rows = (items: { kind: string; key: string; title: string; subtitle?: string }[]) => items.map(({ kind, key, title, subtitle }) => [kind, key, title, subtitle]);
 const withoutSearch = <T extends { kind: string }>(items: T[]) => items.filter((item) => item.kind !== "search");
 const link = (id: string, title: string, url: string) => fakeBookmark({ id, title, url });
 const folder = (id: string, title: string, children: chrome.bookmarks.BookmarkTreeNode[]) => fakeBookmark({ id, title, children });
-
-describe("正規化", () => {
-  it("値がなければ空文字にする", () => {
-    assert.equal(normalize(undefined), "");
-    assert.equal(normalize(null), "");
-  });
-});
 
 describe("候補の行", () => {
   it("コマンドの行はコマンドの ID をキーにし、ハイフンを _ にしたキーの説明を出す", () => {
@@ -99,36 +92,6 @@ describe("候補の選び方と並び", () => {
     const results = rankResults("docs", { t, history });
     assert.equal(results.length, 31);
     assert.equal(results.at(-1)!.kind, "search");
-  });
-});
-
-describe("URL として開ける入力", () => {
-  it("空白を含むものは URL にしない", () => {
-    assert.equal(toUrl("https://a.test/ b"), null);
-    assert.equal(toUrl("   "), null);
-  });
-});
-
-describe("最近閉じたタブ", () => {
-  it("ウィンドウごと閉じたもの、記録のないもの、同じ URL の古いものを外す", () => {
-    const sessions = [
-      { lastModified: 3, tab: fakeTab({ sessionId: "a", url: "https://a.test/" }) },
-      { lastModified: 2, window: { sessionId: "w" } },
-      { lastModified: 2, tab: fakeTab({ url: "https://no-session.test/" }) },
-      { lastModified: 1, tab: fakeTab({ sessionId: "b", url: "https://a.test/" }) },
-      { lastModified: 1, tab: fakeTab({ sessionId: "c", url: "https://c.test/" }) },
-    ] as chrome.sessions.Session[];
-    assert.deepEqual(
-      recentlyClosedTabs(sessions).map((tab) => tab.sessionId),
-      ["a", "c"],
-    );
-  });
-});
-
-describe("タブグループの名前", () => {
-  it("グループに入っていないタブはそのまま返す", () => {
-    const tab = fakeTab({ id: 1, groupId: -1 });
-    assert.equal(withGroupTitles([tab], [{ id: 5, title: "Work" } as chrome.tabGroups.TabGroup])[0], tab);
   });
 });
 

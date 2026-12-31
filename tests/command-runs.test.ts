@@ -228,10 +228,14 @@ describe("タブを並べる、ブックマークする", () => {
 });
 
 describe("ウィンドウを開く、大きさを変える", () => {
-  it("New Window はピンを 1 つずつ順に開いてからパレットを閉じる", async () => {
-    const windowTabs = [tab(1, { url: "https://a.test/x", pinned: true }), tab(2, { url: "https://b.test/y", pinned: true })];
-    const { calls, left } = await run("new-window", { "storage.sync.get": () => ({}), "windows.create": () => ({ id: 2 }) }, { windowTabs });
-    assert.deepEqual(calls.slice(-2), [
+  const newWindow = (windowTabs: chrome.tabs.Tab[], stored = {}) => run("new-window", { "storage.sync.get": () => stored, "windows.create": () => ({ id: 2 }) }, { windowTabs });
+
+  it("New Window は今のウィンドウのピンだけをオリジンで 1 つずつ順に開き、新しいタブを選択したままパレットを閉じる", async () => {
+    const windowTabs = [tab(1, { url: "https://a.test/watch?v=1", pinned: true }), tab(2, { url: "https://b.test/page", pinned: true }), tab(3, { url: "https://c.test/" })];
+    const { calls, left } = await newWindow(windowTabs);
+    assert.deepEqual(calls, [
+      ["storage.sync.get", "newWindowPins"],
+      ["windows.create"],
       ["tabs.create", { windowId: 2, url: "https://a.test", pinned: true, active: false }],
       ["tabs.create", { windowId: 2, url: "https://b.test", pinned: true, active: false }],
     ]);
@@ -239,10 +243,38 @@ describe("ウィンドウを開く、大きさを変える", () => {
     assert.deepEqual(left, [undefined]);
   });
 
-  it("Toggle Fullscreen は切り替え終えてからパレットを閉じる", async () => {
-    const { calls, left } = await run("fullscreen", { "windows.get": () => ({ id: 1, state: "normal" }) });
-    assert.deepEqual(calls.at(-1), ["windows.update", 1, { state: "fullscreen" }]);
+  it("New Window はオリジンを持たないピンをそのままの URL で開き、ピンがなければタブを足さない", async () => {
+    let { calls } = await newWindow([tab(1, { url: "file:///tmp/a.html", pinned: true })]);
+    assert.deepEqual(calls.at(-1), ["tabs.create", { windowId: 2, url: "file:///tmp/a.html", pinned: true, active: false }]);
+    ({ calls } = await newWindow([tab(1, { url: "https://c.test/" })]));
+    assert.deepEqual(calls.at(-1), ["windows.create"]);
+  });
+
+  it("New Window は設定がオフならピンを開かずにウィンドウだけ開く", async () => {
+    const { calls, left } = await newWindow([tab(1, { url: "https://a.test/", pinned: true })], { newWindowPins: false });
+    assert.deepEqual(calls.at(-1), ["windows.create"]);
     assert.deepEqual(left, [undefined]);
+  });
+
+  for (const [id, state] of [
+    ["fullscreen", "fullscreen"],
+    ["maximize", "maximized"],
+  ]) {
+    it(`${id} は通常のウィンドウを ${state} にし、切り替え終えてからパレットを閉じる`, async () => {
+      const { calls, left } = await run(id, { "windows.get": () => ({ id: 1, state: "normal" }) });
+      assert.deepEqual(calls, [["windows.get", 1], ["windows.update", 1, { state }]]);
+      assert.deepEqual(left, [undefined]);
+    });
+
+    it(`${id} は ${state} のウィンドウを通常に戻す`, async () => {
+      const { calls } = await run(id, { "windows.get": () => ({ id: 1, state }) });
+      assert.deepEqual(calls.at(-1), ["windows.update", 1, { state: "normal" }]);
+    });
+  }
+
+  it("fullscreen は最大化したウィンドウをフルスクリーンにする", async () => {
+    const { calls } = await run("fullscreen", { "windows.get": () => ({ id: 1, state: "maximized" }) });
+    assert.deepEqual(calls.at(-1), ["windows.update", 1, { state: "fullscreen" }]);
   });
 });
 

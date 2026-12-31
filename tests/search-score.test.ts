@@ -65,8 +65,18 @@ describe("stripUrl", () => {
 });
 
 describe("toUrl の境目", () => {
-  it("前後の空白は外す", () => {
+  it("URL らしい入力だけを変換する", () => {
+    assert.equal(toUrl("example.com/path"), "https://example.com/path");
+    assert.equal(toUrl("localhost:3000"), "http://localhost:3000");
+    assert.equal(toUrl("chrome://flags"), "chrome://flags");
+    assert.equal(toUrl("new window"), null);
+    assert.equal(toUrl("javascript:alert(1)"), null);
+  });
+
+  it("前後の空白は外し、途中に空白があれば URL にしない", () => {
     assert.equal(toUrl(" example.com "), "https://example.com");
+    assert.equal(toUrl("https://a.test/ b"), null);
+    assert.equal(toUrl("   "), null);
   });
 
   it("スキームは大文字でもよいが、先頭になければ URL にしない", () => {

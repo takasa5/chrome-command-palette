@@ -25,11 +25,6 @@ type PartialContext = Partial<Omit<Context, "self" | "windowTabs" | "target" | "
 };
 export const fakeContext = (ctx: PartialContext) => ctx as Context & { target: TabWithId };
 
-// テストで使う chrome の API だけを持つ偽の chrome を置く。
-export function setChrome(api: object) {
-  globalThis.chrome = api as typeof chrome;
-}
-
 // 呼んだ API と引数を順に記録する偽の chrome を置く。responses に "tabs.query" のような名前で返す値を作る関数を書く。
 // 書いていない API は undefined を返す。chrome.i18n.getMessage は、指定がなければキーと置き換える値を「key(a,b)」の形で返す。
 // 本物と同じく、同期の API（i18n.getMessage、runtime.getURL、イベントの addListener）以外は次のタスクで解決する Promise を返す。
@@ -63,7 +58,7 @@ export function recordChrome(responses: Record<string, (...args: never[]) => unk
         );
       },
     });
-  setChrome(api([]) as object);
+  globalThis.chrome = api([]) as typeof chrome;
   // deepEqual で比べられるよう、pending と overlapped は数えないプロパティにする
   return Object.defineProperties(calls, { pending: { value: () => pending }, overlapped: { value: () => overlapped } }) as ChromeCall[] & {
     pending: () => number;

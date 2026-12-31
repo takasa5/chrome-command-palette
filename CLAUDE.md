@@ -23,6 +23,12 @@
 
 `npm run mutation`（CI の `mutation` ジョブ、main の必須チェック）で、単体テストがコードの変更に気づけるかを測る。スコアが 99% を下回ると失敗し、マージされない。失敗したとき、生き残った変異を減らすとき、計測から外すものを変えるときは、`mutation` スキル（[.claude/skills/mutation/SKILL.md](.claude/skills/mutation/SKILL.md)）に従う。
 
+## テストの書き方の決まり
+
+テストの悪い傾向（別の理由で落ちて通る、何も確かめていない など）は `eslint.config.ts` のルールで止めている。止めた書き方をどうしても使うときは、理由つきの `eslint-disable` を書く。例外を増やす PR と、守りの設定（`eslint.config.ts`、`eslint-rules/`、ミューテーションテストの設定と受け入れた変異、`tests/support/` など）を変える PR は、merge-gate が人間に回す。
+
+* ok と reason を返す判定は、`tests/support/judged.ts` の `accepted` と `rejected` で落ちた理由まで確かめる
+
 ## デモ GIF
 
 `docs/demo.gif`（英語）と `docs/demo.ja.gif`（日本語）は `scripts/demo` で `npm install` のあと `npm run record` で作り直せる。片方だけなら `npm run record:en` か `npm run record:ja`。Playwright の Chromium と ffmpeg が必要。Linux では文字の形が変わるので、デモ GIF とストアの画像（`npm run store-assets`）は Mac で撮る。

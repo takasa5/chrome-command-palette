@@ -46,6 +46,12 @@ const e2eWaits = [
   { selector: "ForStatement[test=null]", message: `期限なしに繰り返さない。${e2eWait}` },
   { selector: "WhileStatement:has(AwaitExpression), DoWhileStatement:has(AwaitExpression)", message: `待ちながら繰り返さない。${e2eWait}` },
 ];
+// テストの悪い傾向を止める書き方の決まり（tests/support の共通部品は外す）。
+// ok と reason を返す判定は、ok だけを見ると別の理由で落ちても通ってしまう
+const judgedOk = {
+  selector: "MemberExpression[computed=false][property.name='ok']:not([object.name='assert'])",
+  message: "判定の .ok を直接読まず、tests/support/judged.ts の accepted か rejected(result, 理由) で落ちた理由まで確かめる",
+};
 
 export default [
   {
@@ -106,6 +112,11 @@ export default [
     // E2E のテストでは、決まった時間だけ待ったり、期限なしに繰り返したりしない。待つのは e2e/support/browser.ts の部品だけにする
     files: ["e2e/**/*.e2e.ts"],
     rules: { "no-restricted-syntax": ["error", ctxClose, ...e2eWaits] },
+  },
+  {
+    files: ["tests/**/*.ts"],
+    ignores: ["tests/support/**"],
+    rules: { "no-restricted-syntax": ["error", judgedOk] },
   },
   {
     // chrome.storage を読んでから書く処理は background.ts の 1 か所にまとめて順番に実行する
