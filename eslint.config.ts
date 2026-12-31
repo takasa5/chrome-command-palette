@@ -34,6 +34,20 @@ const doubleCast = {
   message: "as unknown as で型を決めつけず、型ガードか実行時の確認（present.ts、ids.ts など）で絞る",
 };
 
+// launch() で起動したブラウザを browser.ctx.close() で閉じると、一時フォルダ（プロフィールと拡張機能のコピー）が残る
+const ctxClose = {
+  selector: "CallExpression[callee.property.name='close'][callee.object.type='MemberExpression'][callee.object.property.name='ctx']",
+  message: "launch() のブラウザは await using で受けるか browser.close() で閉じる（ctx.close() では一時フォルダが残る）",
+};
+const fixedWait = "画面に何かが表示されないことを、決まった時間だけ待って確認すると、遅い環境では、バグで表示されるはずのものがまだ表示されていないうちに確認が終わり、バグがあるのにテストが通ってしまう";
+const endlessWait = "期限を決めずに待ち続けると、何を待っていたのか分からないまま、テスト全体の時間切れまで止まる";
+const e2eWait = "e2e/support/browser.ts の eventually（条件を満たすまで待つ）、assertAbsent（表示されないことを確認する）、tabsLoaded（タブの読み込みを待つ）を使う";
+const e2eWaits = [
+  { selector: "CallExpression[callee.property.name='waitForTimeout']", message: `${fixedWait}。${e2eWait}` },
+  { selector: "CallExpression[callee.name='setTimeout']", message: `${fixedWait}。${e2eWait}` },
+  { selector: "ForStatement[test=null]", message: `${endlessWait}。${e2eWait}` },
+  { selector: "WhileStatement:has(AwaitExpression), DoWhileStatement:has(AwaitExpression)", message: `${endlessWait}。${e2eWait}` },
+];
 // テストの悪い傾向を止める書き方の決まり（tests/support の共通部品は外す）。
 // ok と reason を返す判定は、ok だけを見ると別の理由で落ちても通ってしまう
 const judgedOk = {
@@ -99,14 +113,13 @@ export default [
     files: ["e2e/**/*.ts", "scripts/**/*.ts"],
     ignores: ["e2e/support/browser.ts"],
     rules: {
-      "no-restricted-syntax": [
-        "error",
-        {
-          selector: "CallExpression[callee.property.name='close'][callee.object.type='MemberExpression'][callee.object.property.name='ctx']",
-          message: "launch() のブラウザは await using で受けるか browser.close() で閉じる（ctx.close() では一時フォルダが残る）",
-        },
-      ],
+      "no-restricted-syntax": ["error", ctxClose],
     },
+  },
+  {
+    // E2E のテストでは、決まった時間だけ待ったり、期限なしに繰り返したりしない。待つのは e2e/support/browser.ts の部品だけにする
+    files: ["e2e/**/*.e2e.ts"],
+    rules: { "no-restricted-syntax": ["error", ctxClose, ...e2eWaits] },
   },
   {
     files: ["tests/**/*.ts"],

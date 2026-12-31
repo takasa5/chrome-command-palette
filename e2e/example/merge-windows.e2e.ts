@@ -34,10 +34,10 @@ describe("例ベース", () => {
         await chrome.tabs.create({ windowId: other.id, url: urls.plain });
         const groupId = await chrome.tabs.group({ tabIds: [g1.id!, g2.id!], createProperties: { windowId: other.id } });
         await chrome.tabGroups.update(groupId, { title: "Work" });
-        // 比べる URL が入るまで待つ。
-        while ((await chrome.tabs.query({})).some((tab) => !tab.url)) await new Promise((resolve) => setTimeout(resolve, 50));
         return self.id;
       }, urls);
+      // 比べる URL が入るまで待つ。
+      await browser.tabsLoaded();
 
       page = await browser.openPalette(selfWindowId);
       await page.keyboard.type("merge all windows");
