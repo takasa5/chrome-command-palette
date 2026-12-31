@@ -320,10 +320,13 @@ test("dependabotBump: uses: の付け替え以外の変更があると人間", (
   ];
   for (const patch of patches) {
     const files = [file(".github/workflows/test.yml", { patch }), file(".github/workflows/actions.lock", { patch: lockPatch("v4.4.0", "v4.5.0") })];
-    assert.equal(bump(files)!.ok, false, patch);
+    assert.deepEqual(bump(files), { ok: false, reason: "dependabot の PR だが、.github/workflows/test.yml に `uses:` の付け替え以外の変更がある" }, patch);
   }
   const lock = lockPatch("v4.4.0", "v4.5.0").replace("commit: 'sha1-2", "commit: 'main-2");
-  assert.equal(bump([file(".github/workflows/actions.lock", { patch: lock })])!.ok, false);
+  assert.deepEqual(bump([file(".github/workflows/actions.lock", { patch: lock })]), {
+    ok: false,
+    reason: "dependabot の PR だが、.github/workflows/actions.lock に `uses:` の付け替え以外の変更がある",
+  });
 });
 
 test("dependabotBump: 別の action に差し替えると人間", () => {
@@ -334,11 +337,16 @@ test("dependabotBump: 別の action に差し替えると人間", () => {
 });
 
 test("dependabotBump: ワークフローと actions.lock 以外のファイルや、差分のないファイルは人間", () => {
-  assert.equal(bump([...bumpFiles("v4.4.0", "v4.5.0"), file("package.json", { patch: "" })])!.ok, false);
-  assert.equal(bump([file(".github/merge-gate/gate.ts", { patch: workflowPatch("v4.4.0", "v4.5.0") })])!.ok, false);
-  assert.equal(bump([file(".github/workflows/test.yml")])!.ok, false);
-  assert.equal(bump([file(".github/workflows/new.yml", { status: "added", patch: workflowPatch("v4.4.0", "v4.5.0") })])!.ok, false);
-  assert.equal(bump([])!.ok, false);
+  const reason = (files: PrFile[]) => {
+    const result = bump(files)!;
+    assert.equal(result.ok, false);
+    return result.reason;
+  };
+  assert.match(reason([...bumpFiles("v4.4.0", "v4.5.0"), file("package.json", { patch: "" })]), /package\.json と package-lock\.json の片方だけが変わる/);
+  assert.match(reason([file(".github/merge-gate/gate.ts", { patch: workflowPatch("v4.4.0", "v4.5.0") })]), /\.github\/merge-gate\/gate\.ts は依存の更新で自動で通すファイルではない/);
+  assert.match(reason([file(".github/workflows/test.yml")]), /\.github\/workflows\/test\.yml の差分を読めない/);
+  assert.match(reason([file(".github/workflows/new.yml", { status: "added", patch: workflowPatch("v4.4.0", "v4.5.0") })]), /\.github\/workflows\/new\.yml が added になっている/);
+  assert.match(reason([]), /変わったファイルがない/);
 });
 
 test("decide: dependabot のマイナー更新は、パスで人間でも success", () => {
@@ -447,17 +455,23 @@ test("dependabotBump: npm のメジャー更新と、0.x のマイナー更新�
 });
 
 test("dependabotBump: lockfile の中身があやしいと人間", () => {
-  const ng = (others: Record<string, [string, Record<string, unknown>?]>) => npmBump("eslint", "10.16.0", "10.17.0", { others }).ok;
+  // 落ちた理由まで見る。ok だけを見ると、ほかの理由で落ちても通ってしまう
+  const ng = (others: Record<string, [string, Record<string, unknown>?]>) => {
+    const result = npmBump("eslint", "10.16.0", "10.17.0", { others });
+    assert.equal(result.ok, false);
+    return result.reason;
+  };
+  const notRegistry = /node_modules\/evil が npm のレジストリの evil の tarball を指していない/;
   // install スクリプトがある
-  assert.equal(ng({ evil: ["1.0.0", { hasInstallScript: true }] }), false);
+  assert.match(ng({ evil: ["1.0.0", { hasInstallScript: true }] }), /node_modules\/evil に install スクリプトがある/);
   // 別のレジストリから取る
-  assert.equal(ng({ evil: ["1.0.0", { resolved: "https://evil.example.org/evil-1.0.0.tgz" }] }), false);
+  assert.match(ng({ evil: ["1.0.0", { resolved: "https://evil.example.org/evil-1.0.0.tgz" }] }), notRegistry);
   // 別のパッケージの tarball を指す
-  assert.equal(ng({ evil: ["1.0.0", { resolved: tarball("other", "1.0.0") }] }), false);
+  assert.match(ng({ evil: ["1.0.0", { resolved: tarball("other", "1.0.0") }] }), notRegistry);
   // git やローカルのパッケージ
-  assert.equal(ng({ evil: ["1.0.0", { link: true }] }), false);
+  assert.match(ng({ evil: ["1.0.0", { link: true }] }), notRegistry);
   // 別名で入れる
-  assert.equal(ng({ evil: ["1.0.0", { name: "other" }] }), false);
+  assert.match(ng({ evil: ["1.0.0", { name: "other" }] }), notRegistry);
   // 版を変えずに中身を差し替える
   const base = lock({ eslint: "10.16.0" }, { eslint: ["10.16.0"], dep: ["1.0.0"] });
   const head = lock({ eslint: "10.17.0" }, { eslint: ["10.17.0"], dep: ["1.0.0", { integrity: `sha512-${"b".repeat(86)}==` }] });
@@ -495,11 +509,17 @@ test("dependabotBump: package.json の付け替え以外の変更や、devDepend
 
 test("dependabotBump: npm の片方のファイルだけや、対象外のディレクトリは人間", () => {
   const [pkg, lockFile] = npmFiles("playwright-core", "1.65.1", "1.65.2");
-  const bump = (files: PrFile[], dir = "") => dependabotBump({ author: "dependabot[bot]", files, headPackages: new Map([[dir, { devDependencies: { "playwright-core": "1.65.2" } }]]) })!.ok;
-  assert.equal(bump([pkg]), false);
-  assert.equal(bump([lockFile]), false);
-  // merge-gate の judge で secret を持って動く Claude Code は、人間が見る
-  assert.equal(bump(npmFiles("@anthropic-ai/claude-code", "2.1.0", "2.1.1", ".github/merge-gate/claude/"), ".github/merge-gate/claude/"), false);
+  const oneSide = /package\.json と package-lock\.json の片方だけが変わる/;
+  const bump = (files: PrFile[]) => dependabotBump({ author: "dependabot[bot]", files, headPackages: new Map([["", { devDependencies: { "playwright-core": "1.65.2" } }]]) })!;
+  assert.deepEqual([bump([pkg]).ok, bump([lockFile]).ok], [false, false]);
+  assert.match(bump([pkg]).reason, oneSide);
+  assert.match(bump([lockFile]).reason, oneSide);
+  // merge-gate の judge で secret を持って動く Claude Code は、人間が見る。
+  // lockfile と公開日時は揃えて渡し、ディレクトリが対象外であることだけで落ちるのを確かめる（scripts/demo/ なら同じ形で通る）
+  const claude = npmBump("@anthropic-ai/claude-code", "2.1.0", "2.1.1", { dir: ".github/merge-gate/claude/" });
+  assert.equal(claude.ok, false);
+  assert.match(claude.reason, /\.github\/merge-gate\/claude\/package\.json は依存の更新で自動で通すファイルではない/);
+  assert.equal(npmBump("@anthropic-ai/claude-code", "2.1.0", "2.1.1", { dir: "scripts/demo/" }).ok, true);
 });
 
 test("decide: dependabot の npm のパッチ更新は success", () => {
