@@ -105,7 +105,7 @@ export function tabMoveIndex(windowTabs: chrome.tabs.Tab[], target: chrome.tabs.
   const at = area.findIndex((tab) => tab.id === target.id);
   if (at === -1) return null;
   const to = { left: at - 1, right: at + 1, start: 0, end: area.length - 1 }[where];
-  if (to === undefined || to < 0 || to >= area.length || to === at) return null;
+  if (to < 0 || to >= area.length || to === at) return null;
   return area[to].index;
 }
 
