@@ -1,6 +1,7 @@
 // 拡張機能を読み込んだ Chromium を起動し、パレットを操作するための共通処理。
 import { chromium } from "playwright-core";
-import type { Frame, Page, Route } from "playwright-core";
+import assert from "node:assert/strict";
+import type { Frame, Locator, Page, Route } from "playwright-core";
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -127,6 +128,17 @@ export async function launch() {
     overlayFrame: (page: Page): Promise<Frame> => findFrame(page, (f) => f.url().includes("palette.html?overlay"), "重ねたパレットの iframe が現れない"),
     tabs: () => sw.evaluate(() => chrome.tabs.query({ lastFocusedWindow: true })),
     activeTab: () => sw.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]),
+    // タブの URL が入る（complete なら読み込みも終わる）まで待つ。windowId を省くとすべてのウィンドウ。
+    // Service Worker の中で待つと期限がなくテスト全体の時間切れまで止まるので、ここで期限つきに待つ。
+    tabsLoaded: (windowId?: number, { complete = false } = {}) =>
+      eventually(async () => {
+        const tabs = await sw.evaluate((windowId) => chrome.tabs.query(windowId === undefined ? {} : { windowId }), windowId);
+        assert.deepEqual(
+          tabs.filter((tab) => !tab.url || (complete && tab.status !== "complete")).map((tab) => [tab.id, tab.url, tab.status]),
+          [],
+          "読み込みが終わらないタブがある",
+        );
+      }, 10000),
     // ctx.close() だけではブラウザは閉じても一時フォルダが残るので、必ずこれで閉じる。
     async close() {
       await ctx.close();
@@ -173,9 +185,26 @@ export async function eventually<T>(check: () => Promise<T>, timeout = 5000): Pr
   }
 }
 
-// 出ないことを確かめる前の待ち時間。固定の時間では、遅い環境だと出る前に数えて通ってしまうので、
-// 同じブラウザで出るまでにかかった時間（shownIn）の 5 倍、少なくとも minimum ミリ秒待つ。
-export const absenceWait = (shownIn: number, minimum = 1000) => Math.max(minimum, shownIn * 5);
+// 機能が動いているときに、目的のものが画面に表示されるまでにかかった時間。measureShown だけが作る。
+// 表示されないことを確認する assertAbsent はこれを必ず受け取るので、先にこの時間を測らないと確認を書けない。
+declare const shown: unique symbol;
+export type Shown = number & { readonly [shown]: true };
+
+// show（目的のものを表示させる操作をして、表示されるまで待つ処理）にかかった時間を測る。
+export async function measureShown(show: () => Promise<unknown>): Promise<Shown> {
+  const started = Date.now();
+  await show();
+  return (Date.now() - started) as Shown;
+}
+
+// locators がどれも画面に表示されないことを確認する。待つ時間を固定すると、遅い環境では、バグで表示されるはずのものが
+// まだ表示されていないうちに確認が終わり、バグがあるのにテストが通ってしまう。そこで、機能が動いているときに
+// 表示されるまでの時間（shownIn）の 5 倍、少なくとも minimum ミリ秒待ってから確認する。
+// それより遅れて表示されるバグは見逃す。
+export async function assertAbsent(locators: Locator[], shownIn: Shown, minimum = 1000) {
+  await locators[0]?.page().waitForTimeout(Math.max(minimum, shownIn * 5));
+  for (const locator of locators) assert.equal(await locator.count(), 0, `表示されないはずのものが表示された: ${locator.toString()}`);
+}
 
 // afterEach で、終わったテストが失敗したか。Node は t.passed を渡すが、@types/node の型にはまだない。
 export const failed = (t: object) => !(t as { passed?: boolean }).passed;

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, afterEach, before, describe, test } from "node:test";
 import type { Page } from "playwright-core";
 import type { Browser } from "../support/browser.ts";
-import { failed, HOST_ORIGIN, launch, pageUrl, pressToClose, pressToCloseOverlay, saveScreenshot } from "../support/browser.ts";
+import { eventually, failed, HOST_ORIGIN, launch, pageUrl, pressToClose, pressToCloseOverlay, saveScreenshot } from "../support/browser.ts";
 
 describe("例ベース", () => {
   describe("ページに重ねて開く", () => {
@@ -53,9 +53,7 @@ describe("例ベース", () => {
         const tabs = await browser.tabs();
         return tabs[tabs.findIndex((tab) => tab.url === page.url()) + 1];
       };
-      const until = Date.now() + 10000;
-      while ((await nextTab())?.url !== url && Date.now() < until) await page.waitForTimeout(50);
-      assert.equal((await nextTab())?.url, url);
+      await eventually(async () => assert.equal((await nextTab())?.url, url), 10000);
     });
 
     test("タブを閉じるコマンドは重ねたページを閉じる", async () => {

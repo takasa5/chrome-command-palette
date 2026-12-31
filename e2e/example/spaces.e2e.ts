@@ -34,9 +34,9 @@ describe("例ベース", () => {
         await chrome.tabs.remove(blank.id!);
         const groupId = await chrome.tabs.group({ tabIds: [a.id!, b.id!], createProperties: { windowId: win.id } });
         await chrome.tabGroups.update(groupId, { title: "Work", color: "green" });
-        while ((await chrome.tabs.query({})).some((tab) => !tab.url)) await new Promise((resolve) => setTimeout(resolve, 50));
         return win.id!;
       }, urls);
+      await browser.tabsLoaded();
 
       // 保存する。
       page = await browser.openPalette(windowId);
@@ -75,8 +75,8 @@ describe("例ベース", () => {
       await frame.locator('#results li[aria-selected="true"] .title', { hasText: "仕事" }).waitFor();
       await pressToClose(host, "Enter");
 
+      await browser.tabsLoaded(windowId);
       const result = await browser.sw.evaluate(async (windowId) => {
-        while ((await chrome.tabs.query({ windowId })).some((tab) => !tab.url)) await new Promise((resolve) => setTimeout(resolve, 50));
         return { tabs: await chrome.tabs.query({ windowId }), groups: await chrome.tabGroups.query({ windowId }) };
       }, windowId);
       assert.deepEqual(
@@ -112,13 +112,14 @@ describe("例ベース", () => {
         await page.locator('#results li[aria-selected="true"] .title', { hasText: "仕事" }).waitFor();
         await pressToClose(page, "Enter");
       }
-      const read = (id: number) =>
-        browser.sw.evaluate(async (windowId) => {
-          while ((await chrome.tabs.query({ windowId })).some((tab) => !tab.url || tab.status !== "complete")) await new Promise((resolve) => setTimeout(resolve, 50));
+      const read = async (id: number) => {
+        await browser.tabsLoaded(id, { complete: true });
+        return browser.sw.evaluate(async (windowId) => {
           const groups = await chrome.tabGroups.query({ windowId });
           const tabs = (await chrome.tabs.query({ windowId })).filter((tab) => !tab.pinned);
           return { ids: tabs.map((tab) => tab.id!), tabs: tabs.map((tab) => [tab.url, groups.find((group) => group.id === tab.groupId)?.title]) };
         }, id);
+      };
       const [self, other] = [await read(otherWindowId), await read(windowId)];
       assert.deepEqual(self.tabs, [[urls.a, "Work"], [urls.b, "Work"], [urls.c, undefined]]);
       assert.deepEqual(other.tabs, self.tabs);

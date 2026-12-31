@@ -33,7 +33,7 @@ interface ItemBase {
 }
 
 // 選ぶと run を呼ぶ行。コマンドから入るスコープ（リーディングリスト、端末のタブなど）の行と、一覧が空のときの案内の行。
-export type RunItem = ItemBase & { kind: "readingList" | "deviceTab" | "tabGroup" | "window" | "spaceSave"; run: (ctx: Context) => unknown };
+export type RunItem = ItemBase & { kind: "readingList" | "deviceTab" | "tabGroup" | "window" | "spaceSave"; run: (ctx: Context) => void | Promise<unknown> };
 
 export type Item =
   | (ItemBase & { kind: "command"; command: Command })

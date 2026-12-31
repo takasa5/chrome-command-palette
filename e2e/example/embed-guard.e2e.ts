@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { after, afterEach, before, describe, test } from "node:test";
 import type { Frame, Page } from "playwright-core";
 import type { Browser } from "../support/browser.ts";
-import { absenceWait, failed, findFrame, HOST_ORIGIN, launch, saveScreenshot } from "../support/browser.ts";
+import type { Shown } from "../support/browser.ts";
+import { assertAbsent, failed, findFrame, HOST_ORIGIN, launch, measureShown, saveScreenshot } from "../support/browser.ts";
 
 describe("例ベース", () => {
   describe("他のサイトへの埋め込み", () => {
@@ -12,12 +13,10 @@ describe("例ベース", () => {
     let browser: Browser;
     let page: Page;
     // 新しいタブで開いたパレットに候補が出るまでの時間。動いていれば、埋め込まれてもこのくらいで候補が出る。
-    let startup: number;
+    let startup: Shown;
     before(async () => {
       browser = await launch();
-      const started = Date.now();
-      await (await browser.openPalette()).close();
-      startup = Date.now() - started;
+      startup = await measureShown(async () => (await browser.openPalette()).close());
     });
     after(() => browser.close());
     afterEach(async (t) => {
@@ -42,10 +41,9 @@ describe("例ベース", () => {
       return frame;
     }
 
-    // 起動していれば候補が出るので、新しいタブで候補が出るまでの時間より十分長く待っても出ないことを確かめる。
+    // パレットが動いていれば候補の行が表示される。新しいタブで候補の行が表示されるまでの時間より十分長く待っても、表示されないことを確認する。
     async function assertNotRunning(frame: Frame) {
-      await frame.page().waitForTimeout(absenceWait(startup));
-      assert.equal(await frame.locator("#results li").count(), 0);
+      await assertAbsent([frame.locator("#results li")], startup);
     }
 
     test("他のサイトから、拡張機能の ID の URL で palette.html を読み込めない", async () => {

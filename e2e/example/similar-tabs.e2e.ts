@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, afterEach, before, describe, test } from "node:test";
 import type { Frame, Page } from "playwright-core";
 import type { Browser } from "../support/browser.ts";
-import { absenceWait, failed, HOST_ORIGIN, launch, pressToClose, saveScreenshot } from "../support/browser.ts";
+import { assertAbsent, failed, HOST_ORIGIN, launch, measureShown, pressToClose, saveScreenshot } from "../support/browser.ts";
 
 // 入力の「税金」はどのタイトルにも含まれないので、モデルが動いて初めて出る。
 const TITLE = "確定申告書等作成コーナー - 国税庁";
@@ -64,12 +64,12 @@ describe("例ベース", () => {
     });
 
     test("設定でオフにすると出ない", async () => {
-      // オンのときに出るまでの時間を測る。オフでは、それより十分長く待っても出ないことを確かめる。
+      // 設定がオンのときに、意味の近いタブの行が表示されるまでの時間を測る。オフのときは、それより十分長く待っても表示されないことを確認する。
       page = await browser.openPalette();
-      const started = Date.now();
-      await page.keyboard.type("税金");
-      await similarRow(page).waitFor();
-      const shownIn = Date.now() - started;
+      const shownIn = await measureShown(async () => {
+        await page.keyboard.type("税金");
+        await similarRow(page).waitFor();
+      });
       await page.close();
 
       page = await browser.ctx.newPage();
@@ -82,9 +82,7 @@ describe("例ベース", () => {
       try {
         page = await browser.openPalette();
         await page.keyboard.type("税金");
-        await page.waitForTimeout(absenceWait(shownIn, 1500));
-        assert.equal(await similarRow(page).count(), 0);
-        assert.equal(await similarRow(page, "意味の近い履歴").count(), 0);
+        await assertAbsent([similarRow(page), similarRow(page, "意味の近い履歴")], shownIn, 1500);
       } finally {
         // あとに足すテストがオフのまま始まらないよう、元に戻す。
         await browser.sw.evaluate(() => chrome.storage.sync.set({ similarTabs: true }));
