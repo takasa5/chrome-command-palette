@@ -33,6 +33,13 @@ const doubleCast = {
   message: "as unknown as で型を決めつけず、型ガードか実行時の確認（present.ts、ids.ts など）で絞る",
 };
 
+// テストの悪い傾向を止める書き方の決まり（tests/support の共通部品は外す）。
+// ok と reason を返す判定は、ok だけを見ると別の理由で落ちても通ってしまう
+const judgedOk = {
+  selector: "MemberExpression[computed=false][property.name='ok']:not([object.name='assert'])",
+  message: "判定の .ok を直接読まず、tests/support/judged.ts の accepted か rejected(result, 理由) で落ちた理由まで確かめる",
+};
+
 export default [
   {
     files: ["extension/**/*.ts"],
@@ -93,6 +100,11 @@ export default [
         },
       ],
     },
+  },
+  {
+    files: ["tests/**/*.ts"],
+    ignores: ["tests/support/**"],
+    rules: { "no-restricted-syntax": ["error", judgedOk] },
   },
   {
     // chrome.storage を読んでから書く処理は background.ts の 1 か所にまとめて順番に実行する
