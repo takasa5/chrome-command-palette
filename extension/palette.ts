@@ -22,6 +22,7 @@ import { syncTheme } from "./theme.ts";
 import { USAGE_STORAGE_KEY, sortByUsage, usageKey, type Usage } from "./usage.ts";
 import { byId, errorMessage } from "./dom.ts";
 import { deleteSpace, loadSpaces, openSpace, spaceItems, type Space } from "./spaces.ts";
+import { predictNext } from "./predict.ts";
 import { addSimilarPages, getSimilarTabsEnabled, SIMILAR_KINDS, similarCandidates, similarPageSearch, type SimilarFound } from "./similar-tabs.ts";
 
 const DEBOUNCE_MS = 80;
@@ -49,6 +50,8 @@ const KIND_LABELS: Record<ItemKind, string> = {
 };
 
 const input = byId("query", HTMLInputElement);
+const typedText = byId("typed", HTMLElement);
+const predictionText = byId("prediction", HTMLElement);
 const list = byId("results", HTMLElement);
 const toast = byId("toast", HTMLElement);
 const breadcrumb = byId("breadcrumb", HTMLElement);
@@ -103,6 +106,9 @@ let busy = false;
 // 開いているフォルダの階層。query は入る前の入力で、戻るときに復元する。
 let folderStack: { folder: FlatBookmark; query: string }[] = [];
 let activeScope: Scope | null = null;
+// 入力の続きの予測（predict.ts）と、日本語入力で変換している途中か。
+let prediction = "";
+let composing = false;
 // キーワードを入力して Tab を押すと入れる、候補の絞り込み先。
 let scopes: ReturnType<typeof siteSearchScope>[] = [];
 let favorites: Favorite[] = [];
@@ -482,6 +488,7 @@ async function update({ keepSelection = false } = {}) {
     selectionMoved = false;
   }
   renderBreadcrumb();
+  updatePrediction();
   if (activeScope) {
     const scoped = await activeScope.search(query);
     if (seq !== searchSeq) return;
@@ -620,6 +627,36 @@ async function loadRecentHistory() {
 
 function visibleHistory<T extends chrome.history.HistoryItem>(history: T[]) {
   return history.filter((page) => page.url !== undefined && !page.url.startsWith(paletteUrl) && !deletedUrls.has(page.url));
+}
+
+// 入力の続きを予測し直す。フォルダと絞り込みの中では予測しない。Tab でサイト内検索に入れる入力では、Tab の働きが 2 つにならないよう出さない。
+function updatePrediction() {
+  if (activeScope || folderStack.length > 0 || scopeForInput()) prediction = "";
+  else {
+    const { bookmarks, history } = fuzzySources();
+    prediction = predictNext(input.value, {
+      favorites,
+      spaces,
+      ...filterSources({ tabs: otherTabs(), commands: availableCommands(), deviceTabs }, sourceSettings),
+      bookmarks,
+      history,
+    });
+  }
+  renderPrediction();
+}
+
+// 予測は入力の末尾に続けて見せるので、変換の途中、カーソルが末尾にないとき、入力が欄からはみ出しているときは隠す。
+function renderPrediction() {
+  const atEnd = input.selectionStart === input.value.length;
+  const shown = prediction !== "" && !composing && atEnd && input.scrollWidth <= input.clientWidth;
+  setText(typedText, input.value);
+  setText(predictionText, shown ? prediction : "");
+}
+
+// 見えている予測を入力に足す。
+function acceptPrediction() {
+  input.value += predictionText.textContent;
+  void update();
 }
 
 function scopeForInput(): Scope | null {
@@ -882,6 +919,11 @@ function deleteSelected(item: Item) {
   if (item.kind === "space") return deleteSpaceResult(item);
 }
 
+// 修飾キーを押していない →。選択を伸ばす、行末へ移るなどの操作は、入力欄の既定の動きのままにする。
+function isAcceptKey(event: KeyboardEvent) {
+  return event.key === "ArrowRight" && !event.shiftKey && !event.altKey && !event.ctrlKey && !event.metaKey;
+}
+
 function handleKeydown(event: KeyboardEvent) {
   // 日本語入力の確定 Enter でコマンドを実行しない。
   if (event.isComposing || event.keyCode === 229) return;
@@ -913,6 +955,10 @@ function handleKeydown(event: KeyboardEvent) {
     event.preventDefault();
     const scope = event.shiftKey ? null : scopeForTab();
     if (scope) enterScope(scope);
+    else if (!event.shiftKey && predictionText.textContent) acceptPrediction();
+  } else if (isAcceptKey(event) && predictionText.textContent) {
+    event.preventDefault();
+    acceptPrediction();
   } else if (event.key === "Backspace" && !input.value && activeScope) {
     event.preventDefault();
     exitScope();
@@ -1049,6 +1095,13 @@ async function init() {
   });
   input.addEventListener("input", () => void update());
   input.addEventListener("keydown", handleKeydown);
+  for (const type of ["compositionstart", "compositionend"] as const) {
+    input.addEventListener(type, () => {
+      composing = type === "compositionstart";
+      renderPrediction();
+    });
+  }
+  document.addEventListener("selectionchange", renderPrediction);
   // Alt を押している間だけ行に Alt+数字を、Shift を押している間だけ選んだ行に Shift+Delete を、
   // Cmd（Mac 以外は Ctrl）を押している間だけ選んだ行にバックグラウンドで開くキーを、
   // Cmd+Shift（Mac 以外は Ctrl+Shift）を押している間だけ選んだ行にシークレットウィンドウで開くキーを出す。

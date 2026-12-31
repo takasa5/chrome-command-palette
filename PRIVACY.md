@@ -17,6 +17,7 @@ The extension does not send any data to the developer or to third parties. It do
 | Bookmarks | Show bookmarks that match what you type or a folder name, bookmark the current page, and remove a bookmark you choose (or put it back) |
 | Reading list | Show it as results, add pages, and mark them as read |
 | Tab group names | Find tabs by the name of their group, name the groups you create, and find a group with the same name when grouping tabs by domain |
+| Titles of open tabs, browsing history, bookmarks, and tabs open on your other devices, and how often you visited each page in your history | Predict the rest of your input and show it in the search box. This is computed on your device, and the results are not stored |
 | Position and size of connected displays | Move the window to the next display |
 | Tabs saved as a space | Save the URLs and titles of the tabs in the current window (except pinned tabs), with their tab group names and colors, to reopen them all later |
 | Recently closed tabs | Show closed tabs that match what you type, and reopen a closed tab |

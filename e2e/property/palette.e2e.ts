@@ -144,10 +144,13 @@ class Backspace implements Command {
 class Tab implements Command {
   check = () => true;
   async run(model: Model) {
+    // 何が予測されるかは単体テストで確かめる。ここでは、見えている予測がそのまま入力に足されることを確かめる。
+    const prediction = await palette!.frame.locator("#prediction").textContent();
     await palette!.keyboard.press("Tab");
     if (model.scope === "none") {
       if (!model.query.trim()) model.scope = "commands";
       else if (normalize(model.query) === SITE.keyword) model.scope = SITE.keyword;
+      else model.query += prediction;
       if (model.scope !== "none") model.query = "";
     }
     await expectInvariants(model);
