@@ -16,8 +16,6 @@ describe("例ベース", () => {
   describe("スペース", () => {
     let browser: Browser;
     let page: Page;
-    // 最初のテストでスペースを保存して開くウィンドウ。
-    let windowId: number;
     before(async () => (browser = await launch()));
     after(() => browser.close());
     afterEach(async (t) => {
@@ -26,7 +24,7 @@ describe("例ベース", () => {
 
     // ウィンドウ内のタブの読み書きとグループは、ブラウザでしか確かめられない。開き方（新しいタブ、重ねる）で閉じ方が分かれる。
     test("保存したスペースを開くと、固定したタブを残して今のウィンドウのタブと入れ替え、グループも戻す", async () => {
-      windowId = await browser.sw.evaluate(async (urls) => {
+      const windowId = await browser.sw.evaluate(async (urls) => {
         const [win] = await chrome.windows.getAll({ windowTypes: ["normal"] });
         const [blank] = await chrome.tabs.query({ windowId: win.id });
         await chrome.tabs.create({ windowId: win.id, url: urls.pin, pinned: true });
@@ -100,12 +98,20 @@ describe("例ベース", () => {
 
     // 片方のウィンドウだけで開いた、閉じた、移った変更を合わせる。タブとグループの動き方は、ブラウザでしか確かめられない。
     test("同じスペースを開いた 2 つのウィンドウを Sync で揃え、変わっていないタブは読み込み直さず、スペースも上書きする", async () => {
-      // 前のテストで「仕事」は windowId のウィンドウで開いている。別のウィンドウでも開く。
-      const otherWindowId = await browser.sw.evaluate(async (urls) => (await chrome.windows.create({ url: urls.other }))!.id!, urls);
-      page = await browser.openPalette(otherWindowId);
-      await page.keyboard.type("仕事");
-      await page.locator('#results li[aria-selected="true"] .title', { hasText: "仕事" }).waitFor();
-      await pressToClose(page, "Enter");
+      // 前のテストに頼らないよう、スペースを保存し直し、どのウィンドウでも開いていないことにしてから、新しい 2 つのウィンドウで開く。
+      const [windowId, otherWindowId] = await browser.sw.evaluate(async ({ a, b, c, other }) => {
+        await chrome.storage.local.set({
+          spaces: [{ name: "仕事", tabs: [{ url: a, title: "Alpha", group: 0 }, { url: b, title: "Beta", group: 0 }, { url: c, title: "Gamma" }], groups: [{ title: "Work", color: "green", collapsed: false }] }],
+        });
+        await chrome.storage.session.remove("spaceWindows");
+        return [(await chrome.windows.create({ url: other }))!.id!, (await chrome.windows.create({ url: other }))!.id!];
+      }, urls);
+      for (const id of [windowId, otherWindowId]) {
+        page = await browser.openPalette(id);
+        await page.keyboard.type("仕事");
+        await page.locator('#results li[aria-selected="true"] .title', { hasText: "仕事" }).waitFor();
+        await pressToClose(page, "Enter");
+      }
       const read = (id: number) =>
         browser.sw.evaluate(async (windowId) => {
           while ((await chrome.tabs.query({ windowId })).some((tab) => !tab.url || tab.status !== "complete")) await new Promise((resolve) => setTimeout(resolve, 50));

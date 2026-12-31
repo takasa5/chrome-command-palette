@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import * as fc from "fast-check";
 import { normalize } from "../../extension/search.ts";
-import { HOST_ORIGIN, launch, saveScreenshot } from "../support/browser.ts";
+import { eventually, HOST_ORIGIN, launch, saveScreenshot } from "../support/browser.ts";
 import type { Browser, Palette } from "../support/browser.ts";
 import type { Page } from "playwright-core";
 
@@ -64,18 +64,6 @@ async function close() {
   if (!page.isClosed()) await page.keyboard.up("Escape");
   palette = null;
   await host.bringToFront();
-}
-
-async function eventually<T>(check: () => Promise<T>, timeout = 5000): Promise<T> {
-  const until = Date.now() + timeout;
-  for (;;) {
-    try {
-      return await check();
-    } catch (error) {
-      if (Date.now() > until) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
-  }
 }
 
 // ---- モデル ----

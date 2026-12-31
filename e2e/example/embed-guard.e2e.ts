@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, afterEach, before, describe, test } from "node:test";
 import type { Frame, Page } from "playwright-core";
 import type { Browser } from "../support/browser.ts";
-import { failed, HOST_ORIGIN, launch, saveScreenshot } from "../support/browser.ts";
+import { absenceWait, failed, findFrame, HOST_ORIGIN, launch, saveScreenshot } from "../support/browser.ts";
 
 describe("例ベース", () => {
   describe("他のサイトへの埋め込み", () => {
@@ -11,7 +11,14 @@ describe("例ベース", () => {
 
     let browser: Browser;
     let page: Page;
-    before(async () => (browser = await launch()));
+    // 新しいタブで開いたパレットに候補が出るまでの時間。動いていれば、埋め込まれてもこのくらいで候補が出る。
+    let startup: number;
+    before(async () => {
+      browser = await launch();
+      const started = Date.now();
+      await (await browser.openPalette()).close();
+      startup = Date.now() - started;
+    });
     after(() => browser.close());
     afterEach(async (t) => {
       if (failed(t)) await saveScreenshot(page, "example", t.name);
@@ -30,19 +37,14 @@ describe("例ベース", () => {
         frame.src = src;
         document.body.append(frame);
       }, src);
-      for (;;) {
-        const frame = page.frames().find((f) => !before.has(f) && f.url().endsWith(loaded));
-        if (frame) {
-          await frame.waitForLoadState("load");
-          return frame;
-        }
-        await page.waitForTimeout(50);
-      }
+      const frame = await findFrame(page, (f) => !before.has(f) && f.url().endsWith(loaded), `埋め込んだ ${loaded} のフレームが現れない`);
+      await frame.waitForLoadState("load");
+      return frame;
     }
 
-    // 起動していれば候補が出るので、しばらく待っても出ないことを確かめる。
+    // 起動していれば候補が出るので、新しいタブで候補が出るまでの時間より十分長く待っても出ないことを確かめる。
     async function assertNotRunning(frame: Frame) {
-      await frame.page().waitForTimeout(1000);
+      await frame.page().waitForTimeout(absenceWait(startup));
       assert.equal(await frame.locator("#results li").count(), 0);
     }
 

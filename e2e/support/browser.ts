@@ -124,13 +124,7 @@ export async function launch() {
       }
     },
     // 重ねたパレットの iframe。閉じた Shadow DOM の中にあるので、フレームの一覧から探す。
-    async overlayFrame(page: Page): Promise<Frame> {
-      for (;;) {
-        const frame = page.frames().find((f) => f.url().includes("palette.html?overlay"));
-        if (frame) return frame;
-        await page.waitForTimeout(50);
-      }
-    },
+    overlayFrame: (page: Page): Promise<Frame> => findFrame(page, (f) => f.url().includes("palette.html?overlay"), "重ねたパレットの iframe が現れない"),
     tabs: () => sw.evaluate(() => chrome.tabs.query({ lastFocusedWindow: true })),
     activeTab: () => sw.evaluate(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]),
     // ctx.close() だけではブラウザは閉じても一時フォルダが残るので、必ずこれで閉じる。
@@ -154,6 +148,34 @@ export interface Palette {
   page: Page;
   keyboard: Page["keyboard"];
 }
+
+// 条件に合うフレームが現れるのを待つ。現れなければ、テスト全体の時間切れを待たずに message で落とす。
+export async function findFrame(page: Page, match: (frame: Frame) => boolean, message: string, timeout = 10000): Promise<Frame> {
+  const until = Date.now() + timeout;
+  for (;;) {
+    const frame = page.frames().find(match);
+    if (frame) return frame;
+    if (Date.now() > until) throw new Error(message);
+    await page.waitForTimeout(50);
+  }
+}
+
+// check が通るまで、timeout ミリ秒まで繰り返す。通らなければ最後のエラーで落とす。
+export async function eventually<T>(check: () => Promise<T>, timeout = 5000): Promise<T> {
+  const until = Date.now() + timeout;
+  for (;;) {
+    try {
+      return await check();
+    } catch (error) {
+      if (Date.now() > until) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+  }
+}
+
+// 出ないことを確かめる前の待ち時間。固定の時間では、遅い環境だと出る前に数えて通ってしまうので、
+// 同じブラウザで出るまでにかかった時間（shownIn）の 5 倍、少なくとも minimum ミリ秒待つ。
+export const absenceWait = (shownIn: number, minimum = 1000) => Math.max(minimum, shownIn * 5);
 
 // afterEach で、終わったテストが失敗したか。Node は t.passed を渡すが、@types/node の型にはまだない。
 export const failed = (t: object) => !(t as { passed?: boolean }).passed;
