@@ -10,6 +10,11 @@ test("canAddToReadingList は http と https のページだけを受け付け�
   assert.equal(canAddToReadingList(undefined), false);
 });
 
+test("canAddToReadingList はスキームが先頭にあるものだけを、大文字小文字を問わず受け付ける", () => {
+  assert.equal(canAddToReadingList("HTTPS://EXAMPLE.COM/"), true);
+  assert.equal(canAddToReadingList("view-source:https://example.com/"), false);
+});
+
 const entries = [
   { title: "Old unread", url: "https://a.example/", hasBeenRead: false, creationTime: 1 },
   { title: "New read", url: "https://b.example/", hasBeenRead: true, creationTime: 3 },
@@ -26,11 +31,6 @@ test("rankReadingList は空の入力で未読を先に、新しい順に並べ�
 test("rankReadingList はタイトルと URL で絞り込む", () => {
   assert.deepEqual(rankReadingList("old", entries).map((entry) => entry.title), ["Old unread"]);
   assert.deepEqual(rankReadingList("b.example", entries).map((entry) => entry.title), ["New read"]);
-});
-
-test("canAddToReadingList はスキームが先頭にあるものだけを、大文字小文字を問わず受け付ける", () => {
-  assert.equal(canAddToReadingList("HTTPS://EXAMPLE.COM/"), true);
-  assert.equal(canAddToReadingList("view-source:https://example.com/"), false);
 });
 
 test("rankReadingList はあいまいな一致でも絞り込む", () => {

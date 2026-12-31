@@ -26,6 +26,11 @@ test("quickPickIndex は Ctrl+Alt（AltGr）や Cmd+Option と一緒の数字を
   assert.equal(quickPickIndex(key("Digit1", { altKey: true, metaKey: true })), null);
 });
 
+test("quickPickIndex は Digit で始まり数字 1 文字で終わるキーだけを見る", () => {
+  assert.equal(quickPickIndex(key("XDigit1", { altKey: true })), null);
+  assert.equal(quickPickIndex(key("Digit1X", { altKey: true })), null);
+});
+
 test("showsQuickPick は Alt（Shift と一緒でも）を押している間だけ true", () => {
   assert.equal(showsQuickPick(key("AltLeft", { altKey: true })), true);
   assert.equal(showsQuickPick(key("ShiftLeft", { altKey: true, shiftKey: true })), true);
@@ -46,18 +51,13 @@ test("isMacPlatform は userAgentData と navigator.platform の Mac を見分�
   assert.equal(isMacPlatform(undefined), false);
 });
 
+test("isMacPlatform は先頭が mac のときだけ Mac とみなす", () => {
+  assert.equal(isMacPlatform("Linux mac"), false);
+});
+
 test("quickPickLabel は Mac で ⌥、それ以外で Alt+ を付け、10 番目からは空にする", () => {
   assert.equal(quickPickLabel(0, true), "⌥1");
   assert.equal(quickPickLabel(8, false), "Alt+9");
   assert.equal(quickPickLabel(9, true), "");
   assert.equal(quickPickLabel(-1, false), "");
-});
-
-test("quickPickIndex は Digit で始まり数字 1 文字で終わるキーだけを見る", () => {
-  assert.equal(quickPickIndex(key("XDigit1", { altKey: true })), null);
-  assert.equal(quickPickIndex(key("Digit1X", { altKey: true })), null);
-});
-
-test("isMacPlatform は先頭が mac のときだけ Mac とみなす", () => {
-  assert.equal(isMacPlatform("Linux mac"), false);
 });
