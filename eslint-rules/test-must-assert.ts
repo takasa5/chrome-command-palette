@@ -4,7 +4,7 @@
 //
 // 数えるもの
 // - assert か assert.* の呼び出し、名前が assert で終わる呼び出し（fc.assert など）
-// - options の helpers に書いた名前の呼び出し（tests/support の、中でアサートする部品）
+// - options の helpers に書いた名前の呼び出し（tests/support と e2e/support の、中でアサートする部品）
 // - 同じファイルで宣言した関数のうち、本体でアサートするものの呼び出し
 // 「投げないこと」を確かめるテストは assert.doesNotThrow か assert.doesNotReject を書く。
 
