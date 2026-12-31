@@ -27,7 +27,7 @@ A Chrome extension that brings the feel of Arc's command palette to Chrome. Pres
 | `Cmd+Enter` / `Ctrl+Enter` | Open the page in a background tab and keep the palette open |
 | `Cmd+Shift+Enter` / `Ctrl+Shift+Enter` (or with Click) | Open the page in an incognito window |
 | `Shift+Delete` | Remove the selected history, bookmark, or space result, or close the selected tab (`Ctrl+Z` restores a removed bookmark) |
-| `Tab` | On empty input, filter to commands; after a registered keyword, start a site search |
+| `Tab` | On empty input, filter to commands; after a registered keyword, start a site search. Accept the suggested text shown in gray (`→` also works) |
 | `Backspace` | On empty input, go back one step |
 | `Esc` | Close and return to the previous tab |
 
@@ -52,6 +52,7 @@ A Chrome extension that brings the feel of Arc's command palette to Chrome. Pres
 ### Also
 
 * **Japanese and English**: The UI follows the browser's language, in Japanese or English. Either way, you can search in English, Japanese, or hiragana
+* **Predicts what you type next**: Predicts and shows the rest of your input from the titles of your history, bookmarks, tabs, and more
 * **Find pages by meaning**: Find open tabs and history with a similar meaning even when the title doesn't contain your words, like “travel” for a page of cheap flights
 * **Results your way**: Pages and commands you pick often in the palette rank higher. Typos and abbreviations also find commands, tabs, bookmarks, and history. Choose which kinds, such as tabs, bookmarks, or history, appear as results
 

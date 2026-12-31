@@ -106,6 +106,38 @@ body {
   font-size: 18px;
 }
 
+.query-box {
+  position: relative;
+}
+
+/* 文字の位置が入力欄と重なるよう、余白と文字の大きさを #query と揃える。 */
+.prediction {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 18px;
+  overflow: hidden;
+  border-bottom: 1px solid transparent;
+  color: var(--muted);
+  font-size: 18px;
+  pointer-events: none;
+  white-space: pre;
+}
+
+#typed {
+  visibility: hidden;
+}
+
+.prediction kbd {
+  margin-left: 10px;
+  font-size: 11px;
+}
+
+.prediction:has(#prediction:empty) {
+  display: none;
+}
+
 #results {
   max-height: 52vh;
   margin: 0;

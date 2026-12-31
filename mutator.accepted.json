@@ -35,6 +35,10 @@
     "reason": "空の URL は直後の url && で比べないので、集合に入っても結果は変わらない",
     "where": "extension/merge-windows.ts:19:30 (self?.tabs ?? []).filter((tab) => tab.pinned).map(pinUrl).… -> (self?.tabs ?? []).filter((tab) => tab.pinned).map(pinUrl)"
   },
+  "1hlwrixxapl": {
+    "reason": "phrasesOf の結果を覚えるのは速さのためで、覚えずに毎回作り直しても同じ値になる",
+    "where": "extension/predict.ts:75:5 phraseCache.set(item, phrases); -> ;"
+  },
   "1hpjup62t0v": {
     "reason": "同じドメインどうしは次の比較で 1 を返し、V8 の安定ソートでは今の順のまま残る",
     "where": "extension/sort-tabs.ts:19:9 a.domain === b.domain -> false"
@@ -42,6 +46,10 @@
   "1kc505rzu52": {
     "reason": "解決済みの Promise をもう一度解決しても何も起きないので、残しても結果は変わらない（メモリを空けるためだけに消す）",
     "where": "extension/similar-tabs.ts:94:7 waiting.clear(); -> ;"
+  },
+  "1lbsvrueyk3": {
+    "reason": "phrasesOf の結果を覚えるのは速さのためで、覚えずに毎回作り直しても同じ値になる",
+    "where": "extension/predict.ts:73:7 !phrases -> true"
   },
   "1nhsz2fq29s": {
     "reason": "空の text では indexOf も isSubsequence も当たらず、どちらでも 0 を返す（速さのための早期 return）",

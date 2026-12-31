@@ -13,17 +13,21 @@
   <body>
     <main class="palette">
       <div id="breadcrumb" hidden></div>
-      <input
-        id="query"
-        type="text"
-        data-i18n-placeholder="searchPlaceholder"
-        autocomplete="off"
-        spellcheck="false"
-        role="combobox"
-        aria-expanded="true"
-        aria-controls="results"
-        data-i18n-aria-label="paletteTitle"
-      />
+      <div class="query-box">
+        <input
+          id="query"
+          type="text"
+          data-i18n-placeholder="searchPlaceholder"
+          autocomplete="off"
+          spellcheck="false"
+          role="combobox"
+          aria-expanded="true"
+          aria-controls="results"
+          data-i18n-aria-label="paletteTitle"
+        />
+        <!-- 入力の続きの予測。打った文字と同じ幅を空けて、その後ろに出す。 -->
+        <div class="prediction" aria-hidden="true"><span id="typed"></span><span id="prediction"></span><kbd>Tab</kbd></div>
+      </div>
       <!-- module の読み込みを待たずにフォーカスする。 -->
       <script src="focus.js"></script>
       <ul id="results" role="listbox"></ul>
