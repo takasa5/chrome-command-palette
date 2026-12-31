@@ -38,13 +38,14 @@ const ctxClose = {
   selector: "CallExpression[callee.property.name='close'][callee.object.type='MemberExpression'][callee.object.property.name='ctx']",
   message: "launch() のブラウザは await using で受けるか browser.close() で閉じる（ctx.close() では一時フォルダが残る）",
 };
-// E2E で決まった時間だけ待つと、遅い環境では出る前に数えて通ってしまう。期限なしに繰り返すと、テスト全体の時間切れまで理由なく止まる
+const fixedWait = "決まった時間だけ待つと、遅い環境では出る前に数えて通ってしまう";
+const endlessWait = "期限のない繰り返しは、テスト全体の時間切れまで理由なく止まる";
 const e2eWait = "e2e/support/browser.ts の eventually（出るまで待つ）、assertAbsent（出ないことを確かめる）、tabsLoaded を使う";
 const e2eWaits = [
-  { selector: "CallExpression[callee.property.name='waitForTimeout']", message: `決まった時間だけ待たない。${e2eWait}` },
-  { selector: "CallExpression[callee.name='setTimeout']", message: `決まった時間だけ待たない。${e2eWait}` },
-  { selector: "ForStatement[test=null]", message: `期限なしに繰り返さない。${e2eWait}` },
-  { selector: "WhileStatement:has(AwaitExpression), DoWhileStatement:has(AwaitExpression)", message: `待ちながら繰り返さない。${e2eWait}` },
+  { selector: "CallExpression[callee.property.name='waitForTimeout']", message: `${fixedWait}。${e2eWait}` },
+  { selector: "CallExpression[callee.name='setTimeout']", message: `${fixedWait}。${e2eWait}` },
+  { selector: "ForStatement[test=null]", message: `${endlessWait}。${e2eWait}` },
+  { selector: "WhileStatement:has(AwaitExpression), DoWhileStatement:has(AwaitExpression)", message: `${endlessWait}。${e2eWait}` },
 ];
 // テストの悪い傾向を止める書き方の決まり（tests/support の共通部品は外す）。
 // ok と reason を返す判定は、ok だけを見ると別の理由で落ちても通ってしまう
