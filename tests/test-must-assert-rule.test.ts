@@ -26,7 +26,7 @@ tester.run("test-must-assert", rule, {
     { code: "test('a', () => { rejected(f(), /理由/); });", options: [{ helpers: ["rejected"] }] },
     // test でない呼び出しや、本体のないもの
     "describe('a', () => { run(); });",
-    "test.todo('a');",
+    "test('a');",
   ],
   invalid: [
     { code: "test('a', () => { f(); });", errors },
