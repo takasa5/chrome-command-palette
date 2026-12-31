@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, afterEach, before, describe, test } from "node:test";
 import type { Page } from "playwright-core";
 import type { Browser } from "../support/browser.ts";
-import { failed, launch, pressToClose, saveScreenshot } from "../support/browser.ts";
+import { eventually, failed, launch, pressToClose, saveScreenshot } from "../support/browser.ts";
 
 describe("例ベース", () => {
   describe("シークレットウィンドウで開く", () => {
@@ -35,10 +35,11 @@ describe("例ベース", () => {
       await page.keyboard.down("Shift");
       await pressToClose(page, "Enter");
 
-      let opened: { url: string; browserContextId?: string }[] = [];
-      for (const until = Date.now() + 5000; Date.now() < until && opened.length === 0; await new Promise((r) => setTimeout(r, 100))) {
-        opened = (await pages()).filter((p) => p.url === url && p.browserContextId !== normal.browserContextId);
-      }
+      const opened = await eventually(async () => {
+        const found = (await pages()).filter((p) => p.url === url && p.browserContextId !== normal.browserContextId);
+        assert.notEqual(found.length, 0, "シークレットのウィンドウにページが開かない");
+        return found;
+      });
       assert.equal(opened.length, 1);
       // 元のタブは閉じずに残す。
       assert.equal(target.isClosed(), false);

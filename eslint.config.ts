@@ -33,6 +33,20 @@ const doubleCast = {
   message: "as unknown as で型を決めつけず、型ガードか実行時の確認（present.ts、ids.ts など）で絞る",
 };
 
+// launch() で起動したブラウザを browser.ctx.close() で閉じると、一時フォルダ（プロフィールと拡張機能のコピー）が残る
+const ctxClose = {
+  selector: "CallExpression[callee.property.name='close'][callee.object.type='MemberExpression'][callee.object.property.name='ctx']",
+  message: "launch() のブラウザは await using で受けるか browser.close() で閉じる（ctx.close() では一時フォルダが残る）",
+};
+// E2E で決まった時間だけ待つと、遅い環境では出る前に数えて通ってしまう。期限なしに繰り返すと、テスト全体の時間切れまで理由なく止まる
+const e2eWait = "e2e/support/browser.ts の eventually（出るまで待つ）、assertAbsent（出ないことを確かめる）、tabsLoaded を使う";
+const e2eWaits = [
+  { selector: "CallExpression[callee.property.name='waitForTimeout']", message: `決まった時間だけ待たない。${e2eWait}` },
+  { selector: "CallExpression[callee.name='setTimeout']", message: `決まった時間だけ待たない。${e2eWait}` },
+  { selector: "ForStatement[test=null]", message: `期限なしに繰り返さない。${e2eWait}` },
+  { selector: "WhileStatement:has(AwaitExpression), DoWhileStatement:has(AwaitExpression)", message: `待ちながら繰り返さない。${e2eWait}` },
+];
+
 export default [
   {
     files: ["extension/**/*.ts"],
@@ -85,14 +99,13 @@ export default [
     files: ["e2e/**/*.ts", "scripts/**/*.ts"],
     ignores: ["e2e/support/browser.ts"],
     rules: {
-      "no-restricted-syntax": [
-        "error",
-        {
-          selector: "CallExpression[callee.property.name='close'][callee.object.type='MemberExpression'][callee.object.property.name='ctx']",
-          message: "launch() のブラウザは await using で受けるか browser.close() で閉じる（ctx.close() では一時フォルダが残る）",
-        },
-      ],
+      "no-restricted-syntax": ["error", ctxClose],
     },
+  },
+  {
+    // E2E のテストでは、決まった時間だけ待ったり、期限なしに繰り返したりしない。待つのは e2e/support/browser.ts の部品だけにする
+    files: ["e2e/**/*.e2e.ts"],
+    rules: { "no-restricted-syntax": ["error", ctxClose, ...e2eWaits] },
   },
   {
     // chrome.storage を読んでから書く処理は background.ts の 1 か所にまとめて順番に実行する
