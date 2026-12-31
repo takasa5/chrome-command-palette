@@ -58,10 +58,10 @@ export function forgetUrls(usage: Usage, { allHistory = false, urls = [] }: { al
   return Object.fromEntries(Object.entries(usage).filter(([key]) => !removed.has(key)));
 }
 
-// 点数の高い順に並べ直す。同点なら元の順番を保つ。
+// 点数の高い順に並べ直す。sort は安定なので、同点なら元の順番を保つ。
 export function sortByUsage(items: Item[], usage: Usage, now: number) {
   return items
-    .map((item, index) => ({ item, index, bonus: itemUsageBonus(item, usage, now) }))
-    .sort((a, b) => b.bonus - a.bonus || a.index - b.index)
+    .map((item) => ({ item, bonus: itemUsageBonus(item, usage, now) }))
+    .sort((a, b) => b.bonus - a.bonus)
     .map(({ item }) => item);
 }
