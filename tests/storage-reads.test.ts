@@ -11,6 +11,7 @@ import { SOURCE_SETTINGS, getSourceSettings } from "../extension/sources.ts";
 import { getStaleSettings } from "../extension/stale-tabs.ts";
 import { getTheme } from "../extension/theme.ts";
 import { getNewWindowPins } from "../extension/commands.ts";
+import { getSimilarTabsEnabled } from "../extension/similar-tabs.ts";
 
 // keys に渡したキーの値だけを返す storage.sync.get
 const storage = (stored: Record<string, unknown>) => ({
@@ -66,6 +67,13 @@ describe("既定値のある設定", () => {
     assert.equal(await getHighlightEnabled(), false);
     recordChrome(storage({}));
     assert.equal(await getHighlightEnabled(), true);
+  });
+
+  it("意味の近いタブを探すかは保存した値を読み、なければ探す", async () => {
+    recordChrome(storage({ similarTabs: false }));
+    assert.equal(await getSimilarTabsEnabled(), false);
+    recordChrome(storage({}));
+    assert.equal(await getSimilarTabsEnabled(), true);
   });
 
   it("テーマは保存した値を読む", async () => {

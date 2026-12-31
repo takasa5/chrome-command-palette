@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import { boundsOnDisplay, displayOf, nextDisplayMove, usableDisplays, windowBounds } from "../extension/displays.ts";
 import { COMMANDS } from "../extension/commands.ts";
-import { fakeContext, recordChrome, recordLeave, setChrome } from "./support/fakes.ts";
+import { fakeContext, recordChrome, recordLeave } from "./support/fakes.ts";
 
 const display = (id: string, left: number, top: number, width: number, height: number, extra: { mirroringSourceId?: string; isEnabled?: boolean } = {}) => ({ id, workArea: { left, top, width, height }, ...extra });
 // 左に 1920x1040 のメイン、右に 1280x680 のサブ。
@@ -97,36 +97,34 @@ interface FakeWindow extends chrome.system.display.Bounds {
 }
 
 async function run(win: FakeWindow, displays: ReturnType<typeof display>[]) {
-  const updates: chrome.windows.UpdateInfo[] = [];
-  let left = false;
   let current = { ...win };
-  setChrome({
-    i18n: { getMessage: (key: string) => key },
-    system: { display: { getInfo: async () => displays } },
-    windows: {
-      get: async () => ({ ...current }),
-      update: async (id: number, props: chrome.windows.UpdateInfo) => {
-        updates.push(props);
-        // 最大化を解くと、最大化する前の大きさに戻る。
-        current = props.state === "normal" ? { ...current, ...win.normal, state: "normal" } : { ...current, ...props };
-        return { ...current };
-      },
+  const calls = recordChrome({
+    "system.display.getInfo": () => displays,
+    "windows.get": () => ({ ...current }),
+    "windows.update": (_: number, props: chrome.windows.UpdateInfo) => {
+      // 最大化を解くと、最大化する前の大きさに戻る。
+      current = props.state === "normal" ? { ...current, ...win.normal, state: "normal" } : { ...current, ...props };
+      return { ...current };
     },
   });
-  await command.run(fakeContext({ self: { windowId: win.id }, leave: async () => { left = true; } }));
-  return { updates, left };
+  const { left, leave } = recordLeave(calls);
+  await command.run(fakeContext({ self: { windowId: win.id }, leave }));
+  const updates = calls.filter(([name]) => name === "windows.update").map(([, id, props]) => (assert.equal(id, win.id), props));
+  return { updates, left, overlapped: calls.overlapped() };
 }
 
-test("Move Window to Next Display は次のディスプレイへ動かす", async () => {
+test("Move Window to Next Display は次のディスプレイへ動かしてからパレットを閉じる", async () => {
   const { updates, left } = await run({ id: 1, state: "normal", left: 480, top: 260, width: 960, height: 520 }, [main, sub]);
   assert.deepEqual(updates, [{ left: 2240, top: 170, width: 640, height: 340 }]);
-  assert.equal(left, true);
+  assert.deepEqual(left, [undefined]);
 });
 
-test("Move Window to Next Display は最大化を解いて動かし、最大化し直す", async () => {
+test("Move Window to Next Display は最大化を解いて動かし、最大化し直す。1 つずつ終えてからパレットを閉じる", async () => {
   const win = { id: 1, state: "maximized", ...main.workArea, normal: { left: 480, top: 260, width: 960, height: 520 } };
-  const { updates } = await run(win, [main, sub]);
+  const { updates, left, overlapped } = await run(win, [main, sub]);
   assert.deepEqual(updates, [{ state: "normal" }, { left: 2240, top: 170, width: 640, height: 340 }, { state: "maximized" }]);
+  assert.deepEqual(overlapped, []);
+  assert.deepEqual(left, [undefined]);
 });
 
 test("Move Window to Next Display はディスプレイが 1 つならエラーにして動かさない", async () => {
@@ -139,32 +137,15 @@ test("Move Window to Next Display はフルスクリーンも解いて動かし�
   assert.deepEqual(updates, [{ state: "normal" }, { left: 2240, top: 170, width: 640, height: 340 }, { state: "fullscreen" }]);
 });
 
-test("Move Window to Next Display は大きさを戻す、動かす、最大化し直すを 1 つずつ終えてからパレットを閉じる", async () => {
-  const maximized = { id: 1, state: "maximized", ...main.workArea };
-  const calls = recordChrome({
-    "windows.get": () => maximized,
-    "system.display.getInfo": () => [main, sub],
-    "windows.update": (_: number, props: chrome.windows.UpdateInfo) => (props.state === "normal" ? { id: 1, state: "normal", left: 480, top: 260, width: 960, height: 520 } : {}),
-  });
-  const { left, leave } = recordLeave(calls);
-  await command.run(fakeContext({ self: { windowId: 1 }, leave }));
-  assert.deepEqual(calls.overlapped(), []);
-  assert.deepEqual(left, [undefined]);
-});
-
 test("windowBounds はウィンドウの位置と大きさを取り出し、ないものは 0 にする", () => {
   assert.deepEqual(windowBounds({ left: 10, top: 20, width: 800, height: 600 }), { left: 10, top: 20, width: 800, height: 600 });
   assert.deepEqual(windowBounds({}), { left: 0, top: 0, width: 0, height: 0 });
 });
 
 test("Move Window to Next Display は最大化を解いたウィンドウが返らなければ、動かさずに落とす", async () => {
-  const win = { id: 1, state: "maximized", ...main.workArea };
-  setChrome({
-    i18n: { getMessage: (key: string) => key },
-    system: { display: { getInfo: async () => [main, sub] } },
-    windows: { get: async () => ({ ...win }), update: async () => undefined },
-  });
-  await assert.rejects(async () => {
-    await command.run(fakeContext({ self: { windowId: 1 }, leave: async () => {} }));
-  }, { message: "ウィンドウ がない" });
+  const calls = recordChrome({ "system.display.getInfo": () => [main, sub], "windows.get": () => ({ id: 1, state: "maximized", ...main.workArea }), "windows.update": () => undefined });
+  const { left, leave } = recordLeave(calls);
+  await assert.rejects(command.run(fakeContext({ self: { windowId: 1 }, leave })) as Promise<unknown>, { message: "ウィンドウ がない" });
+  assert.deepEqual(calls.filter(([name]) => name === "windows.update"), [["windows.update", 1, { state: "normal" }]]);
+  assert.deepEqual(left, []);
 });

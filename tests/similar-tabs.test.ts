@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import type { TabWithId } from "../extension/ids.ts";
 import type { Item } from "../extension/search.ts";
-import { addSimilarPages, getSimilarTabsEnabled, similarCandidates, similarPageSearch, type SimilarFound, type SimilarRequest, type SimilarSources } from "../extension/similar-tabs.ts";
+import { addSimilarPages, similarCandidates, similarPageSearch, type SimilarFound, type SimilarRequest, type SimilarSources } from "../extension/similar-tabs.ts";
 import type { SimilarPage } from "../extension/semantic.ts";
-import { fakeItem, fakeTab, setChrome } from "./support/fakes.ts";
+import { fakeItem, fakeTab } from "./support/fakes.ts";
 
 const tab = (id: number, title: string | undefined = `Tab ${id}`, url = `https://tab${id}.example/`): TabWithId => fakeTab({ id, title, url });
 const page = (id: string, title: string | undefined = `Page ${id}`, url: string | undefined = `https://page${id}.example/`) => ({ id, title, url }) as chrome.history.HistoryItem;
@@ -16,14 +16,6 @@ const candidateKeys = (results: Item[], from: Partial<SimilarSources>) => {
   const { tabs, history } = similarCandidates(results, sources(from));
   return [...tabs, ...history].map(({ key }) => key);
 };
-
-test("設定は既定でオン", async () => {
-  let stored = {};
-  setChrome({ storage: { sync: { get: async (defaults: object) => ({ ...defaults, ...stored }) } } });
-  assert.equal(await getSimilarTabsEnabled(), true);
-  stored = { similarTabs: false };
-  assert.equal(await getSimilarTabsEnabled(), false);
-});
 
 test("入力に当たったページが 5 件以上あれば、意味の近いページを探さない", () => {
   const pages = ["tab", "favorite", "bookmark", "history"].map((kind) => row(kind as Item["kind"]));
