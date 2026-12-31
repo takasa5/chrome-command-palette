@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "vitest";
 import {
   MAX_LINES,
+  addedLintExceptions,
   cachedVerdict,
   checkboxApproval,
   classifyPaths,
@@ -45,6 +46,50 @@ test(".github/、extension/manifest.json、状態遷移モデルは人間", () =
     assert.equal(result.tier, "human", path);
     assert.match(result.reasons[0], /要レビューのファイル/);
   }
+});
+
+test("テストの守り（lint とミューテーションの設定、受け入れた変異、テストの共通部品）を変えると人間", () => {
+  const paths = [
+    "eslint.config.ts",
+    "eslint-rules/storage-read-write.ts",
+    "mutator.config.ts",
+    "mutator.accepted.json",
+    "scripts/mutation/ignore.ts",
+    "vitest.config.ts",
+    "tests/support/fakes.ts",
+  ];
+  for (const path of paths) {
+    const result = classify([file("extension/commands.ts"), file(path)]);
+    assert.equal(result.tier, "human", path);
+    assert.deepEqual(result.reasons, [`${path} は要レビューのファイル`]);
+  }
+  // 似た名前の別のファイルは LLM に回す
+  assert.equal(classify([file("tests/supporting.test.ts"), file("scripts/mutation-report.ts")]).tier, "code");
+});
+
+test("extension/、tests/、e2e/、scripts/ に eslint-disable が増えると人間", () => {
+  const disable = "+  // eslint-disable-next-line no-restricted-syntax -- 理由";
+  for (const path of ["extension/commands.ts", "tests/search.test.ts", "e2e/example/theme.e2e.ts", "scripts/build.ts"]) {
+    const result = classify([file(path, { patch: `@@ -1,2 +1,3 @@\n context\n${disable}\n+foo();` })]);
+    assert.equal(result.tier, "human", path);
+    assert.deepEqual(result.reasons, [`${path} に eslint-disable が増える（lint の例外は人間が理由を見る）`]);
+  }
+  // ブロックで外す書き方も数える
+  assert.equal(addedLintExceptions(file("tests/a.test.ts", { patch: "+/* eslint-disable no-restricted-syntax */" })), 1);
+});
+
+test("eslint-disable を消す、動かす、ほかのディレクトリで足すだけなら数えない", () => {
+  const line = "// eslint-disable-next-line no-restricted-globals -- 理由";
+  assert.equal(addedLintExceptions(file("extension/a.ts", { patch: `-${line}\n-fetch(x);` })), 0);
+  assert.equal(addedLintExceptions(file("extension/a.ts", { patch: `-  ${line}\n-fetch(x);\n+${line}\n+fetch(x);` })), 0);
+  // 動かしたうえで、もう 1 つ足すのは数える
+  assert.equal(addedLintExceptions(file("extension/a.ts", { patch: `-${line}\n+${line}\n+${line}` })), 1);
+  // 外すルールを変えるのは、新しい例外として数える
+  assert.equal(addedLintExceptions(file("extension/a.ts", { patch: `-${line}\n+${line.replace("globals", "syntax")}` })), 1);
+  assert.equal(addedLintExceptions(file("docs/a.md", { patch: `+${line}` })), 0);
+  // 差分がなければ数えない（大きすぎる差分は MAX_LINES で人間に回る）
+  assert.equal(addedLintExceptions(file("extension/a.ts")), 0);
+  assert.equal(classify([file("extension/a.ts", { patch: `+foo();\n-${line}` })]).tier, "code");
 });
 
 test("人間が見るファイルからの rename も人間", () => {

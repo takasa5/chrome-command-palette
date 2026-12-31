@@ -43,7 +43,23 @@ export interface Result {
 export type Dependabot = { ok: boolean; reason: string } | null;
 
 // .claude/settings.json には、Claude が /approve をコメントできないようにする deny ルールがある。
-const HUMAN_PATHS = [/^\.github\//, /^extension\/manifest\.json$/, /^e2e\/graph\/palette\.qnt$/, /^\.claude\/settings\.json$/];
+const HUMAN_PATHS = [
+  /^\.github\//,
+  /^extension\/manifest\.json$/,
+  /^e2e\/graph\/palette\.qnt$/,
+  /^\.claude\/settings\.json$/,
+  // テストの質を守る仕組み（lint のルール、ミューテーションテストの設定と受け入れた変異、テストの共通部品）。
+  // 弱めるとテストの悪い傾向が素通りするので、守りそのものを変える PR は人間が見る。
+  /^eslint\.config\.ts$/,
+  /^eslint-rules\//,
+  /^mutator\.config\.ts$/,
+  /^mutator\.accepted\.json$/,
+  /^scripts\/mutation\//,
+  /^vitest\.config\.ts$/,
+  /^tests\/support\//,
+];
+// lint で止めている書き方の例外（eslint-disable）を数えるファイル。例外を増やす PR は、理由を人間が見る。
+const LINT_EXCEPTION_PATHS = [/^extension\//, /^tests\//, /^e2e\//, /^scripts\//];
 const DOCS_PATHS = [/^README(\.ja)?\.md$/, /^docs\//];
 // 行数に数えないファイル。モデルから作り直したもので、CI の test ジョブが作り直して差分がないことを確かめている。
 // 作り方を変えるのは palette.qnt（要レビュー）や scripts/ なので、そちらで見る。
@@ -63,6 +79,21 @@ export function packageJsonConcerns(base: PackageJson, head: PackageJson) {
     if (!same(base?.scripts?.[key], head?.scripts?.[key])) concerns.push(`package.json の scripts.${key} が変わる（install のときに動く）`);
   }
   return concerns;
+}
+
+// 差分で新しく増える eslint-disable の行の数。同じ行を消して足しただけ（移動）は数えない。
+// 差分がないファイル（GitHub が大きすぎる差分を省いたもの）は数えない。その大きさの PR は MAX_LINES で人間に回る。
+export function addedLintExceptions(file: PrFile): number {
+  if (!file.patch || !LINT_EXCEPTION_PATHS.some((r) => r.test(file.filename))) return 0;
+  const lines = file.patch.split("\n");
+  const removed = lines.filter((line) => line.startsWith("-") && line.includes("eslint-disable")).map((line) => line.slice(1).trim());
+  let added = 0;
+  for (const line of lines.filter((l) => l.startsWith("+") && l.includes("eslint-disable"))) {
+    const index = removed.indexOf(line.slice(1).trim());
+    if (index === -1) added++;
+    else removed.splice(index, 1);
+  }
+  return added;
 }
 
 const dirOf = (path: string) => path.split("/").slice(0, -1);
@@ -103,6 +134,10 @@ export function classifyPaths({
       reasons.push(`${file.filename} は要レビューのファイル`);
     } else if (paths.every((p) => DOCS_PATHS.some((r) => r.test(p)))) {
       tier = "docs";
+    }
+    if (addedLintExceptions(file) > 0) {
+      tier = "human";
+      reasons.push(`${file.filename} に eslint-disable が増える（lint の例外は人間が理由を見る）`);
     }
     if (file.status === "added" || file.status === "renamed" || file.status === "copied") {
       const dir = newDirectory(file.filename, baseDirs);
