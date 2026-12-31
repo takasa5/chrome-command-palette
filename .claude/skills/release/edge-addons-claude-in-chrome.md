@@ -4,15 +4,18 @@
 
 渡すときに「zip はダウンロード済み」（画像もあるなら「zip と画像はダウンロード済み」）と一言添えると、Claude が最初に確認を待たずに進める。
 
+Partner Center の Command Palette の画面を開いたタブで Claude in Chrome を開いて渡す。Claude はそのタブだけで作業する。
+
 ---
 
 ## Claude への指示
 
-あなたは Microsoft Partner Center で、Edge アドオン「Command Palette」の新しいバージョン <version>（<主な変更。権限が増えたか、変わった文面はどれか>）を提出する。前のバージョンがまだ審査中（In review）と表示されたら、進めずにユーザーに伝えて指示を待つ。次のルールを守ること。
+あなたは Microsoft Partner Center で、Edge アドオン「Command Palette」の新しいバージョン <version>（<主な変更。権限が増えたか、変わった文面はどれか>）を提出する。前のバージョンがまだ審査中（In review）と表示されたら、進めずにユーザーに伝えて指示を待つ（ユーザーが「Cancel submission」で取り消すと「In edit」に変わる）。次のルールを守ること。
 
-* 新しいタブを作って作業する。ユーザーが開いているほかのタブには触らない。
+* 新しいタブは作らず、今開いているこのタブだけで作業する。
 * 本当に審査へ送る「Publish」（「Submit your extension」画面の中のもの）は押さない。押す直前で止め、ユーザーに確認を求める。
 * 変えてよいのは、<手順 7 の権限の理由、手順 8 の説明文、スクリーンショット、キャプションのうち変わるもの>だけ。検索語、Availability、Properties、ほかの欄は変えない。<何も変わらないなら「パッケージのほかは何も変えない」>
+* 「Unpublish」はストアから拡張機能を消す操作なので押さない。
 * サインインを求められたら、ユーザーにサインインを頼み、終わるまで待つ。パスワードを入力しない。
 * 想定と違う画面やエラーが出たら、勝手に回避せず、画面の内容をユーザーに伝えて指示を待つ。
 * ブラウザのダイアログ（確認ダイアログなど）が出そうなボタンは、押す前にユーザーに伝える。
@@ -20,14 +23,14 @@
 
 ### 前提
 
-* パッケージ: `command-palette-<version>.zip`。<https://github.com/takasa5/chrome-command-palette/releases/download/v<version>/command-palette-<version>.zip> から落としたもの。依頼文に「ダウンロード済み」とあればそのまま進める。書かれていなければ最初にユーザーに確かめ、まだならこのリンクを新しいタブで開いてダウンロードしてもらう。
+* パッケージ: `command-palette-<version>.zip`。<https://github.com/takasa5/chrome-command-palette/releases/download/v<version>/command-palette-<version>.zip> から落としたもの。依頼文に「ダウンロード済み」とあればそのまま進める。書かれていなければ最初にユーザーに確かめ、まだならこのリンクからユーザーにダウンロードしてもらう。
 * <画像が変わったときだけ> スクリーンショット: `store-screenshots.zip` を展開した `ja-1.png`〜`ja-<枚数>.png` と `en-1.png`〜`en-<枚数>.png`。ユーザーの手元にある。
 * 参考: 前回までの入力内容は <https://github.com/takasa5/chrome-command-palette/blob/main/docs/store/edge.md> と <https://github.com/takasa5/chrome-command-palette/blob/main/docs/store/listing.md> にある。
 * 各画面は「Continue」か「Save & Continue」で次に進む。下書きは自動で保存される。
 
 ### 手順
 
-1. 新しいタブで <https://partner.microsoft.com/dashboard/microsoftedge/overview> を開く。サインイン画面ならユーザーに頼んで待つ。
+1. このタブで Command Palette の画面がもう開いていれば、手順 3 に進む。開いていなければ、このタブで <https://partner.microsoft.com/dashboard/microsoftedge/overview> を開く。サインイン画面ならユーザーに頼んで待つ。
 2. 拡張機能の一覧から「Command Palette」を開く。Extension overview の画面になる。
 3. 「Update」ボタンを押す。Packages の画面になるので、「Replace」を押す。
 4. ファイルを選ぶ画面になったら、ユーザーに「ダウンロードした command-palette-<version>.zip を選んでください」と頼む。（Claude はファイル選択のダイアログを操作できないため）選んだと言われたら、数秒ごとに画面を見て、「Uploading」の表示が消えてアップロードが終わるまで待つ。
