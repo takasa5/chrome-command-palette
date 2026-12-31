@@ -284,6 +284,8 @@ test("recentlyClosedTabs は閉じたタブを新しい順に取り出し、ウ�
   ];
   const tabs = recentlyClosedTabs(sessions, (tab) => Boolean(tab.url?.startsWith("chrome-extension://")));
   assert.deepEqual(tabs.map((tab) => tab.sessionId), ["5", "1"]);
+  // 除外するタブを渡さなければ、パレットのタブも残す
+  assert.deepEqual(recentlyClosedTabs(sessions).map((tab) => tab.sessionId), ["5", "3", "1"]);
   assert.deepEqual(recentlyClosedTabs(undefined), []);
 });
 
