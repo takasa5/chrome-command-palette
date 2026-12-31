@@ -29,7 +29,12 @@ describe("例ベース", () => {
       // Enter ですぐ Web 検索できるよう、最初に選ばれているのは検索の行のまま。
       assert.equal(await page.locator('#results li[aria-selected="true"] .title').textContent(), "「gihtub」を検索");
 
-      while ((await row.getAttribute("aria-selected")) !== "true") await page.keyboard.press("ArrowDown");
+      // 候補の数より多く押しても選ばれなければ、時間切れを待たずに落とす。
+      const rows = await page.locator("#results li").count();
+      for (let i = 0; (await row.getAttribute("aria-selected")) !== "true"; i++) {
+        assert.ok(i < rows, "打ち間違いで出たタブの行を選べない");
+        await page.keyboard.press("ArrowDown");
+      }
       await pressToClose(page, "Enter");
       assert.equal((await browser.activeTab()).title, TITLE);
     });

@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { after, before, describe, test } from "node:test";
-import { HOST_ORIGIN, launch, pageUrl, saveScreenshot } from "../support/browser.ts";
+import { eventually, HOST_ORIGIN, launch, pageUrl, saveScreenshot } from "../support/browser.ts";
 import { ACTIONS as LABELS, describeState } from "./scripts/labels.ts";
 import type { Action, ModelState } from "./scripts/labels.ts";
 import type { Browser, Palette } from "../support/browser.ts";
@@ -200,18 +200,6 @@ const screen = () =>
     const input = document.getElementById("query") as HTMLInputElement;
     return { query: input.value, breadcrumb: breadcrumb.hidden ? "" : text, focused: document.hasFocus() && document.activeElement === input };
   });
-
-async function eventually<T>(check: () => Promise<T>, timeout = 5000): Promise<T> {
-  const until = Date.now() + timeout;
-  for (;;) {
-    try {
-      return await check();
-    } catch (error) {
-      if (Date.now() > until) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
-  }
-}
 
 async function expectState(state: ModelState) {
   if (state.mode === "closed") {

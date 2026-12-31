@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { after, afterEach, before, describe, test } from "node:test";
 import type { Frame, Page } from "playwright-core";
 import type { Browser } from "../support/browser.ts";
-import { failed, HOST_ORIGIN, launch, pressToClose, saveScreenshot } from "../support/browser.ts";
+import { absenceWait, failed, HOST_ORIGIN, launch, pressToClose, saveScreenshot } from "../support/browser.ts";
 
 // 入力の「税金」はどのタイトルにも含まれないので、モデルが動いて初めて出る。
 const TITLE = "確定申告書等作成コーナー - 国税庁";
@@ -64,6 +64,14 @@ describe("例ベース", () => {
     });
 
     test("設定でオフにすると出ない", async () => {
+      // オンのときに出るまでの時間を測る。オフでは、それより十分長く待っても出ないことを確かめる。
+      page = await browser.openPalette();
+      const started = Date.now();
+      await page.keyboard.type("税金");
+      await similarRow(page).waitFor();
+      const shownIn = Date.now() - started;
+      await page.close();
+
       page = await browser.ctx.newPage();
       await page.goto(browser.extensionUrl("options.html"));
       // 図が描かれるのは、設定を読み終えたあと。その前に押すと、読んだ値で元に戻る。
@@ -71,12 +79,16 @@ describe("例ベース", () => {
       await page.getByRole("switch", { name: "意味の近いタブや履歴も探す" }).click();
       await page.locator('[data-saved="similar-tabs"]:not(:empty)').waitFor();
 
-      page = await browser.openPalette();
-      await page.keyboard.type("税金");
-      // オンなら 0.2 秒ほどで出る。
-      await page.waitForTimeout(1500);
-      assert.equal(await similarRow(page).count(), 0);
-      assert.equal(await similarRow(page, "意味の近い履歴").count(), 0);
+      try {
+        page = await browser.openPalette();
+        await page.keyboard.type("税金");
+        await page.waitForTimeout(absenceWait(shownIn, 1500));
+        assert.equal(await similarRow(page).count(), 0);
+        assert.equal(await similarRow(page, "意味の近い履歴").count(), 0);
+      } finally {
+        // あとに足すテストがオフのまま始まらないよう、元に戻す。
+        await browser.sw.evaluate(() => chrome.storage.sync.set({ similarTabs: true }));
+      }
     });
   });
 });

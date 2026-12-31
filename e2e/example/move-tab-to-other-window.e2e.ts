@@ -14,8 +14,8 @@ describe("例ベース", () => {
       if (failed(t)) await saveScreenshot(page, "example", t.name);
       // 次のテストが前のテストのウィンドウを移し先に数えないよう、最初のウィンドウだけを残す。
       await browser.sw.evaluate(async () => {
-        const [first, ...rest] = await chrome.windows.getAll({ windowTypes: ["normal"] });
-        for (const win of rest) if (win.id !== first.id) await chrome.windows.remove(win.id!);
+        const [, ...rest] = await chrome.windows.getAll({ windowTypes: ["normal"] });
+        for (const win of rest) await chrome.windows.remove(win.id!);
       });
     });
 
