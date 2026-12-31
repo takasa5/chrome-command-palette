@@ -46,7 +46,7 @@ git diff $prev origin/main -- extension/manifest.json docs/store/listing.md docs
 
 * 変えるのは `extension/manifest.json` の `version`。コミットと PR の件名は `chore: バージョンを <version> に上げる`
 * `npm test` と `npm run package` を通し、`dist/` の zip の中の `manifest.json` の version が合っていて、`.ts` が入っていないことを確かめる
-* PR の本文に次を書く
+* PR の本文の「詳しい説明」に次を書く
   * 前のリリースからの主な変更（PR の番号を添える）と、そのバージョンにした理由
   * 権限、ストアの説明文、権限の理由、画像、プライバシーポリシーのうち、変わったものと変わっていないもの
   * 確かめたこと

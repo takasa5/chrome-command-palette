@@ -43,6 +43,7 @@
 
 * コミットメッセージは Conventional Commits 形式（`type: 件名`、`type(scope): 件名`）にする。type は英語の小文字（feat, fix, docs, refactor, test, chore, ci など）、件名と本文は日本語で書く。例: `fix: 履歴が空のときにクラッシュする問題を直す`
 * `main` へ直接 push しない。ブランチを切って PR を作る
+* PR の本文は [.github/pull_request_template.md](.github/pull_request_template.md) の書式で書く（API で作る PR にはテンプレートが自動で入らないので、読んで写す）。レビューする人が最初に読む量を減らすため、見出しは足さず、`<details>` の外は 500 字くらいまでにして、残りは中に入れる
 * PR を作ったら `gh pr merge --auto --merge` で auto-merge をオンにする（クラウドのセッションでは `gh api -X PUT repos/{owner}/{repo}/pulls/<番号>/ccr/auto_merge -f merge_method=merge`）。CI と merge-gate（`.github/merge-gate/`）が通ると GitHub がマージする
 * merge-gate が「レビューをお願いします」と判定した PR は、ユーザーにそう伝えて承認を待つ。承認（merge-gate のコメントのチェックボックスか `/approve`）はユーザーがするもので、Claude はしない。`gh pr merge` で直接マージもしない
 * レビューのスレッドがすべて resolve されるまでマージされない（ブランチ保護）。merge-gate の判定にかかわらず、スレッドが付いたら指摘に対応する。スレッドの resolve はレビューした側がするもので、Claude はしない。手順は `pr-review` スキル（[.claude/skills/pr-review/SKILL.md](.claude/skills/pr-review/SKILL.md)）に従う
