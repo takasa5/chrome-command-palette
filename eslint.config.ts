@@ -88,10 +88,10 @@ export default [
     },
   },
   {
-    // 何も確かめていないテストを書かせない。helpers は、中でアサートする tests/support の部品（前提を確かめるだけの ofKind や runItem は入れない）
+    // 何も確かめていないテストを書かせない。helpers は、中でアサートする tests/support と e2e/support の部品（前提を確かめるだけの ofKind や runItem は入れない）
     files: ["tests/**/*.test.ts", "e2e/**/*.e2e.ts"],
     plugins: { local },
-    rules: { "local/test-must-assert": ["error", { helpers: ["accepted", "rejected"] }] },
+    rules: { "local/test-must-assert": ["error", { helpers: ["accepted", "rejected", "assertAbsent"] }] },
   },
   {
     // 拡張機能では any を使わず、any を返す API の値（メッセージ、JSON など）も型を付けてから読む。
