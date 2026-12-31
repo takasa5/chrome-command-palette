@@ -167,7 +167,9 @@ test("focusAfterClosing は移る先の指定がなければ最後に見てい�
   assert.equal(focusAfterClosing(tabs, [9], 1), 1);
 });
 
-test("listTabGroups は名前のないグループを空の名前として絞り込む", () => {
-  const tabs = [tab(1, "https://a.example/", { index: 0, groupId: 10, title: "A" })];
-  assert.deepEqual(listTabGroups("stryker", [fakeGroup({ id: 10 })], tabs), []);
+test("listTabGroups は名前のないグループを、タブのタイトルに当たる語でだけ出す", () => {
+  const tabs = [tab(1, "https://a.example/", { index: 0, groupId: 10, title: "Inbox" })];
+  const groups = [fakeGroup({ id: 10 })];
+  assert.deepEqual(listTabGroups("inbox", groups, tabs).map(({ group }) => group.id), [10]);
+  assert.deepEqual(listTabGroups("here", groups, tabs), []);
 });

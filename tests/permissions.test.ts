@@ -37,5 +37,9 @@ test("privacyDifferences は権限が変わったときだけ、直していな�
   assert.deepEqual(privacyDifferences(base, head, ["extension/manifest.json", "PRIVACY.md"]), [
     "manifest.json の権限が変わったが、PRIVACY.ja.md を直していない。権限で扱うデータをプライバシーポリシーに書く",
   ]);
-  assert.equal(privacyDifferences(base, { permissions: ["tabs"] }, []).length, 2);
+  // 権限を減らしたときも、どちらの PRIVACY も直していなければ両方を知らせる
+  assert.deepEqual(privacyDifferences(base, { permissions: ["tabs"] }, []), [
+    "manifest.json の権限が変わったが、PRIVACY.md を直していない。権限で扱うデータをプライバシーポリシーに書く",
+    "manifest.json の権限が変わったが、PRIVACY.ja.md を直していない。権限で扱うデータをプライバシーポリシーに書く",
+  ]);
 });

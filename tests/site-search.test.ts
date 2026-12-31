@@ -102,7 +102,6 @@ test("siteSearchScope は検索エンジンの名前を見出しにし、同じ�
   const calls = recordChrome({ "history.search": () => [{ url: "https://github.com/settings" }] });
   const scope = siteSearchScope(GITHUB, t);
   assert.equal(scope.title, t("siteSearchTitle", "GitHub"));
-  assert.notEqual(scope.title, t("siteSearchTitle", ""));
   assert.equal(await scope.findVisitedPage(), "https://github.com/settings");
   assert.deepEqual(calls, [["history.search", { text: "github.com", startTime: 0, maxResults: 100 }]]);
 });
